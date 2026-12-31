@@ -197,6 +197,8 @@ struct Scene::Data {
     };
     size_t current = 0, lead = 0, local = 0;
     std::vector<Personal> team;
+    bool competitive = false, teamDeathmatch = false;
+    bool shootPeer(Vertex origin, Vertex ray, double limit, int damage);
     Rig soldier;
     Motion idlePose, runPose, kneelPose, seatedPose, fallenPose;
     std::optional<Held> held;

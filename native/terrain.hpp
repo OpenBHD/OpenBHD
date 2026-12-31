@@ -213,7 +213,20 @@ inline Terrain loadTerrain(const std::filesystem::path &root, const Mission &mis
         t.colors[dest] = p[0] | (p[1] << 8) | (p[2] << 16);
     }
     t.hasColor = true;
-    if (!mission.tileAtlas.empty() && mission.code.size() == 4) {
+    if (!mission.tileAtlas.empty() &&
+        (mission.code.rfind("dm", 0) == 0 || mission.code.rfind("tdm", 0) == 0)) {
+        // Tequila Sunset and Oil Island ship with a tile atlas name but
+        // no per-mission overlay. Keep the original TRN colormap there.
+        if (mission.terrain != "rmp02b" && mission.terrain != "tkhr_04") {
+            auto overlay = read(mission.code + ".til");
+            if (mission.code == "dmm_01h" || mission.code == "dmk_01a") {
+                // Each of these lists contains one reference to tile 71,
+                // outside its atlas. Suppress just that cell.
+                t.tiles = GroundTiles::load(overlay, read(mission.tileAtlas + ".tga"), true);
+            } else
+                t.tiles = GroundTiles::load(overlay, read(mission.tileAtlas + ".tga"));
+        }
+    } else if (!mission.tileAtlas.empty() && mission.code.size() == 4) {
         // The BMS overrides the generic tilestrip in the TRN. In BH06
         // these are trntile10 and trntile1, with different atlas widths.
         auto stem =

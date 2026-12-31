@@ -215,7 +215,10 @@ Mission parse(const Bytes &d, const std::string &code, MapMode mode) {
         o.waypoint = d[p + 74];
         if (o.type == 6088)
             o.effectName = field(d, p + 117, 32);
-        if (o.type == 6001) {
+        if (mode == MapMode::Arena) {
+            if (!m.start.type && (o.type == 6002 || o.type == 6003))
+                m.start = o;
+        } else if (o.type == 6001) {
             require(countStarts < (mode == MapMode::Campaign ? 1 : starts.size()), "Too many player starts");
             for (size_t i = 0; i < countStarts; ++i)
                 require(starts[i] != o.id, "Duplicate player start ID");

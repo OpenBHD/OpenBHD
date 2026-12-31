@@ -66,6 +66,57 @@ void Scene::team(const std::vector<Player *> &players, size_t local, bool revive
     }
 }
 
+void Scene::versus(bool teams) {
+    data->competitive = true;
+    data->teamDeathmatch = teams;
+}
+
+// Move the active state out before discarding a casualty's momentum and posture.
+void Scene::respawn(size_t slot) {
+    auto &d = *data;
+    if (slot == d.current) participant(slot ? 0 : 1);
+    d.team.at(slot) = Data::Personal{};
+}
+
+// Trace only up to the first world impact. A friendly body blocks a shot
+// without taking damage. Co-op never enters this path.
+bool Scene::Data::shootPeer(Vertex origin, Vertex ray, double limit, int damage) {
+    size_t victim = current;
+    for (size_t i = 0; i < events.members.size(); ++i) {
+        const auto &p = *events.members[i];
+        if (i == current || !p.alive) continue;
+        auto forward = facing(p.heading);
+        auto shift = Vertex{forward.y, -forward.x, 0} * (team[i].lean * .55);
+        auto base = Vertex{p.x, p.y, p.z};
+        auto sphere = [&](Vertex center, double radius) {
+            auto v = center - origin;
+            double along = dot(ray, v);
+            double discriminant = along * along + radius * radius - dot(v, v);
+            if (discriminant < 0 || along < 0) return;
+            double entry = std::max(0., along - std::sqrt(discriminant));
+            if (entry < limit) {
+                victim = i;
+                limit = entry;
+            }
+        };
+        double height = p.eyeHeight();
+        sphere(base + shift + Vertex{0, 0, height}, .17);
+        if (p.posture == Posture::Prone) {
+            for (int n = -3; n <= 1; ++n)
+                sphere(base + forward * (.31 * n) + Vertex{0, 0, .22}, .24);
+        } else {
+            for (double z = .21; z < height - .05; z += .25)
+                sphere(base + shift * (z / height) + Vertex{0, 0, z}, .26);
+        }
+    }
+    if (victim == current) return false;
+    if (!teamDeathmatch || victim % 2 != current % 2) {
+        Combat::explosion(*events.members[victim], damage, origin);
+        ++hits;
+    }
+    return true;
+}
+
 void Scene::leader(size_t slot) { data->lead = slot; }
 
 bool Scene::canRevive(size_t helper, size_t fallen, const Terrain &t) const {

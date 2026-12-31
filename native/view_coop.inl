@@ -22,6 +22,10 @@
     }
 
     void teamTick(double dt) {
+        if (lan->arena.finished) {
+            releaseMouse();
+            return;
+        }
         bool focused = hasFocus();
         auto down = [&](int key) { return focused && (GetAsyncKeyState(key) & 0x8000); };
         if (focused && !captured && !watching)
@@ -45,7 +49,7 @@
         teamFilm();
         if (primary != rifle.profile.primary)
             equipmentAudio();
-        if (watching || finished()) releaseMouse();
+        if (watching || finished() || lan->arena.finished) releaseMouse();
         if (focused) {
             gunfire.tick(player, scene.shots());
             speak();
@@ -57,11 +61,48 @@
     }
 
     void teamHud(HDC dc) {
-        string line = "CO-OP    " + map.code + "    ";
+        auto &a = lan->arena;
+        string line = (a.enabled() ? (a.mode == 2 ? "TDM    " : "DM    ") : "CO-OP    ") +
+                      map.code + "    ";
         if (!lan->tick)
             line += !lan->authority ? "Waiting for host" :
                 "Waiting for players    " + to_string(lan->connected) + " of " + to_string(lan->count) +
                 "    Port " + to_string(lan->port);
+        else if (a.enabled()) {
+            if (a.finished) {
+                line += !a.winner ? "Draw" :
+                    (a.mode == 2 ? "Team " : "P") + to_string(a.winner) + " wins";
+                line += "    Esc  Leave";
+            } else {
+                int seconds = int(std::ceil(a.remaining));
+                line += to_string(seconds / 60) + ":" + (seconds % 60 < 10 ? "0" : "") +
+                        to_string(seconds % 60) + "    First to " + to_string(a.fragLimit);
+                if (a.mode == 2)
+                    line += "    Team " + to_string(a.team(lan->local)) + "    " +
+                            to_string(a.frags[0] + a.frags[2]) + " : " +
+                            to_string(a.frags[1] + a.frags[3]);
+                else line += "    Kills " + to_string(a.frags[lan->local]);
+                if (watching) line += "    Respawn " + to_string(int(std::ceil(a.respawn[lan->local])));
+                else line += "    Tab  Scores";
+            }
+            if (watching || a.finished || (GetAsyncKeyState(VK_TAB) & 0x8000)) {
+                int x = width / 2 - 140, y = height / 2 - 70;
+                fill(dc, {x, y, x + 280, y + 36 + int(lan->count) * 26}, panel);
+                label(dc, x + 10, y + 4, 90, "Player", amber);
+                if (a.mode == 2) label(dc, x + 94, y + 4, 52, "Team", amber);
+                label(dc, x + 158, y + 4, 40, "Kills", amber);
+                label(dc, x + 211, y + 4, 64, "Deaths", amber);
+                for (unsigned i = 0; i < lan->count; ++i) {
+                    y += 26;
+                    auto color = i == lan->local ? amber : paper;
+                    label(dc, x + 10, y, 82, "P" + to_string(i + 1) +
+                          (i == lan->local ? " (you)" : ""), color);
+                    if (a.mode == 2) label(dc, x + 100, y, 45, to_string(a.team(i)), color);
+                    label(dc, x + 162, y, 40, to_string(a.frags[i]), color);
+                    label(dc, x + 220, y, 50, to_string(a.deaths[i]), color);
+                }
+            }
+        }
         else if (finished())
             line += scene.missionEvents().result == EventRuntime::Result::BlueWin ?
                 "Mission complete    Esc  Leave" : "Mission failed    Esc  Leave";

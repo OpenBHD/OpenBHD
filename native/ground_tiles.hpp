@@ -51,7 +51,7 @@ class GroundTiles {
   public:
     size_t size() const { return count; }
 
-    static GroundTiles load(const Bytes &data, const Bytes &image) {
+    static GroundTiles load(const Bytes &data, const Bytes &image, bool skipMissing71 = false) {
         auto word = [](const Bytes &b, size_t i) { return b[i] | (int(b[i + 1]) << 8); };
         auto integer = [&](size_t i) {
             return word(data, i) | (uint32_t(word(data, i + 2)) << 16);
@@ -78,6 +78,8 @@ class GroundTiles {
         for (size_t i = 16; i < data.size(); i += 12) {
             int x = int16_t(word(data, i + 2)), y = -int(int16_t(word(data, i + 6)));
             int id = data[i + 8];
+            if (skipMissing71 && id == 71 && !word(data, i) && !word(data, i + 4) && !data[i + 9])
+                continue;
             if (word(data, i) || word(data, i + 4) || id >= w * h / 4096 || data[i + 9] > 7)
                 throw std::runtime_error("Invalid terrain tile");
             tiles.push_back({x, y, (id / (w / 64) * w + id % (w / 64)) * 64, data[i + 9]});

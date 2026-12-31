@@ -196,6 +196,8 @@ bool Scene::fire(const Terrain &t, const Player &p, double pitch) {
     int index;
     Vertex normal{};
     auto end = d.cast(t, o, ray, 800, -1, index, &normal);
+    if (d.competitive && d.shootPeer(o, ray, end, 34))
+        return true;
     auto hit = o + ray * end;
     if (index < 0 && end < 800 && t.water > 0 && hit.z <= t.water &&
         t.height(hit.x, hit.y) < t.water) {

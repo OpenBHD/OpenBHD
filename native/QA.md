@@ -822,3 +822,15 @@ Run the carriage tests with the game directory as the first argument. In BH01 ch
 In TS01 check the right rear passenger against the Black Hawk floor. The seated animation starts at the hips. A camera measured from the marker instead of the deck can put the player near the ceiling.
 
 These checks cover initial placement. They do not establish retail camera alignment or a complete mission run.
+
+### Competitive multiplayer
+
+After `sh native/coop_test.sh`, build a persistent copy of its test peer by linking `coop_tests.cpp` with the scene, runtime, events, routes, landscape, world and WAC objects. Run the following from the repository root.
+
+```sh
+python3 -B native/arena_matrix.py "$peer" "$game" --jobs 4
+```
+
+On Linux x64, all 44 sessions passed with Black Hawk Down and Team Sabre installed. Four sessions on Weapons Range South used real rifle fire, three-second respawns and a two-kill score limit. Player one won in two, three and four player deathmatch and four player team deathmatch. The other 40 sessions launched four separate processes on each multiplayer BMS. The peers exchanged controls for 90 ticks, rendered one frame and compared final positions, health and ammunition. These are opening checks only.
+
+Before the terrain fixes, six Team Sabre maps failed on missing terrain overlays and two Black Hawk Down maps rejected a tile index of 71 outside the atlas. The six use the terrain colormap. Mines Eye and Road Rage omit the invalid tile. Compare those areas with retail before claiming visual parity.

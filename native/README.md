@@ -98,3 +98,19 @@ The software renderer reads mission terrain, water levels, cloud textures and li
 ## What remains
 
 The retail game is still required for gameplay. Vehicle movement, combat AI, damage, weapon and hand animation, parts of the HUD, mission scripting, menus, saves, multiplayer and full mod support remain incomplete.
+
+## Deathmatch
+
+Use matching x64 builds on a private LAN. Start a two to four player deathmatch or a four player team deathmatch. Pass the installation folder in place of GAME. The host occupies one slot. For a separate host, use [OpenBHD Server](https://github.com/OpenBHD/OpenBHD-Server).
+
+```text
+BHD64.exe --host GAME BH00 2 17480 --mode dm --arena DMM_01H --frag-limit 10 --time-limit 15
+BHD64.exe --host GAME BH00 4 17480 --mode tdm --arena TDMR_01A
+BHD64.exe --join GAME 192.168.1.50 17480
+```
+
+Keep BH00 in the host command. The optional arena name selects a multiplayer BMS from the installed game. Without it, the round runs on Weapons Range South. Mines Eye uses DMM_01H. Crude City Conflict A uses TDMR_01A and requires Team Sabre. Clients receive the map name and round settings when they connect.
+
+Press Tab for kills and deaths. Teams alternate by join order. A green diamond marks your teammate and friendly fire is off. Players respawn after three seconds. The round ends at the kill limit or when the timer expires. The defaults are ten kills and fifteen minutes.
+
+This is an experimental native protocol with a fixed roster and CAR15 loadout. Every slot must connect before play. A disconnection ends the session. The game does not support retail clients or preserve multiplayer mission scripts, pickups or original spawn-selection logic yet.

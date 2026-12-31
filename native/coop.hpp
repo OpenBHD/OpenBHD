@@ -1,5 +1,6 @@
 #pragma once
 #include "coop_wire.hpp"
+#include "arena.hpp"
 #include "item_catalog.hpp"
 #include "cinematics.hpp"
 #include "playtest.hpp"
@@ -84,8 +85,16 @@ class Match {
             hello.put(count);
             hello.put(connected);
             hello.put(fingerprint);
-            hello.put(unsigned(revive) | (policy ? 2u : 0u) | (cadence << 2));
-            for (char ch : map.code) hello.put(ch);
+            hello.put(unsigned(revive) | (policy ? 2u : 0u) | (cadence << 2) | (arena.mode << 4));
+            if (arena.enabled()) {
+                hello.put(arena.fragLimit);
+                hello.put(arena.minutes);
+            }
+            if (arena.enabled()) {
+                hello.put(uint32_t(arena.name.size()));
+                for (char ch : arena.name) hello.put(ch);
+            }
+            for (char ch : arena.enabled() ? std::string("BH00") : map.code) hello.put(ch);
             peers[connected++].send(hello);
             progress = Clock::now();
         }
@@ -94,6 +103,7 @@ class Match {
     // Only the host chooses the time increment and the input order. Run all
     // players against one world, advancing its AI and mission clocks once.
     bool advance(const Terrain &t, double dt) {
+        if (arena.enabled()) arena.advance(players, count, t, dt);
         bool shot = false;
         unsigned lead = 0;
         while (lead + 1 < count && !players[lead].player.alive) ++lead;
@@ -105,6 +115,8 @@ class Match {
             world.participant(i);
             auto &in = inputs[i];
             if (!s.ended()) {
+                if (arena.enabled())
+                    in.actions &= (1u << int(Action::Charge)) - 1;
                 s.player.heading = std::fmod(360. + in.heading, 360.);
                 s.pitch = in.pitch;
                 for (int k = 1; k < int(Action::View); ++k) {
@@ -117,10 +129,19 @@ class Match {
                 s.rifle.sight = in.sight;
                 bool fired = s.apply(t, s.input(Action::Frame, dt, in.f, in.s, in.turn, in.lean));
                 if (i == local) shot = fired;
+                if (arena.enabled()) {
+                    for (unsigned j = 0; j < count; ++j) {
+                        if (players[j].player.alive || arena.respawn[j] > 0) continue;
+                        arena.respawn[j] = 3.;
+                        ++arena.deaths[j];
+                        if (fired && i != j) ++arena.frags[i];
+                    }
+                }
             }
         }
         for (unsigned i = 0; i < count; ++i)
             if (i != lead) players[i].scene.status = world.status;
+        if (arena.enabled()) arena.score(count);
         world.participant(local);
         return shot;
     }
@@ -182,6 +203,14 @@ class Match {
             mix(uint32_t(int32_t(o.y * 100)));
             mix(uint32_t(int32_t(o.z * 100)));
         }
+        if (arena.enabled()) {
+            mix(arena.winner);
+            mix(arena.finished);
+            for (unsigned i = 0; i < count; ++i) {
+                mix(arena.frags[i]);
+                mix(arena.deaths[i]);
+            }
+        }
         return h;
     }
     void snapshot(Packet &p) {
@@ -216,6 +245,7 @@ class Match {
         }
     }
   public:
+    Arena arena;
     const bool authority;
     Mission map;
     std::optional<cine::Film> film;
@@ -234,6 +264,7 @@ class Match {
     std::array<Aid, 4> aid{};
 
     unsigned camera() const {
+        if (arena.enabled()) return local;
         if (!players[local].player.alive)
             for (unsigned i = 0; i < count; ++i)
                 if (players[i].player.alive) return i;
@@ -255,6 +286,25 @@ class Match {
             revive = true;
             args.erase(it);
         }
+        auto option = [&](const char *key) {
+            auto it = std::find(args.begin(), args.end(), key);
+            if (it == args.end()) return std::string{};
+            require(host && it + 1 != args.end(), "Expected host option value");
+            auto value = (it + 1)->string();
+            require(!value.empty(), "Missing host option value");
+            args.erase(it, it + 2);
+            return value;
+        };
+        auto mode = option("--mode");
+        require(mode.empty() || mode == "coop" || mode == "dm" || mode == "tdm",
+                "Expected coop, dm or tdm");
+        arena.mode = mode == "dm" ? 1 : mode == "tdm" ? 2 : 0;
+        if (arena.enabled()) {
+            arena.name = option("--arena");
+            auto score = option("--frag-limit"), time = option("--time-limit");
+            if (!score.empty()) arena.fragLimit = number(score, 1, 100);
+            if (!time.empty()) arena.minutes = number(time, 1, 120);
+        }
         size_t i = host ? 2 : 1;
         require(args.size() >= i, "Use --host GAME CODE PLAYERS [PORT] or --join GAME IPv4 [PORT]");
         if (i < args.size() && args[i] != "--map")
@@ -275,6 +325,20 @@ class Match {
             local = hello.get();
             expected = hello.get();
             auto options = hello.get();
+            arena.mode = options >> 4;
+            require(arena.mode <= 2, "Invalid multiplayer mode");
+            if (arena.enabled()) {
+                arena.fragLimit = hello.get();
+                arena.minutes = hello.get();
+                auto length = hello.get();
+                require(length <= 8, "Invalid arena name length");
+                for (unsigned n = 0; n < length; ++n) {
+                    auto ch = hello.get();
+                    require(ch < 128, "Invalid arena name");
+                    arena.name += char(ch);
+                }
+            }
+            options &= 15;
             require(options <= 15 && ((options & 2) || options < 2), "Invalid co-op rules");
             cadence = options >> 2;
             revive = (options & 1) != 0;
@@ -287,7 +351,12 @@ class Match {
         stem[2] += 'a' - 'A';
         stem[3] += 'a' - 'A';
         auto folder = root / "CampaignCoop" / "LAN";
-        if (i < args.size()) {
+        require(!arena.enabled() || (!revive && i == args.size()),
+                "Deathmatch cannot use revive or custom co-op maps");
+        if (!arena.name.empty()) {
+            require(code == "BH00", "Use BH00 with --arena");
+            map = arena.loadMap(root, fingerprint);
+        } else if (i < args.size()) {
             require(args[i++] == "--map" && i < args.size() && args.size() <= i + 2,
                     "Expected --map FILE.bms [FILE.wac]");
             Playtest source;
@@ -304,7 +373,7 @@ class Match {
             require(std::count_if(map.objects.begin(), map.objects.end(),
                                   [](const Object &o) { return o.type == 6001; }) >= count,
                     "Custom co-op maps need one start per player");
-        } else if (fs::exists(folder / (stem + ".bms"))) {
+        } else if (!arena.enabled() && fs::exists(folder / (stem + ".bms"))) {
             Playtest source;
             source.base = code;
             source.bms = folder / (stem + ".bms");
@@ -316,6 +385,7 @@ class Match {
                                  (ts ? "tsbhd_" : "spbhd_") + code.substr(2) + ".bms"))
                 fingerprint = (fingerprint ^ b) * 16777619u;
         }
+        if (arena.enabled()) arena.configure(map, count);
         for (unsigned char b : map.script) fingerprint = (fingerprint ^ b) * 16777619u;
         for (const auto &entry : items::overrides(root)) {
             fingerprint = (fingerprint ^ unsigned(entry.first)) * 16777619u;
@@ -332,6 +402,7 @@ class Match {
         std::vector<Object> starts;
         for (const auto &o : map.objects)
             if (o.type == 6001) starts.push_back(o);
+        if (arena.enabled()) starts = {map.start};
         std::vector<Player *> roster{&first.player};
         for (unsigned i = 1; i < count; ++i) {
             auto &s = players[i];
@@ -352,6 +423,10 @@ class Match {
             s.rifle = Rifle(map.primary);
             roster.push_back(&s.player);
         }
+        if (arena.enabled()) {
+            first.scene.versus(arena.mode == 2);
+            for (unsigned i = 0; i < count; ++i) arena.spawn(players[i], t, i);
+        }
         first.scene.team(roster, local, revive);
         first.scene.participant(local);
         progress = Clock::now();
@@ -360,6 +435,7 @@ class Match {
     // Non-blocking receive. A tick cannot advance until the full roster
     // submits input. No player can submit time, coordinates or damage.
     bool update(const Terrain &t, double dt, const Input &control, bool &fired) {
+        if (arena.finished) return false;
         elapsed = std::min(.1, elapsed + dt);
         auto now = Clock::now();
         Packet packet;

@@ -228,6 +228,11 @@ inline std::string opening(const Mission &m, const Briefing &info) {
 
 inline Briefing loadBriefing(const std::filesystem::path &root, const Mission &m) {
     const auto &code = m.code;
+    if (code.rfind("dm", 0) == 0 || code.rfind("tdm", 0) == 0) {
+        Briefing arena;
+        arena.title = m.title;
+        return arena;
+    }
     bool ts = code.substr(0, 2) == "TS";
     if (code.size() != 4 || (!ts && code.substr(0, 2) != "BH") ||
         code.find_first_not_of("0123456789", 2) != std::string::npos)

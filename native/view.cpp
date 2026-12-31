@@ -1102,7 +1102,7 @@ int view(const std::filesystem::path &root, const std::vector<std::string> &code
     wc.lpszClassName = L"BhdNativeMap";
     if (!RegisterClassW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS)
         throw std::runtime_error("Cannot register native map window");
-    HWND h = CreateWindowExW(0, wc.lpszClassName, lan ? L"Black Hawk Down   LAN Co-op" : test ? L"Black Hawk Down   Playtest" : enhanced ? L"Black Hawk Down   Native x64 Enhanced" : L"Black Hawk Down   Native x64 Preview",
+    HWND h = CreateWindowExW(0, wc.lpszClassName, lan ? (lan->arena.enabled() ? L"Black Hawk Down   LAN Deathmatch" : L"Black Hawk Down   LAN Co-op") : test ? L"Black Hawk Down   Playtest" : enhanced ? L"Black Hawk Down   Native x64 Enhanced" : L"Black Hawk Down   Native x64 Preview",
                              WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT,
                              std::min(1220, GetSystemMetrics(SM_CXSCREEN) - 40),
                              std::min(840, GetSystemMetrics(SM_CYSCREEN) - 70), nullptr, nullptr,

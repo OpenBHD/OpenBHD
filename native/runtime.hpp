@@ -112,7 +112,7 @@ struct Player {
 };
 
 Bytes member(const std::filesystem::path &archive, const std::string &name);
-enum class MapMode { Campaign, Coop, Playtest };
+enum class MapMode { Campaign, Coop, Playtest, Arena };
 Mission parse(const Bytes &data, const std::string &code, MapMode mode = MapMode::Campaign);
 Mission loadCoop(const std::filesystem::path &folder, const std::string &code);
 std::vector<std::string> catalog(const std::filesystem::path &root);

@@ -45,6 +45,8 @@ class Scene {
     const std::vector<Object> &positions() const;
     void move(Player &player, const Terrain &terrain, double dt, double forward, double right,
               double turn, double pitch = 0, int lean = 0, Rifle *rifle = nullptr);
+    void versus(bool teams);
+    void respawn(size_t slot);
     void team(const std::vector<Player *> &players, size_t local, bool revive = false);
     bool canRevive(size_t helper, size_t fallen, const Terrain &terrain) const;
     void participant(size_t slot);

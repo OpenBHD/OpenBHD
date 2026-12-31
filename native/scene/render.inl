@@ -227,6 +227,26 @@ void Scene::draw(const Terrain &t, const Player &p, double pitch, double zoom, i
     bool gogglesOn = nightVision && !observer;
     auto r = render(w, h, focal * zoom * (gogglesOn && magnifyNight ? NightVision::magnification : 1.), pixels,
                     d.depth.data());
+    if (d.teamDeathmatch && !observer) {
+        // A visible squadmate gets a green diamond above the helmet. Test
+        // the world depth before the weapon pass clears it.
+        for (size_t i = d.current % 2; i < d.team.size(); i += 2) {
+            const auto &ally = *d.events.members[i];
+            if (i == d.current || !ally.alive) continue;
+            auto at = r.camera({ally.x, ally.y, ally.z + ally.eyeHeight() + .42});
+            if (at.z < .25) continue;
+            auto center = r.project(at);
+            int radius = std::max(3, h / 160);
+            if (!(center.x >= radius && center.x < w - radius &&
+                  center.y >= radius && center.y < h - radius)) continue;
+            for (int y = -radius; y <= radius; ++y)
+                for (int x = std::abs(y) - radius; x <= radius - std::abs(y); ++x) {
+                    size_t n = size_t(int(center.y) + y) * w + int(center.x) + x;
+                    if (center.z >= d.depth[n])
+                        pixels[n] = std::abs(x) + std::abs(y) == radius ? 0x183016 : 0x76ed54;
+                }
+        }
+    }
     profile = nullptr; // Keep secondary optics in the remaining foreground time.
     // Save world visibility before the weapon pass reuses the depth buffer.
     // Overlays and particles can still cover pixels in this diagnostic mask.

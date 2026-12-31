@@ -86,6 +86,34 @@ static void casualtyTest(Match &game, const Terrain &terrain, bool enabled) {
               << guest.player.health << std::endl;
 }
 
+// Exercise actual movement, weapon cooldown, world collision, player damage
+// and round termination on every peer. No forced damage or teleports.
+static void duel(Match &game, const Terrain &terrain) {
+    bool fired = false;
+    auto until = std::chrono::steady_clock::now() + std::chrono::seconds(60);
+    while (!game.arena.finished) {
+        require(std::chrono::steady_clock::now() < until, "Deathmatch timed out");
+        Input c;
+        auto &p = game.players[game.local].player;
+        c.heading = p.heading;
+        if (!game.local && game.tick > 6) {
+            auto &target = game.players[1].player;
+            double dx = target.x - p.x, dy = target.y - p.y;
+            c.heading = std::atan2(dx, dy) * 57.295779513;
+            c.pitch = std::atan2(target.z - p.z - .55, std::hypot(dx, dy)) * 57.295779513;
+            c.held = target.alive;
+        }
+        if (!game.update(terrain, .025, c, fired))
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    auto &a = game.arena;
+    require(a.winner == 1 && a.frags[0] == int(a.fragLimit) &&
+            a.deaths[1] == int(a.fragLimit) && !game.players[1].player.alive,
+            "Deathmatch score disagreed");
+    std::cout << "arena " << a.mode << " " << game.count << " " << a.winner << " "
+              << a.frags[0] << " " << a.deaths[1] << std::endl;
+}
+
 int main(int argc, char **argv) try {
     areaChecks();
     if (argc < 5) return 2;
@@ -101,6 +129,10 @@ int main(int argc, char **argv) try {
     std::cout << "loading " << game.local << std::endl;
     auto terrain = loadTerrain(root, game.map);
     game.begin(root, terrain);
+    if (game.arena.enabled() && game.arena.name.empty()) {
+        duel(game, terrain);
+        return 0;
+    }
     if (fixture) {
         casualtyTest(game, terrain, enabled);
         return 0;
