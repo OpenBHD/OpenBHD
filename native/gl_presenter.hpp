@@ -171,11 +171,11 @@ void main() {
         // Older cards may expose a smaller texture than a modern display.
         if (w > limit || h > limit) {
             int tw = std::min(w, limit), th = std::min(h, limit);
-            small.resize(size_t(tw) * th);
+            reducedPixels.resize(size_t(tw) * th);
             for (int y = 0; y < th; ++y)
                 for (int x = 0; x < tw; ++x)
-                    small[size_t(y) * tw + x] = pixels[size_t(y) * h / th * w + size_t(x) * w / tw];
-            pixels = small.data();
+                    reducedPixels[size_t(y) * tw + x] = pixels[size_t(y) * h / th * w + size_t(x) * w / tw];
+            pixels = reducedPixels.data();
             w = tw;
             h = th;
         }
@@ -212,6 +212,6 @@ void main() {
   private:
     bool autoSync = true;
     int stalls = 0;
-    std::vector<uint32_t> small;
+    std::vector<uint32_t> reducedPixels;
 };
 } // namespace bhd
