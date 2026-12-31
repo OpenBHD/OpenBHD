@@ -1,0 +1,120 @@
+namespace bhd {
+// World, route and script data are shared. The movement solver and renderer
+// always refer to the active participant's private first-person state.
+void Scene::participant(size_t slot) {
+    auto &d = *data;
+    if (slot == d.current) return;
+    auto exchange = [&](Data::Personal &a) {
+        using std::swap;
+        swap(d.ride, a.ride);
+        swap(d.returnSeat, a.returnSeat);
+        swap(d.routes.carrier, a.carrier);
+        swap(d.walkingDeck, a.walkingDeck);
+        swap(d.boardingCabin, a.boardingCabin);
+        swap(d.climbing, a.climbing);
+        swap(d.climb, a.climb);
+        swap(d.jump, a.jump);
+        swap(d.immersion, a.immersion);
+        swap(d.velocity, a.velocity);
+        swap(d.kick, a.kick);
+        swap(d.gait, a.gait);
+        swap(d.stride, a.stride);
+        swap(d.fired, a.fired);
+        swap(d.lean, a.lean);
+        swap(d.turnFraction, a.turnFraction);
+        swap(d.roll, a.roll);
+        swap(d.selected, a.selected);
+    };
+    exchange(d.team.at(d.current));
+    exchange(d.team.at(slot));
+    d.current = slot;
+}
+
+void Scene::team(const std::vector<Player *> &players, size_t local, bool revive) {
+    auto &d = *data;
+    d.events.members = players;
+    d.local = local;
+    if (local)
+        d.effects.gun(d.assets, weaponFile(d.primary));
+    d.team.resize(players.size());
+    d.soldier = loadRig(d.assets, "delta01.3di");
+    d.idlePose = loadMotion(d.assets, "dt1idlea.bad");
+    d.runPose = loadMotion(d.assets, "dt1runf.bad");
+    d.kneelPose = loadMotion(d.assets, "dt1kneel.bad");
+    d.seatedPose = loadMotion(d.assets, "dv_sit_i.bad");
+    if (revive)
+        d.fallenPose = loadMotion(d.assets, "dt1death.bad");
+    d.held.emplace(d.assets, d.primary);
+    if (!d.ride.active()) return;
+    const auto &obj = d.world.objects.at(d.ride.index);
+    for (size_t i = 1; i < players.size(); ++i) {
+        auto &p = *players[i];
+        Vertex offset = obj.local(Vertex{p.x, p.y, p.z} - obj.position);
+        if (std::hypot(offset.x, offset.z) > 6 || std::abs(offset.y) > 5)
+            continue;
+        auto &seat = d.team[i];
+        seat.carrier = d.routes.carrier;
+        seat.ride.index = d.ride.index;
+        seat.ride.ssn = p.carrier = d.ride.ssn;
+        seat.ride.feet = offset;
+        seat.ride.seated = true;
+        seat.walkingDeck = d.walkingDeck;
+        seat.yaw = std::atan2(obj.s, obj.c);
+    }
+}
+
+void Scene::leader(size_t slot) { data->lead = slot; }
+
+bool Scene::canRevive(size_t helper, size_t fallen, const Terrain &t) const {
+    const auto &d = *data;
+    auto grounded = [&](size_t i) {
+        const auto &p = *d.events.members.at(i);
+        if (p.carrier || p.submerged || (t.water > 0 && p.z < t.water))
+            return false;
+        if (i == d.current)
+            return d.immersion.grounded && !d.climbing && d.jump.time >= d.jump.duration;
+        const auto &slot = d.team.at(i);
+        return slot.immersion.grounded && !slot.climbing && slot.jump.time >= slot.jump.duration;
+    };
+    if (!grounded(helper) || !grounded(fallen)) return false;
+    auto &a = *d.events.members[helper];
+    auto &b = *d.events.members[fallen];
+    Vertex origin{a.x, a.y, a.z + std::min(a.eyeHeight(), .9)};
+    auto ray = Vertex{b.x, b.y, b.z + .3} - origin;
+    for (double f : {.25, .5, .75}) {
+        auto point = origin + ray * f;
+        if (t.height(point.x, point.y) > point.z) return false;
+    }
+    double distance = std::sqrt(dot(ray, ray));
+    return distance < .001 || d.trace(origin, ray * (1 / distance), distance,
+                                       nullptr, -1, nullptr, true) >= distance;
+}
+
+inline void Scene::Data::poseTeam() {
+    for (size_t i = 0; i < events.members.size(); ++i) {
+        if (i == current) continue;
+        auto &peer = team[i];
+        auto &p = *events.members[i];
+        auto &model = peer.body;
+        if (p.alive) peer.fell = -1;
+        model.visible = p.alive || (!p.carrier && fallenPose.duration() > 0);
+        if (!model.visible) continue;
+        model.position = {p.x, p.y, p.z};
+        model.c = std::cos(p.heading * degree);
+        model.s = std::sin(p.heading * degree);
+        if (!p.alive) {
+            if (peer.fell < 0) peer.fell = elapsed;
+            double age = std::min(elapsed - peer.fell, std::nextafter(fallenPose.duration(), 0.));
+            model.mesh = std::make_shared<std::vector<Triangle>>(
+                soldier.pose(fallenPose.sample(soldier, age)));
+            continue;
+        }
+        const Motion &clip = p.carrier ? seatedPose : p.posture != Posture::Standing ? kneelPose
+                              : peer.stride > .15 ? runPose : idlePose;
+        auto pose = clip.sample(soldier, elapsed);
+        auto mesh = soldier.pose(pose);
+        held->append(mesh, soldier, pose);
+        model.mesh = std::make_shared<std::vector<Triangle>>(std::move(mesh));
+    }
+}
+} // namespace bhd

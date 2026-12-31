@@ -1,0 +1,16 @@
+dialog.modManager{width:min(675px,96vw);max-height:94vh;overflow:auto}
+.modManager fieldset{margin:9px 0;padding:9px}
+.modManager section,.modRow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.modManager strong,.modRow>select{flex:1}
+.modManager strong{overflow-wrap:anywhere}
+.modManager label{margin:0;justify-content:flex-start}
+.modManager label input{width:auto}
+.modRow label{flex:1;min-width:10em}
+.modRow label select{flex:1;width:auto;min-width:40px}
+.modManager select[size]{display:block;width:100%;height:auto;margin-top:7px;padding:3px}
+.modManager option{padding:2px 6px}
+.modManager p{margin:6px 0 0}
+.modManager .modRow+.modRow{margin-top:6px}
+.modManager output{display:block;min-height:4em;max-height:10em;overflow:auto;padding:6px;white-space:pre-wrap;background:var(--field);box-shadow:var(--sunken);margin:8px 0}
+.modManager .error{color:var(--warning)}
+.modManager [name=save]{margin-left:auto}

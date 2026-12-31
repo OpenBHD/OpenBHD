@@ -1,0 +1,24 @@
+# Contributing to OpenBHD
+
+Branch from `master`. Keep each pull request focused on one change and use a short Conventional Commit title such as `fix: restore the map after loading a checkpoint`.
+
+## Test locally
+
+Use the [build instructions](README.md#build-on-windows). On Linux the following checks run without an installation of the game.
+
+```sh
+python3 -B .github/scripts/audit.py
+sh native/test.sh
+sh network/test.sh
+python3 -B editor/test_mcp.py
+```
+
+For campaign changes, run `sh native/test.sh "$game"` with the path to your installation. On Windows run `py -3 native\check.py dist\native\BHD64.exe "C:\Games\Delta Force Black Hawk Down"`. Include your compiler, OS, mission ID, inputs and the first observable difference. Identify Wine and any changes to mission state. A forced trigger tests only that trigger.
+
+## Review
+
+Include a regression test when practical. For visual changes include a matched pair of screenshots at the same camera position and resolution. See [test notes](native/QA.md) for existing comparisons.
+
+Only submit work you can license under the [MIT license](LICENSE). Keep game files, extracts, saves, private logs, credentials and compiled output out of Git. Run `python3 -B .github/scripts/audit.py --game "$game"` to check staged files against your local archives. Review text and images manually too.
+
+Report vulnerabilities [privately](SECURITY.md).

@@ -1,0 +1,11 @@
+#sculpt{display:grid;gap:7px;padding:7px;overflow:auto;box-shadow:var(--sunken)}
+#sculpt label{display:flex;align-items:center;justify-content:space-between}
+#sculpt label input,#sculpt label select{width:52%}
+#sculpt small{font:inherit;line-height:1.35}
+#sculpt strong{padding-top:5px}
+#sculpt label[hidden],#sculpt [hidden]{display:none}
+.terrain-slots,.terrain-actions{display:grid;gap:3px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.terrain-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+.terrain-slots button{display:grid;height:auto;padding:3px;gap:3px}
+.terrain-slots button[aria-pressed=true]{box-shadow:var(--sunken)}
+.terrain-slots canvas{position:static;display:block;width:100%;height:auto;box-shadow:var(--sunken)}

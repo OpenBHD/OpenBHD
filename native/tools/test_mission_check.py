@@ -1,0 +1,94 @@
+"""Exercise the standalone tool on generated fixtures and optional local campaigns."""
+import argparse
+from pathlib import Path
+import re
+import struct
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pff import files, missions
+
+
+def fixture(missing=False):
+    data = bytearray(616 + 176 + 20096)
+    data[:4] = b"BMS\x11"
+    struct.pack_into("<I", data, 164, 1)
+    struct.pack_into("<H", data, 616, 6001)
+    if missing:
+        struct.pack_into("<I", data, 180, 1)
+        data.extend(struct.pack("<3I", 1, 1, 0))
+        data.extend(bytes(21) + bytes([1, 0, 0]))
+        data.extend(struct.pack("<8i", 0, 3, 0, 12, -1, -1, -1, 0))
+    else:
+        data.extend(bytes(12))
+    return data + bytes(4)
+
+
+def check(binary, folder, game):
+    def run(data, script=None, status=(0,), options=()):
+        path = folder / "Test map.bms"
+        path.write_bytes(data)
+        command = [binary, *options, path]
+        if script is not None:
+            sidecar = path.with_suffix(".wac")
+            sidecar.write_bytes(script)
+            command.append(sidecar)
+        result = subprocess.run(command, text=True, capture_output=True, timeout=30)
+        text = result.stdout + result.stderr
+        assert result.returncode in status, (result.returncode, text[:300])
+        assert path.read_bytes() == data
+        if script is not None:
+            assert sidecar.read_bytes() == script
+        for offset, row in re.findall(r"^  \w+ at byte (\d+): (.+)$", text, re.M):
+            assert struct.unpack_from("<8i", data, int(offset)) == tuple(map(int, row.split()))
+        return text
+
+    run(fixture())
+    shared = fixture()
+    shared[139] = 1
+    run(shared, options=("--coop", "TS02"))
+    run(shared, options=("--playtest", "BH01"))
+    assert "start count" in run(shared, status=(2,), options=("--coop", "BH01"))
+    assert "base mission ID" in run(shared, status=(2,), options=("--base", "ZZ11"))
+    run(fixture(), b'if past(3) and\r\n; note\r\n never() then\r\n text(";/")\r\nendif')
+    assert "BMS v17" in run(b"bad", status=(2,))
+    assert "missing event 12" in run(fixture(True), status=(1,))
+    assert "WAC line 3" in run(fixture(), b"if never() then\n; note\nbadop()\nendif", (1,))
+    assert "WAC line 1" in run(fixture(), b"if never() then", (1,))
+    assert "repeated else" in run(fixture(), b"if never() then\nelse\nelse\nendif", (1,))
+    assert "line 2" in run(fixture(), b"; note\n\0", (1,))
+    assert "line 2" in run(fixture(), b"; note\nif bogus() then\nendif", (1,))
+    assert "incomplete continued" in run(fixture(), b"if past(4) and\n", (1,))
+    print("Generated input checks passed")
+    if not game:
+        return
+    count = disabled = blocks = 0
+    for name, data in missions(game):
+        archive = game / ("localres.pff" if name.startswith("sp") else "EXP1.PFF")
+        filename = name[:-4] + ".wac"
+        with archive.open("rb") as source:
+            (offset, size), = [(p, n) for k, p, n in files(archive) if k == filename]
+            source.seek(offset)
+            script = source.read(size)
+        code = ("BH" if name.startswith("sp") else "TS") + name[-6:-4]
+        text = run(data, script, (0, 1), ("--base", code))
+        events, wac = map(int, re.search(r"disabled BMS events (\d+), disabled WAC blocks (\d+)", text).groups())
+        assert text.count("BMS event ") == events
+        if wac:
+            assert "WAC line " in text, name
+        count += 1
+        disabled += events
+        blocks += wac
+    assert count == 28
+    print(f"{count} maps, {disabled} disabled events, {blocks} disabled script blocks")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("binary", type=Path)
+    parser.add_argument("game", type=Path, nargs="?")
+    args = parser.parse_args()
+    with TemporaryDirectory() as tmp:
+        check(args.binary.resolve(), Path(tmp), args.game)

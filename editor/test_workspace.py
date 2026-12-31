@@ -1,0 +1,90 @@
+"""Exercise two independent cameras, map, docking and separate tools windows."""
+import base64
+from pathlib import Path
+import sys
+import tempfile
+import time
+import wave
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from editor import extensions, mission, test_browser
+
+
+def run(root, output):
+    output.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as folder:
+        tmp = Path(folder)
+        with test_browser.editor(root, tmp) as (url, tool), test_browser.browser(tmp, 1440, 900) as request:
+            request("POST", "/url", {"url": url})
+
+            def js(script, *args):
+                return request("POST", "/execute/sync", {"script": script, "args": args})
+
+            def wait(expr):
+                for _ in range(200):
+                    if js("return "+expr):
+                        return
+                    time.sleep(.1)
+                raise RuntimeError(expr+" failed "+js("return document.body.innerText.slice(-700)"))
+
+            def button(label):
+                js("Array.from(document.querySelectorAll('button')).find(b=>b.offsetWidth && "
+                   "b.innerText.trim()===arguments[0]).click()", label)
+
+            def menu(label, item):
+                js("Array.from(document.querySelectorAll('#menu>button')).find(b=>b.textContent===arguments[0]).click()", label)
+                js("Array.from(document.querySelectorAll('.pop button')).find(b=>b.textContent.startsWith(arguments[0])).click()", item)
+
+            def capture(name):
+                (output/(name+'.png')).write_bytes(base64.b64decode(request("GET", "/screenshot")))
+
+            wait("document.body.dataset.ready==='yes'")
+            menu("Tools","Preferences")
+            js("const b=document.getElementById('pref-theme');b.value='dark';b.onchange()")
+            button("Apply")
+            wait("!document.querySelector('dialog')")
+            menu("Camera","Save position 1")
+            menu("Window","Mission map")
+            wait("document.querySelector('#missionMap').width>320")
+            js("document.querySelector('#routes').click()")
+            time.sleep(.5)
+            capture("Map")
+            js("document.querySelector('#routes').click()")
+            menu("Window","Dual cameras")
+            wait("document.querySelector('#cameraB').width>320")
+            menu("Window","Toggle minimap")
+            wait("document.querySelector('#mini').width===176")
+            js("document.querySelector('#swap').click()")
+            time.sleep(.6)
+            capture("Dual")
+            menu("Camera","Recall position 1")
+            menu("Window","Move tools")
+            menu("Window","Split direction")
+            wait("document.querySelector('#browser').getBoundingClientRect().x>900")
+            menu("Window","Separate tools")
+            wait("!document.querySelector('#browser')")
+            assert len(request('GET','/window/handles'))==2
+            menu("Window","Separate tools")
+            wait("!!document.querySelector('#prop-x')")
+            menu("Window","Separate view")
+            wait("!document.querySelector('#other')")
+            menu("Window","Reset layout")
+            wait("document.querySelector('#other').hidden && !!document.querySelector('#prop-x')")
+            menu("Assets","Sound editor")
+            wait("!!document.querySelector('dialog [data-save]')")
+            audio = tmp / 'radio.wav'
+            with wave.open(str(audio), 'wb') as wav:
+                wav.setparams((1, 2, 16000, 0, "NONE", ""))
+                wav.writeframes(bytes(32000))
+            field = js("return document.querySelector('dialog.sound input[type=file]')")
+            request("POST", "/element/"+next(iter(field.values()))+"/value", {"text": str(audio)})
+            wait("!document.querySelector('dialog.sound [data-save]').disabled")
+            js("document.querySelector('dialog.sound [data-save]').click()")
+            wait("document.querySelector('dialog.sound select').value==='radio.wav'")
+            capture("Sound")
+            js("document.querySelector('dialog [data-close]').click()")
+            print('Map, dual cameras, bookmarks, layout, separate windows and sound dialog passed.')
+
+
+if __name__ == "__main__":
+    run(Path(sys.argv[1]).resolve(),Path(sys.argv[2]).resolve())

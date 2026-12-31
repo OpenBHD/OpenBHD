@@ -1,0 +1,77 @@
+# Mission diagnostics
+
+Use `mission_check` on a loose BMS v17 file and its optional WAC script. It reads only the files you name. It does not install the map, execute the mission or write to the game folder.
+
+## Build from source
+
+Start in the repository root. On Windows use the x64 Native Tools Command Prompt for Visual Studio.
+
+```bat
+native\tools\build.cmd
+dist\tools\mission_check.exe "C:\Maps\Convoy.bms" "C:\Maps\Convoy.wac"
+```
+
+On Linux use GCC and GNU Make. These builds include debug symbols and sanitizers.
+
+```sh
+mkdir -p dist/tools
+make -C native -f check.mk out=../dist/tools ../dist/tools/mission_check ../dist/tools/trace_save ../dist/tools/compare_events
+dist/tools/mission_check Convoy.bms Convoy.wac
+```
+
+## Read a report
+
+For a campaign edit, put `--base BH01` before the filenames to use that map's dialogue limits and carrier assignments. Without a base mission, retail dialogue references are unavailable. Use `--coop BH01` for a Campaign Co-op edit with four starts. TS02 uses one shared start.
+
+BMS event IDs and byte offsets start at zero. Each record shows eight signed words in file order. Follow a disabled prerequisite back to the first rejected event. WAC line numbers start at one. A continued condition points to its opening line. Fix syntax errors before reviewing dependent events.
+
+Exit code 0 means no disabled events or script blocks. Code 1 means the native interpreter disabled at least one. Code 2 means the input could not be loaded. Limits are 16 MiB for BMS and 1 MiB for WAC.
+
+A script can compile while the outcome check remains unconfirmed. Dynamic commands may prevent the engine from proving that a win or loss can be evaluated safely. The checker cannot verify every command argument, asset dependency or gameplay outcome.
+
+## Tests
+
+Run `python3 -B native/tools/test_mission_check.py dist/tools/mission_check` for generated cases. Append the installed game directory to test both campaigns. On Windows use `py -3` and `dist\tools\mission_check.exe`. The suite creates temporary copies, compares the reported record locations to the source bytes and checks that the input files stay unchanged.
+
+## Trace a native save
+
+Run in Command Prompt from the tools directory. Use the same save and game data on each machine.
+
+```bat
+trace_save.exe "C:\Games\Delta Force Black Hawk Down" "C:\Saves\BH02.bhd64" > first.csv
+```
+
+The trace follows the classic simulation. The profile column starts at `current`. If the final state differs, the loader can retry older simulations. Maps with group transfers can retry the original fixed rosters under `approach`. Diplomatic Immunity can retry the previous helicopter approach under `recipients`. Missions with absent recipients can retry the previous event rules under `launcher`. Missions with RPG soldiers can retry the earlier five second firing interval under `acquisition`. Marka Breakdown tries the earlier ridge patrol, road turn and Humvee contact rules under `road`, the previous merge speeds under `departure`, then the earlier convoy model under `patrol`. Other maps with grouped Humvees and RPG soldiers can also retry `road`. All missions can retry the previous infantry rules under `campaign` and the original slot rules under `legacy`. Each attempt restarts the step count. Compare rows from the same profile. Each row shows the input number, elapsed seconds, [action number](../session.hpp), player coordinates, health, carrier SSN, magazine, state checksum and event transitions. Event IDs start at zero. Compare the state column from two runs to locate the first differing input. The checksum covers selected simulation fields. A matching checksum cannot prove identical rendering or audio.
+
+Exit code 0 means playback reached the stored final checksum. Code 1 means validation, playback or output failed. A partial trace can help locate the divergence. Code 2 means the command needs different arguments. The tool does not rewrite the save.
+
+## Compare a retail save
+
+```bat
+compare_events.exe "C:\Games\Delta Force Black Hawk Down" "C:\Saves\0SPBHD_021.bmx"
+```
+
+Use an original F5 save taken without moving or firing. The tool compares a fresh simulation with the saved event flags. See [event timing](../RETAIL_SAVES.md#event-timing) for limits and exit codes.
+
+To track a vehicle or soldier, repeat `--actor` before the game path with each mission object’s SSN.
+
+```bat
+compare_events.exe --actor 993 --actor 1138 "C:\Games\Delta Force Black Hawk Down" "C:\Saves\0SPBHD_021.bmx"
+```
+
+The report shows both sets of coordinates, horizontal separation in metres, the current native route and waypoint, and both actor headings. The heading difference uses the shorter angle across north. Height origins differ for some infantry records. The tool skips missing or duplicate matches and reports them as ambiguous. Position differences are diagnostic and do not affect the exit code.
+
+## Compare convoy runs
+
+Save the output of two builds with the same neutral opening, original files and actor list. Keep both logs even when the comparison reports a mismatch. The command below creates a new offline HTML report. It refuses incomplete sessions, ambiguous actors, mismatched sample sets and conflicting duplicates.
+
+```sh
+dist/tools/compare_events --actor 4 --actor 9 --actor 3 --actor 5 --actor 486 "$game" "$slots"/*.bmx > after.txt
+python3 native/tools/plot_convoy.py before.txt after.txt convoy.html
+```
+
+Keep one mission per directory. Compare distances at the same tick. Matching event counts cannot establish the exact firing time. For Marka Breakdown, SSN 5 carries the player and SSN 486 brings up the rear.
+
+## Compare a loose mission
+
+For a retail test map, put `--map MAP.bms` before any actor options. The saved mission ID selects the installed base assets. The loose map supplies the events and player start. The tool reads adjacent playtest sidecars, including a matching WAC when present. Keep a separate directory for each fixture. The action table and record counts must match. Live trigger operands can change during gameplay, so this check alone cannot identify an exact revision. See the [group transfer tests](../QA.md#ai-group-transfers).

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DFBHD Mission Editor</title>
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/records.css">
+<link rel="stylesheet" href="/terrain.css">
+<link rel="stylesheet" href="/benchmark.css">
+<link rel="stylesheet" href="/cinematics.css">
+<link rel="stylesheet" href="/assets.css">
+<link rel="stylesheet" href="/sound.css">
+<link rel="stylesheet" href="/environment.css">
+<link rel="stylesheet" href="/workspace.css">
+<link rel="stylesheet" href="/learn.css">
+<link rel="stylesheet" href="/animation.css">
+<link rel="stylesheet" href="/studio.css">
+<link rel="stylesheet" href="/debug.css">
+<link rel="stylesheet" href="/scene_edit.css">
+<link rel="stylesheet" href="/mods.css">
+<link rel="stylesheet" href="/classic.css">
+</head><body>
+<header><nav id="menu"></nav><div id="mission"></div></header>
+<div id="tools"></div>
+<main>
+<aside id="browser">
+<fieldset id="gridbox"><legend>Grid</legend></fieldset>
+<fieldset id="showbox"><legend>Show</legend></fieldset>
+<div class="tabs"><button id="infoTab" class="active">Info</button><button id="scene">Objects</button><button id="library">Library</button></div>
+<div id="inspector">
+<div id="detail"></div>
+<div id="properties"></div>
+<div id="actions"></div></div>
+<div id="inventory" hidden>
+<section><input type="search" placeholder="Model, type or SSN" id="search"><select id="filter" aria-label="Filter objects"></select></section>
+<div id="count"></div><div id="list"></div>
+<div id="hint">Double-click to focus</div></div><div id="sculpt" hidden></div></aside>
+<div id="sideGrip"></div><div id="views"><div id="viewport">
+<canvas id="world"></canvas><canvas id="overlay"></canvas>
+<canvas id="mini" hidden></canvas><div id="hud" hidden></div><div id="notice">Reading terrain and objects…</div>
+</div><div id="splitter"></div>
+<div id="other" hidden>
+<div id="auxBar"><strong id="mapLabel"></strong></div>
+<div id="auxBody"><canvas id="missionMap"></canvas><canvas id="cameraB"></canvas><canvas id="overlayB"></canvas></div>
+</div></div></main>
+<footer><span id="status"></span><span id="info"></span><span id="mcp"></span></footer>
+<script type="module" src="/app.js"></script></body></html>

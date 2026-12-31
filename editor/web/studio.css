@@ -1,0 +1,22 @@
+dialog.studio{width:min(535px,90vw)}
+.studio>div{display:grid;grid-template-columns:minmax(0,1fr) 94px;gap:10px;margin:12px}
+.studio select{width:100%;height:auto}
+.studio option{padding:3px 5px}
+.studio section{display:flex;flex-direction:column;gap:5px}
+.studio section button:last-child{margin-top:auto}
+.studio output{display:block;margin:6px;padding:5px;box-shadow:var(--sunken)}
+dialog.textureLab{width:min(940px,96vw);max-height:96vh}
+.textureLab .sheet{display:grid;grid-template-columns:minmax(270px,1fr) 17em;gap:8px;margin:6px 0;min-height:min(64vh,650px)}
+.textureLab .paper{display:flex;overflow:auto;height:0;align-self:stretch;min-height:100%;background:#535753;box-shadow:var(--sunken);padding:4px}
+.textureLab canvas{position:static;display:block}
+.textureLab .paper canvas{flex:none;margin:auto;cursor:crosshair;background:repeating-conic-gradient(#ccc 0 25%,#999 0 50%) 0 0/16px 16px}
+.textureLab .palette,.textureLab fieldset{display:flex;flex-direction:column;gap:6px}
+.textureLab fieldset{padding:7px}
+.textureLab fieldset canvas{height:60px}
+.textureLab label{margin:0;gap:4px}
+.textureLab label:has(input[type=checkbox]){justify-content:start}
+.textureLab input[type=number]{width:5em}
+.textureLab .bar{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.textureLab fieldset .bar>*[name],.textureLab input[name=name]{flex:1}
+.textureLab .bar input[type=color]{max-width:56px}
+.textureLab output{padding:5px 8px;box-shadow:var(--sunken);flex:1;white-space:pre-wrap;min-height:24px}

@@ -1,0 +1,72 @@
+"""Run separate native co-op processes using loopback TCP and compare final state."""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import socket
+import subprocess
+from pff import missions
+
+
+def run(case):
+    program, root, code, count, fixture = case
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = str(probe.getsockname()[1])
+    processes = []
+    try:
+        def launch(*args):
+            options = [fixture] if fixture else []
+            p = subprocess.Popen([program, root, *args, port, *options], stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT, text=True)
+            processes.append(p)
+            return p
+
+        host = launch("host", code, str(count))
+        first = host.stdout.readline()
+        if first.strip() != "loading 0":
+            raise RuntimeError(first.strip())
+        for _ in range(count - 1):
+            launch("join", "127.0.0.1")
+        rows = []
+        for process in processes:
+            output = process.communicate(timeout=90)[0]
+            if process.returncode:
+                raise RuntimeError(output.strip())
+            rows.append(output.splitlines()[-1])
+        prefix = "casualty " if fixture else f"{code} {count} 90 "
+        if len(set(rows)) != 1 or not rows[0].startswith(prefix):
+            raise RuntimeError(str(rows))
+        return True, f"{fixture or code} {count} passed"
+    except (RuntimeError, subprocess.TimeoutExpired) as exc:
+        return False, f"{fixture or code} {count} failed {exc}"
+    finally:
+        for p in processes:
+            if p.poll() is None:
+                p.kill()
+            p.wait()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("program", type=Path)
+    parser.add_argument("game", type=Path)
+    parser.add_argument("codes", nargs="*")
+    parser.add_argument("--jobs", type=int, default=1)
+    args = parser.parse_args()
+    codes = args.codes or [("TS" if name.startswith("ts") else "BH") + name[6:8]
+                           for name, _ in missions(args.game)]
+    cases = [(args.program.resolve(), args.game.resolve(), code, count, None)
+             for code in codes for count in range(2, 5)]
+    cases.extend((args.program.resolve(), args.game.resolve(), "BH00", 2, rule)
+                 for rule in ("--casualty-off", "--casualty-on"))
+    passed = 0
+    with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        for ok, text in pool.map(run, cases):
+            print(text, flush=True)
+            passed += ok
+    print(f"{passed} of {len(cases)} sessions passed")
+    return int(passed != len(cases))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

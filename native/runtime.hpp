@@ -1,0 +1,124 @@
+#pragma once
+#include <array>
+#include <cstdint>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+namespace bhd {
+using Bytes = std::vector<uint8_t>;
+using Record = std::array<int32_t, 8>;
+
+// Both editor items use fhum50.3di and its roof-mounted .50.
+inline bool armedHumvee(int type) { return type == 1276 || type == 1241; }
+
+struct Object {
+    int type = 0, id = 0;
+    double x = 0, y = 0, z = 0, heading = 0;
+    std::string model;
+    int group = 0, route = 0, waypoint = 0, stance = 0;
+    int team = 0;
+    uint32_t attributes = 0;
+    int fov = 180, alert = 0, attackDistance = 0, removeIfMore = 0, removeIfLess = 0;
+    int advancement = -1, waypointDistance = 0;
+    int waypointName = 0;
+    bool alive = true;
+    int nextMarker = -1; // validated MED list successor, including the return leg
+    std::string effectName{}; // MED target effect on type 6088
+    bool repeatedTail = false; // second marker with the same final number in a verified foot path
+};
+
+struct Event {
+    std::vector<Record> triggers, actions;
+    int flags = 0, interval = 0, delay = 0;
+};
+
+// V1 journals predate versioned simulation rules. Keep named profiles for
+// deterministic replay of already distributed builds.
+enum class SimulationProfile { Current, Patrol, Campaign, Slots, Departure, Road, Acquisition, Launcher, Recipients, Approach };
+
+struct Mission {
+    std::string code, title, terrain;
+    Object start;
+    std::vector<Object> objects;
+    std::vector<Event> events;
+    std::string script;
+    std::string primary;
+    std::vector<Record> areas;
+    int waterLevel = 0;
+    std::string environment;
+    std::string tileAtlas;
+    Bytes terrainEdits{};
+    Bytes modelEdits{};
+    size_t actorStart = 0;
+    double mapZoom = .2;
+    bool reverseNorth = false;
+    int fogDistance = 0;
+    int saveLimit = 0;
+    bool satchels = false;
+    SimulationProfile profile = SimulationProfile::Current;
+    bool approachRules() const {
+        return profile == SimulationProfile::Current || profile == SimulationProfile::Approach;
+    }
+    bool recipientRules() const {
+        return approachRules() || profile == SimulationProfile::Recipients;
+    }
+    bool launcherRules() const {
+        return recipientRules() || profile == SimulationProfile::Launcher;
+    }
+    bool acquisitionRules() const {
+        return launcherRules() || profile == SimulationProfile::Acquisition;
+    }
+    bool patrolRules() const {
+        return acquisitionRules() || profile == SimulationProfile::Patrol ||
+               profile == SimulationProfile::Departure || profile == SimulationProfile::Road;
+    }
+    bool slotRules() const { return profile == SimulationProfile::Slots; }
+};
+
+// Offset from the crosshair in units of the viewport height.
+struct GunPrompt {
+    double x = 0, y = 0;
+    bool visible = false;
+    bool fifty = false;
+};
+
+enum class WaterSound { Silent, Entry, Left, Right };
+enum class Posture { Standing, Crouching, Prone };
+struct Player {
+    static constexpr double height(Posture pose) {
+        return pose == Posture::Standing ? 1.68 : pose == Posture::Crouching ? 1.2 : .32;
+    }
+    double eyeHeight() const { return carrier ? height(Posture::Standing) : eyes; }
+    Posture posture = Posture::Standing, previous = Posture::Standing;
+    double stanceAge = 2.;
+    void setPosture(Posture pose);
+    explicit Player(const Object &start);
+    void step(double dt, double forward, double right, double turn);
+    double x, y, z, heading;
+    int carrier = 0;
+    bool usingGun=false;
+    bool alive = true;
+    int health = 100;
+    WaterSound waterSound=WaterSound::Silent;
+    double breath = 1.;
+    bool submerged = false;
+    double hurt = 0;
+    double hurtHeading = -1;
+
+  private:
+    double eyes = height(Posture::Standing);
+    double remainder = 0;
+};
+
+Bytes member(const std::filesystem::path &archive, const std::string &name);
+enum class MapMode { Campaign, Coop, Playtest };
+Mission parse(const Bytes &data, const std::string &code, MapMode mode = MapMode::Campaign);
+Mission loadCoop(const std::filesystem::path &folder, const std::string &code);
+std::vector<std::string> catalog(const std::filesystem::path &root);
+Mission load(const std::filesystem::path &root, const std::string &code);
+namespace coop { class Match; }
+struct Playtest;
+int view(const std::filesystem::path &root, const std::vector<std::string> &codes, size_t initial,
+         bool enhanced, const Playtest *test = nullptr, coop::Match *lan = nullptr);
+} // namespace bhd

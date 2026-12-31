@@ -1,0 +1,95 @@
+#pragma once
+#include "events.hpp"
+#include <map>
+#include <set>
+#include <utility>
+
+namespace bhd {
+// Isolated route playback. Object indices match Mission::objects and remain
+// stable. An arrival here does not confer a kill, objective or script result.
+class RouteRuntime {
+  public:
+    explicit RouteRuntime(const Mission &mission);
+    void step(double dt, const Player &player, const EventRuntime &events);
+    static bool vehicle(const Object &object);
+    static bool aircraft(int type) {
+        return type == 1232 || type == 1236 || type == 1243 || type == 1269 || type == 1272 ||
+               type == 1287 || type == 1289 || type == 6284 || type == 4643;
+    }
+    static bool transport(int type) {
+        return type == 1269 || type == 1236 || type == 1272 || type == 1287 || type == 1289;
+    }
+    // Per-instance gear depth and support heights at numbered destinations.
+    // Keep the original coordinates for infantry and other vehicles.
+    std::map<size_t, double> gearDepth, support, landing;
+    std::map<int, int> passengers; // occupied passenger SSN to carrier SSN
+    double water = 0;
+    double speed(size_t index) const; // commanded patrol speed, km/h
+    std::vector<Object> objects;
+    int carrier = -1;
+    bool visited(size_t index, int route, int number) const {
+        auto driver = drivers.find(index);
+        return driver != drivers.end() && driver->second.visited.count({route, number});
+    }
+    bool dispatched(size_t source) const { return confirmed.count(source) > 0; }
+    size_t fired = 0, moving = 0, reached = 0;
+
+    bool controls(size_t index) const { return drivers.count(index) != 0; }
+    void command(const EventRuntime::Command &cmd) {
+        auto &d = drivers.at(cmd.index);
+        if (cmd.route) {
+            auto &o = objects[cmd.index];
+            o.route = cmd.route;
+            o.waypoint = cmd.point;
+        }
+        if (cmd.flight == EventRuntime::Command::Takeoff ||
+            cmd.flight == EventRuntime::Command::UnloadThenTakeoff)
+            landing.erase(cmd.index);
+        if (cmd.waypointZ >= 0)
+            d.waypointZ = cmd.waypointZ;
+        if (cmd.patrol >= 0)
+            d.patrol = cmd.patrol;
+        if (cmd.combat >= 0)
+            d.combat = cmd.combat;
+    }
+
+  private:
+    bool legacyReplay;
+    using Point = std::pair<int, int>;
+    struct Driver {
+        double patrol = 0, combat = 0, velocity = 0, coast = 0, approach = 1, roadScale = .88;
+        double inbound = 1;
+        bool airfield = false;
+        bool embassy = false;
+        int waypointZ = -1;
+        bool steering = false, convoy = false, markaRoad = false, columnLead = false;
+        std::set<Point> visited;
+    };
+    struct Order {
+        size_t index;
+        int route, number, patrol, combat;
+    };
+    struct Rule {
+        size_t source;
+        std::vector<Record> conditions;
+        std::vector<Order> orders;
+        double delay = 0, due = -1;
+        bool done = false;
+        int unload = 0;
+        std::vector<int> releasing;
+    };
+    std::map<Point, size_t> points;
+    std::map<int, Record> areas;
+    std::map<size_t, Driver> drivers;
+    std::map<int, std::vector<size_t>> groups, singles;
+    std::vector<Rule> rules;
+    // Route timing dependencies are separate from the global script state.
+    std::vector<bool> activated;
+    std::set<size_t> confirmed;
+    double elapsed = 0, remainder = 0;
+    const std::vector<size_t> *targets(bool group, int id) const;
+    bool matches(const Record &t, const Player &player, const EventRuntime &events) const;
+    void dispatch(const Player &player, const EventRuntime &events);
+    void advance(size_t index, Driver &driver, double dt);
+};
+} // namespace bhd

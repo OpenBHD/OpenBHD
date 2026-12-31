@@ -1,0 +1,149 @@
+#include "coop.hpp"
+#include <iostream>
+#include <thread>
+
+using namespace bhd;
+using namespace bhd::coop;
+
+static void areaChecks() {
+    Mission m;
+    m.areas.push_back({5, -65536, 65536, -65536, 65536, 0, 0, 0});
+    m.events = {{{{0, 1, 10, 1, 5, -1, -1, 0}}, {{0, 35, 0, 1, 1, -1, -1, 0}}}};
+    m.script = "if area 5 then\nset seatbelt 1\nendif\n";
+    for (bool alive : {false, true}) {
+        Player host(m.start), guest(m.start);
+        host.x = 10;
+        guest.alive = alive;
+        EventRuntime events(m);
+        events.members = {&host, &guest};
+        events.step(.01, host);
+        WacRuntime wac(m);
+        wac.step(.01, host, events);
+        require(events.latched(0) == alive && (wac.seatbelt == 1) == alive,
+                "BMS or WAC did not respect guest area membership");
+    }
+}
+
+// Deliberately edit both peers' local fixtures at identical host ticks.
+// No network message can request forced damage or move a casualty.
+static void casualtyTest(Match &game, const Terrain &terrain, bool enabled) {
+    require(game.count == 2 && game.revive == enabled, "Lobby revive rule mismatch");
+    auto &host = game.players[0];
+    auto &guest = game.players[1];
+    auto kill = [](Session &s) {
+        s.player.health = 0;
+        s.player.alive = false;
+        s.rifle.held = s.rifle.pressed = true;
+    };
+    auto next = [&](bool help) {
+        Input c;
+        c.help = help;
+        double dt = 1. / 30.;
+        bool fired = false;
+        auto limit = std::chrono::steady_clock::now() + std::chrono::seconds(15);
+        while (!game.update(terrain, dt, c, fired)) {
+            require(std::chrono::steady_clock::now() < limit, "Revive fixture timed out");
+            dt = 0;
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        require(!fired, "Unexpected shot after revive");
+        host.scene.participant(game.camera());
+    };
+    for (int i = 0; i < 12; ++i) next(false);
+    kill(guest);
+    auto original = guest.player.x;
+    guest.player.x += 10;
+    next(true);
+    require(!game.aid[0].target && game.camera() == 0, "Distant revive or wrong spectator");
+    guest.player.x = original;
+    guest.player.carrier = 99;
+    next(true);
+    require(!game.aid[0].target, "Vehicle revive");
+    guest.player.carrier = 0;
+    for (int i = 0; i < 30; ++i) next(true);
+    require(game.aid[0].target == (enabled ? 2u : 0u) && !guest.player.alive,
+            "Nearby casualty not identified correctly");
+    std::vector<uint32_t> pixels(320 * 240);
+    host.scene.draw(terrain, host.player, 0., 1., 320, 240, pixels.data());
+    next(false);
+    require(!game.aid[0].time, "Release must cancel aid");
+    for (int i = 0; i < 89; ++i) next(true);
+    require(!guest.player.alive && game.camera() == 0, "Revived too soon");
+    next(true);
+    if (enabled) {
+        require(guest.player.alive && guest.player.health == 40 && game.camera() == game.local &&
+                    !guest.rifle.held && !guest.rifle.pressed, "Guest recovery failed");
+        kill(host);
+        next(true);
+        require(game.camera() == 1 && game.aid[1].target == 1, "Host spectator failed");
+        for (int i = 0; i < 89; ++i) next(true);
+        require(host.player.alive && host.player.health == 40 && game.camera() == game.local,
+                "Guest could not revive the host");
+    } else
+        require(!guest.player.alive && !game.aid[0].target && game.camera() == 0,
+                "Revives must be opt-in");
+    std::cout << "casualty " << enabled << " " << host.player.health << " "
+              << guest.player.health << std::endl;
+}
+
+int main(int argc, char **argv) try {
+    areaChecks();
+    if (argc < 5) return 2;
+    std::filesystem::path root = argv[1];
+    bool host = std::string(argv[2]) == "host";
+    std::vector<std::filesystem::path> args;
+    for (int i = 3; i < argc; ++i) args.emplace_back(argv[i]);
+    bool fixture = args.back() == "--casualty-on" || args.back() == "--casualty-off";
+    bool enabled = args.back() == "--casualty-on";
+    if (fixture) args.pop_back();
+    if (host && enabled) args.emplace_back("--revive");
+    Match game(root, host, args, true);
+    std::cout << "loading " << game.local << std::endl;
+    auto terrain = loadTerrain(root, game.map);
+    game.begin(root, terrain);
+    if (fixture) {
+        casualtyTest(game, terrain, enabled);
+        return 0;
+    }
+    auto &player = game.players[game.local];
+    auto before = player.player;
+    bool fired = false;
+    int shots = 0;
+    uint32_t submitted = UINT32_MAX;
+    auto limit = std::chrono::steady_clock::now() + std::chrono::seconds(60);
+    while (game.tick < 90) {
+        require(std::chrono::steady_clock::now() < limit, "Test timed out");
+        Input c;
+        c.heading = 75 * game.local;
+        c.pitch = 4;
+        c.f = game.tick < 45;
+        c.pressed = game.tick == 15;
+        c.held = game.tick >= 15 && game.tick < 22;
+        if (game.tick == 28) game.actions = 1u << int(Action::Reload);
+        bool first = submitted != game.tick;
+        submitted = game.tick;
+        if (!game.update(terrain, first ? 1. / 30. : 0., c, fired)) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            continue;
+        }
+        shots += fired;
+        if (game.tick == 32) {
+            std::vector<uint32_t> pixels(320 * 240);
+            player.scene.draw(terrain, player.player, player.pitch, 1., 320, 240, pixels.data());
+        }
+    }
+    require(shots > 0 || player.ended(), "Weapon never fired");
+    require(player.player.carrier || std::hypot(before.x - player.player.x, before.y - player.player.y) > .1, "No movement");
+    std::cout.precision(16);
+    std::cout << game.map.code << " " << game.count << " " << game.tick << " " << player.scene.missionEvents().fired;
+    for (unsigned i = 0; i < game.count; ++i) {
+        const auto &s = game.players[i];
+        std::cout << " " << s.player.x << " " << s.player.y << " " << s.player.health
+                  << " " << s.rifle.magazine << " " << s.rifle.reserve;
+    }
+    std::cout << std::endl;
+    return 0;
+} catch (const std::exception &e) {
+    std::cerr << e.what() << std::endl;
+    return 1;
+}

@@ -1,0 +1,816 @@
+# Native parity checks
+
+Run `sh native/test.sh` for synthetic checks with AddressSanitizer and UndefinedBehaviorSanitizer. Give it the game directory for the installed archive checks. Use `BHD64.exe --verify GAME_FOLDER` to compare the Windows parser output with the Linux reader.
+
+The installed checks compare object counts, event totals, player starts, terrain heights and trigger, action and WAC bytes against Python. They load the first-person meshes and firing sounds for 11 primary weapons, render two frames at each of 28 starts and exercise shots against a retail BH00 target with and without an intervening ridge.
+
+Short commit IDs in older test notes refer to pre-public builds. All captures used local game data.
+
+## Standalone build
+
+A clean archive of 6b96ba0 built outside the game directory on Linux with MinGW-w64. The resulting Windows x64 client under Wine produced the same 28 verification rows as the Linux reader. Both classic and enhanced clients opened Weapons Range South on a private display. The 28 Linux opening traces matched the previous Windows x64 traces after normalizing line endings. These traces stop at death or 60 seconds.
+
+The UCRT64 tool selection was exercised on Linux with MinGW-w64 tools named `g++` and `windres` and an output directory containing a space. Its executable produced the same 28 verification rows under Wine. MSYS2 and the Windows desktop still need testing on a Windows machine.
+
+## Sky projection and fog
+
+Capture the same missions twice. Use `--classic --opening` before the change and `--classic --sky` afterwards. The second pass writes a grayscale mask of world pixels with zero depth before the first-person pass. Supply a 1024 by 768 retail PNG for each mission, named by ID.
+
+```sh
+maps=$(cd native && python3 -B -c 'from review_radar import CODES
+print(*CODES)')
+sh native/capture.sh "$game" "$after" --classic --sky $maps
+python3 -B native/review_sky.py "$retail" "$before" "$after"
+```
+
+The new projection centres the cloud plane on the camera. Columns in the original texture run south and rows run east. The test checks both axes and the same angular sample at three times the resolution. Fog visibility and motion remain estimates.
+
+The comparison uses rows 0 through 334 and requires at least 5,000 unoccluded world pixels. The mask does not exclude particles or mismatched retail geometry. The mean of the 25 per-map errors fell from 27.83 to 19.71 levels per RGB channel. Four views got worse, BH03, BH16, TS02 and TS04. BH16 still has a bright low cloud layer. Cabin and camera differences affect the other three. BH18, BH20 and TS09 had too little visible sky.
+
+All 28 classic frames were identical with and without mask capture on Linux. Windows x64 under Wine matched 27 of 28 Linux classic openings. One TS05 radar pixel differed by up to two channel levels. The enhanced TS11 capture matched. Enhanced BH00 differed on 260 weapon pixels by up to 16 levels.
+
+## Radar calibration
+
+Generate each panel in a fresh directory. Copy only the generated mission files into a disposable retail installation. Open Weapons Range South in Instant Action without moving the mouse. Compare the 1024 by 768 radar with the predicted contact centres in `contacts.tsv`.
+
+```sh
+python3 -B native/radar_probe.py "$game" /tmp/bhd-objects
+python3 -B native/radar_probe.py "$game" /tmp/bhd-equipment --panel equipment
+python3 -B native/radar_probe.py "$game" /tmp/bhd-vehicles --panel vehicles
+python3 -B native/review_radar.py "$retail" "$before" "$after"
+```
+
+The original panel moves 18 objects. The other panels substitute model IDs and set the team byte to zero. A placement can still inherit properties from its original record. Verify the result in an unmodified mission before assuming the same tint everywhere.
+
+The retail range showed green supply icons, a blue flag, three A markers, lettered gun positions and no outlines on the two small slum huts. Trucks with parked or wrecked models were absent. The new icons use the installed TSD atlas. The projection, rotation and icon sizes are estimates.
+
+Use the same 28 neutral opening captures as the opening review below. The comparison stops on missing files, wrong resolution or changes outside the radar region. In the isolated radar pass, mean absolute channel error inside the 84-pixel radius fell from 17.771 to 13.437 in BH00 and from 10.057 to 9.830 across the full set. TS01 rose from 7.508 to 7.510. These figures include the terrain and background visible through the radar.
+
+## Weapons Range South
+
+```sh
+sh native/capture.sh "$game" /tmp/bhd-range --classic --detail BH00
+```
+
+For the retail check, move the four mission boundaries 500 metres east in a disposable copy. Leave the player and event table unchanged. The original 32-bit game shows the three exit messages, hides the weapon and HUD, tightens the view and awards all eight objectives. Three delayed listeners reference an absent waypoint and have no actions. They remain unavailable as dependencies.
+
+The native replay shifts the same boundaries in memory. It checks the messages at 6, 21 and 31 seconds, then checks that the mission ends at 34 seconds with eight objectives. The five frames matched between Windows x64 under Wine and Linux x64. The original showed one unused save. The native results page now subtracts the slot number from the authored limit. The closing lens is estimated from the tower and flag.
+
+## December 2026 development run
+
+Linux x64 sanitizer tests passed. A Windows x64 client ran under Wine 11.23 on a private Xvfb display. BH00 firing, aiming, reloading, map toggling and switching to BH01 were exercised. The Windows client also fired the mounted gun, followed the BH02 boat and jumped to the dock with E. Additional runs covered the BH10 door gun and rooftop exit, then the BH20 truck ride and alley exit. Screen captures and parser output stay outside Git. In BH06 the player died during the convoy ride. F5 restored the starting position, health and mounted reticle. Shot playback has not been auditioned.
+
+| Observation | Result |
+| --- | --- |
+| Static and vehicle instances | 26,303 across 28 maps, including 906 in BH00 |
+| Character and animal placements | 4,294 across 108 item types and 91 GPP files |
+| Initial passengers | 144 placements associated with a carrier |
+| Training target geometry | 74 placements in BH00 |
+| BMS event rules skipped | 638 |
+| WAC blocks disabled | 22 |
+| Carrier starts | 20, including 8 mounted guns |
+| Route tests with carrier displacement | 20 of 20 |
+| Retail text | 28 briefings, 171 objectives, 119 loss conditions |
+| Weather assets | 31 cloud maps across 20 presets |
+| Native missions completed by an automated player | 1 (BH19) |
+
+The placement count includes repeated static meshes. The BMS record count includes editor markers and sound sources, so the ratio does not measure map completion. Script tests cover selected triggers, variables, conditional branches and weather fades. They do not establish timing parity. Most maps still have unsupported actions and incomplete combat simulation.
+
+## Mission events
+
+The two campaigns have 3,197 nonempty BMS rules. The interpreter accepts 2,635. The remainder includes unsupported actions, unresolved dependencies and terminal events blocked to avoid crediting a partial mission. A missing dependency blocks the outcome. Explicit player death can still trigger a scripted loss. A rule accepted at load time can still wait indefinitely for an order or condition.
+
+MED 2.06b identifies route 125 as Go To SSN and 127 as Go To Player. The infantry stop distances are estimates. Route 126 follows a single living group leader on a numbered path. Blue Players use the local player as their leader on foot. Ambiguous leaders, scripted passenger exits and changes of group remain incomplete. The group waypoint trigger fires when any member arrives. See page 32 of the [mission editor manual](https://www.scribd.com/document/863761691/Delta-Force-Black-Hawk-Down-Mission-Editor-Manual). A teleport uses marker type 6088 and the destination number, which differs from the marker's serial number. The interpreter rejects a missing or ambiguous destination. In TS08 the two initial redirects assign units 2523 and 2525 to routes 7 and 8. Event 36 blinds group 14 until event 13 restores sight.
+
+Run a fixed input trace with the installed data. Use `--classic --watch` instead of `--trace` for matching 1024 by 768 frames. The optional review page needs Pillow and one retail capture named after each mission, such as `BH01.png`.
+
+```sh
+sh native/capture.sh "$game" /tmp/bhd-trace --trace BH01 BH14 TS08
+sh native/capture.sh "$game" /tmp/bhd-review --classic --watch BH01 BH14 TS08
+python3 -B native/review_campaign.py /tmp/retail /tmp/bhd-review /tmp/openings.html
+```
+
+The TSV records the initial 16 ms frame, then samples every 50 ms. It records each event index once, including when several events share one frame. Audio rows are requests. They do not establish audible playback. In the 28 native starts at f48b63f, 250 event indices fired across the maps, with 109 BMS dialogue requests, 24 SSNwave requests and 38 SSNradio requests. BH14 marked the landing complete at 39.216 seconds and showed the minefield directive. These are native timings only.
+
+## Waypoint height indicator
+
+In a disposable 32-bit Radio Aidid mission, vary only the elevation of Alpha (marker 1338 on route 1). The terrain and the player start are at 35 metres. Restart after each edit. Use X to crouch and Z to go prone. Compare the line and the symbol to the left of the radar.
+
+| Posture | Blue below | Green at | Orange above |
+| --- | --- | --- | --- |
+| Standing | -1.15 m | -1.10 m and +2.85 m | +2.875 m |
+| Crouching | -1.80 m | -1.50 m | +2.50 m |
+| Prone | -1.85 m | -1.80 m and +2.15 m | +2.20 m |
+
+Values are sampled offsets from the floor. The native thresholds interpolate between observations. The mounted height is estimated from TS10. The HUD test checks rendered pixels at 1024 by 768 and 1720 by 720. Jungle Raid uses the retail fallback text for an unnamed marker.
+
+The indicator state agreed in 27 of 28 paired opening frames. The TS02 retail frame showed Alpha while the native capture at 4.016 seconds had already hidden it. The navigator test checks the hide order at four seconds. A second 32-bit run timed from Space showed the briefing fading at 3 seconds, Alpha visible at 3.5 through 6 seconds and hidden by 7 seconds. The simulation clocks were not synchronized. The retail distance decreased by 60 metres between 4 and 6 seconds. Before the flight correction below the native approach covered about 38 metres horizontally in two seconds. In River Raid both 30-second frames now show a blue arrow at 161 metres. The passenger symbols and cabin lighting still differ.
+
+## Waypoint lists and Jungle Airfield Takedown
+
+```sh
+sh native/capture.sh "$game" /tmp/bhd-circuit --classic --detail TS02
+```
+
+The capture follows the original aircraft for 95 seconds without input or changes to enemy vision. It checks two passes into the holding pattern, logs grid coordinates and records ten frames. The first marker after the turn was active at 54 and 89.2 seconds in both x64 builds. All ten Linux and Windows frames matched byte for byte. Windows was tested under Wine.
+
+The 32-bit campaign run used Space to start the clock. The briefing faded for roughly three seconds. Comparing retail seconds 4 through 98 with native seconds 1 through 95 gave 74 matching radar cells. The remaining 21 were adjacent cells. This sequence was used to calibrate flight speed, so it is not an independent validation. The multiplier of 1.52 and turn model apply only to the two TS02 transports on routes 1, 4 and 7. Heading, damage and timing still differ. Native health was 28 at 95 seconds. This passive run ends before camp clearance.
+
+The v17 list table identifies 325 return legs across 25 missions and 60 forward links that skip missing numbers. The route tests check gaps, one-way lists, overlapping points, invalid references and repeated patrols. These counts describe authored links. Many routes only activate later in a mission.
+
+Two Windows opening traces changed relative to d3136bc. TS02 issued the camp objective at 58.866 seconds. In BH04 the Humvee advanced from point 1 to 3 on route 2 and event 13 fired at 49.466 seconds. The idle player died at 55.566 seconds. The earlier vehicle stopped before the ambush.
+
+## Jungle Airfield Takedown
+
+The TS02 detail command above also runs a controlled transfer. In a disposable 32-bit mission, replacing two infantry orders in event 5 with kill orders for groups 9 and 10 allowed the helicopter to land. Event 12 also checks group 11, which has no members. The radio objective appeared about 91 seconds after Space. A second probe removed the radios by script while the player stayed aboard and confirmed departure. Retail movement allowed a walk out of the cabin. Native uses E.
+
+The native replay uses the same two infantry substitutions. It dismounts at 94.5 seconds, places the player inside the radio room, fires at both radios and returns the player to the exit spot. It checks the objective changes, boarding, takeoff and second landing through 205 seconds. It skips the firefight and the walk between locations. Radio and technical damage values are provisional.
+
+All 15 Windows x64 captures under Wine matched Linux x64 byte for byte. The retail views still differ in rotor dust, lighting, weapon pose and radar symbols. Of 28 Windows opening traces through one minute or death, only TS02 changed since 5ee81e9. Event 3 now starts the technicals at 50.766 seconds.
+
+The landing frames now show dust emitted below each rotor over dry ground. The effect uses the blade radius from the aircraft mesh and terrain heights around the disc. It treats all dry surfaces alike, including paved areas. The impact tests check altitude, submerged terrain, depth occlusion, repeated drawing and expiry. The native cloud is thinner than in the retail capture.
+
+## Scripted landings
+
+```sh
+sh native/capture.sh "$game" /tmp/bhd-flight --classic --detail BH03 TS01 TS11
+```
+
+These replays disable enemy vision, follow the original route and try to exit every half second starting at 25 seconds. They check the landing gear height and the player position after leaving. River Raid also checks departure on route 41. The exterior frames use an observer camera. These are controlled tests of the insertion only.
+
+In the 32-bit River Raid campaign run, the radar showed rows 9, 5, 0, -2 and -3 at 3, 10, 20, 25 and 30 seconds after leaving the briefing. BHD64 showed 8, 5, 0, -2 and -3. Both showed 161 metres to Alpha by 30 seconds. The native 60 Hz trace logged the landing order at 26.166 seconds and the new objective at 29.466 seconds. The approach speed multiplier of 1.42 applies only to aircraft 87 on route 40. Its camera uses standing eye height above the cabin floor. Fog, pilot pose, rifle position and radar symbols still differ.
+
+The Windows opening traces changed in BH03, BH10, BH15 and TS02 relative to a477350. TS02 now starts the takeoff dialogue. These traces stop at death or one minute. The new landing and departure commands made 68 more rules eligible across 12 missions. Eligibility alone does not demonstrate execution.
+
+## Team Sabre helicopter insertions
+
+Run these captures with the original archives.
+
+```sh
+sh native/capture.sh "$game" /tmp/bhd-transfer --classic --detail TS05 TS06
+```
+
+In TS05 the aircraft stops about two metres above the sea. The native objective changes at about 63 seconds. The retail run showed the new order at 66 seconds. Backing away releases the minigun and restores the M60. The regression turns toward the tail and walks down the ramp into the sea. The final gun heading differed by 18 degrees between runs. Rotor wash, the sky and the underwater view still differ.
+
+In TS06 the ramp starts opening at 47.8 seconds. Three soldiers cross the deck and swim to the RHIB. The regression checks the first twelve events, the boat route and the passengers at 100 seconds. The capture waits another ten seconds before walking to let the squad leave first. It turns toward the bow marker before using the .50 Cal. These checks stop before the island assault.
+
+The Breath gauge drains in about 45 seconds based on short retail clips. The five second recovery and ten health lost per second after depletion are estimates. The aircraft speed, stopping distance, hover clearance and boarding reach are approximate. Emplaced gun assignment covers nearby VBL and MH-53 sockets only.
+
+## Scripted artillery
+
+The opening trace in BH18 records impacts at 2, 4, 7, 12 and 19 seconds in areas 40 and 41. In BH14 the mortar blocks also set variable 3, which releases event 137. Across the 28 opening traces these two missions gained 54 blast reports. The other 26 traces matched the previous build.
+
+```sh
+sh native/capture.sh "$game" /tmp/bhd-mortar --classic --detail BH18
+```
+
+The capture follows the impact points with an observer camera. Each mortar samples its assigned rectangle and hits the first roof, deck or terrain below. The random sequence and damage have not been calibrated against retail. Mortars and large mines use the provisional RPG blast falloff. The Windows client opened BH18 under Wine. The sound driver reported underruns.
+
+The BH19 script test supplies variable 1 for each of the four passes. It checks all twenty target positions and times, including simultaneous explosions. This does not test the helicopter orders that set the variable during play. The BH17 test supplies variable 98 for the first barrage. The BH14 test places the player in overlapping areas and checks both strike orders.
+
+## Little Bird and generator checks
+
+```sh
+sh native/capture.sh "$game" /tmp/bhd-gun-runs --classic --detail BH08 BH19
+```
+
+The BH19 scene test briefly places the player in areas 75, 76 and 77 and returns to the start after each trigger. It runs for 300 seconds. The helicopter follows routes 105, 106 and 107, fires from both PRIM sockets at the commanded angle and lands. All four passes set the WAC variable through waypoint events. The test checks all twenty strike positions. It does not exercise a forced landing under fire. A separate run using forward movement from spawn activated the convoy but the player died at 36.5 seconds. Flight speed, turn rate, gun cadence, sound selection and structure damage remain estimates.
+
+The BH19 detail capture uses an observer camera and triggers the first pass. The BH08 capture enters area 21 and positions the player near the generator. Shooting the generator completes objective two and shows objective three. BH00 also switches off its default lamps and removes target 4882. The BH08 Windows run under Wine checked night vision at launch, after pressing N and after restarting. These runs do not establish campaign completion.
+
+## Humvee convoy
+
+The BH19 detail run also drives the convoy from the starting street. The test moves forward into the trigger for 0.4 seconds, then checks both gunners against the rotating .50 Cal handles through the first turn. At 45 seconds all five vehicles have stayed over eight metres apart. The Humvees and LAVs use the same provisional road acceleration. This does not model general traffic collisions.
+
+The original Humvee controls supply the weapon mount, camera and muzzle. Soldier markers above the roof identify the crew. The mounted animation uses dt1mi2gu.bad. The four Humvee crew rigs omit the rifle mesh and move both wrists to the grips. Tests check arm lengths throughout the clip. The pose assumes a level vehicle.
+
+## Following the player
+
+In retail BH19 the three members of group 1 followed forward and backward movement on list 126. Their radar contacts settled about 2.5, 5.5 and 6 metres from the player after a stop. Native previously left them at spawn. The updated simulation follows the player’s last turns in staggered positions and checks each sidestep against collisions. A three second forward walk from the default heading at 60 steps per second, then seven seconds standing still, left the three contacts at 3.1, 4.5 and 5.5 metres.
+
+On the full replay, soldier 133 died and 132 lagged about 58 metres behind the player at extraction. Soldier 134 was six metres away. Long detours and regrouping after combat remain approximate. All 28 neutral opening traces matched the previous build. BH08 and BH17 also have list 126 group 1 starts.
+
+In retail Radio Aidid the nearest soldier stepped left before input. The other two stepped right. Holding W for three seconds reduced the waypoint distance from 42 to 27 metres. On the native build, soldier 634 previously blocked movement. The scene test waits four seconds, checks that the squad cleared the path and then walks for three seconds with collision checks enabled. The Windows x64 run under Wine now goes from 42 to 27 metres. The HUD truncates the longer planar displacement plus 11/32 of the shorter one. Mission triggers and the arrow still use their original distance checks. Five of six stationary retail readings match. BH19 shows 182 metres instead of 181.
+
+## Radio Aidid at night
+
+Toggle N twice before walking. The retail world projection changed by a factor of 1.764 between paired views. The HUD and weapon stay the same size. The MP5 test projects both the drum and the hood at rest and checks the aiming axis separately. Offscreen checks cover BH08 and TS08 at 1024 by 768, 2560 by 1080 and 3840 by 2160.
+
+In the neutral BH08 opening, sample the green channel from x 184 through 404 and y 480 through 699. Standard deviation fell from 33.38 to 3.85 against 4.11 in retail. Classic terrain now filters detail and modulates the ground colour before lighting. The conversion from detail density to metres remains an estimate.
+
+Fire barrels use the installed flame and smoke textures. The tests check occlusion, animation and removal of barrel 552. The fire is still smaller than in the retail frame, the sky is too dark and the nearest squad member moves away too soon.
+
+The HUD reads the loss directives attached to action 36. Compare the three lines at four seconds in BH06 and BH08. The civilian and friendly casualty warnings in BH06 replace the opening instruction. The BH08 survival warning precedes the radio building instruction. The 60-second traces for all 28 starts differ from 97b2b86 only in HUD text and its expiry in BH06, BH08 and BH11.
+
+## Dawn and night skies
+
+The two PCX cloud layers now multiply with 128 as neutral. Compare the top strip of the 1024 by 768 opening frame to the 32-bit neutral camera. In BH19 the median RGB in pixels x 380 to 649 and y 10 to 66 changed from (176, 151, 160) to (61, 58, 72). The reference measured (57, 51, 62). In BH11 the same sample went from (1, 15, 36) to (6, 13, 23) against (5, 11, 20). The twelve opening comparisons also show remaining differences. TS07 looks too dark and some cabin roofs obscure the sky. Layer position and speed remain estimates.
+
+## Mogadishu Mile
+
+Run `sh native/capture.sh GAME OUTPUT --classic --detail BH19` to save convoy views and the extraction HUD. Add `--enhanced` before `--detail` to check the second graphics preset.
+
+The automated player follows road markers with two stops for helicopter support. It reads enemy positions and uses a visibility check to aim, prioritizing RPG soldiers. It uses the scene movement, weapon, reload and damage code at ten steps per second. No health, positions, event flags or objectives are set by the test. It can turn instantly. This measures the simulation and leaves human playability and retail timing unverified.
+
+Classic and enhanced replays reached event 35 at 419 seconds with three objectives complete, all five vehicles surviving, 46 health and 23 rounds left. The scene test checks the four Little Bird passes. Walking only the first two metres and waiting originally led to the lead Humvee being destroyed at 24 seconds. With the updated launcher timing the unescorted run reaches this loss after about 56 seconds. Events 34 and 36 ended the mission and killed the gunner. Separate event tests damage each convoy member and check protection, loss and crew cleanup.
+
+BMS outcomes require complete rules. The WAC preflight also checks both sides of conditional effects, weather limits and unique strike markers. Dynamic commands outside the validated subset still block completion. Engagement distances within a range use a deterministic draw. Humvee and LAV armour and blast damage are estimates. Of the 28 neutral opening traces, BH16 alone changed from 20a79b0. Event 132 fired, one rocket disappeared and the dialogue timing changed. The stationary player still died at 16.4 seconds.
+
+## Combat
+
+Run an unattended start for up to 60 simulated seconds with a 50 ms step. The capture tool stops on death and records the first shot and first hit when they occur.
+
+```sh
+sh native/capture.sh "$game" /tmp/bhd-watch --watch BH01 BH06 BH14 BH16 BH18 TS03
+```
+
+The latest scan covered 28 starts. The stationary player died in BH06, BH14 and BH16. BH13, BH18 and BH20 ended the minute at 64 health. No shots were recorded in Team Sabre during this window. BH01 survived the minute after the order changes. The previous simulation died at 58.35 seconds.
+
+### Marka Breakdown
+
+Capture a stationary player for up to 100 seconds. Name the retail 1024 by 768 PNGs by elapsed seconds from the briefing dismissal, for example `BH01-005.png` and `BH01-030.png`. The default radar must be visible to estimate heading. Use a fresh output directory for each run.
+
+```sh
+sh native/capture.sh "$game" /tmp/bhd-convoy64 --classic --sequence BH01
+python3 -B native/review_sequence.py /tmp/bhd-convoy32 /tmp/bhd-convoy64 BH01 /tmp/convoy.html
+```
+
+The 32-bit run showed the player alive at 90 seconds and dead at 95. The native run reached the pass and ended at 86.416 seconds. With neutral input at 30 and 60 seconds the native headings were 74 and 100 degrees. The retail estimates were 75 and 99. The largest measured difference was about 16 degrees at 70 seconds. These measurements come from a single pair of runs. Vehicle spacing, camera tilt, the mounted rear sight, dust, lighting and radar contacts still differ. The external Humvee gun uses the vehicle socket and stays aligned with the hull.
+
+A separate flat test scene uses the retail esomal01 mesh. A ridge blocks fire in both directions. Removing the ridge lets the actor kill the player. After restart, three player hits kill the actor and trigger a scripted second death. Other tests cover group casualties, blindness, indestructibility, effect depth, gunfire panning, damage direction and the final human and crocodile poses.
+
+MED group action 48 favors the named group while allowing other visible targets. Action 49 limits fire to that group until cleared. In BH11 the first minute now includes events 4, 5, 6 and 14. SSN 109 acquires the player aircraft after event 4. This checks target selection only. SSN condition 6 counts actual hit points lost by an actor. It ignores blocked shots, scripted health assignments and excess damage on a fatal hit. The corresponding vehicle health condition remains disabled.
+
+Only armed actors on foot acquire targets, normally within 240 metres of the player. Scripted attack distances can extend the radius to 450 metres. Accuracy reduces aim spread linearly, pending retail measurements. Shots use provisional spread, timing and damage. Allies do not hurt one another. The gun sounds approximate weapon choice by team. Enemy type 1698 fires a single moving RPG with positional launch and impact sounds. Guided variants remain unsupported. Health tint, flash intensity and the estimated NPC muzzle position need retail comparisons. Passengers share the standing death animation. Combat does not yet include vehicle damage, suppression, player explosives, medical care or squad tactics.
+
+### RPG fire
+
+The RPG test checks travel at four simulation rates and uses a ridge raised after launch to test impact and cover. A separate test checks reload time. An early 60 second scan of all 28 openings recorded 14 launches and seven impacts. Unobstructed shots expire after 480 metres. The earlier build used 90 metres per second and a five second reload. See the launcher trials below for the revised measurements. Blast damage, sprite choices and sound mapping are estimates. That BH11 run showed a passenger casualty at 35.516 seconds. Retail showed the player falling at about 50 seconds, with no confirmed cause. A trial extrapolating the target position to the predicted arrival time caused death at 32.516 seconds in BH13, earlier than retail. It was excluded. Use the BH11 detail captures to inspect the incoming trail, impact and smoke.
+
+## Characters and audio
+
+The character table starts at the last BMS object partition. The retail editor’s People thumbnails associate item types with model names. Initial crew assignments use the mission, object types, serial numbers and starting offsets. The scene test checks the two rear passengers in TS04 after departure. These checks do not cover reinforcements, suppression, scripted animation changes or the times when actors should appear and disappear.
+
+For a fixed-camera review of a model and pose, run from the native directory
+
+```sh
+g++ -std=c++17 -O2 inspect_rig.cpp runtime.cpp world.cpp -o /tmp/bhd-rig
+/tmp/bhd-rig "$game" delta01.3di dt1sita.bad 0.25 /tmp/seated.ppm WPN_CAR15AUTO
+```
+
+The last argument is optional. The attachment test checks all 11 primaries. In the game, armed meshes use their built-in weapons. Unarmed models keep their original geometry. Poses use a small selection of the original clips. They are shared between instances and update near the player. Full loadout selection remains missing.
+
+The mission DBF files contain DLG0 groups. Tests resolve 644 of 648 dialogue requests into 1,200 lines. Three references use ID zero and TS02 requests a missing CmdR561.wav. A flag of one allows playback after the mission ends. The voice queue waits for WAC playback. WAC can still interrupt an active line.
+
+TS04 event 32 is a two-second timer gated on the local player being alive. Tests check seven dialogue requests and the ADPCM decoder. A private PipeWire sink captured the Wine client. The first two lines matched TDltC013.wav and Tplay029.wav by waveform correlation. The playback path uses a separate waveOut device from gun sounds. It has distance gating for local lines and no positional mixing. Disabled WAC counts measure syntax support. A parsed block can still depend on unsupported events.
+
+## First-person view and navigation
+
+All 11 primary weapons and the mounted .50 use the retail arms rig. The BAD translation table supplies wrist and magazine motion. Tests check the grip, magazine travel and handedness against the animated receiver. The first-person camera previously mirrored the scope controls. A visual pass covered hip, aim and three reload positions for each primary. A Wine run covered carbine fire and reload, the BH01 gun and BH02 exit. The M60 shares M249 clips and the CAR15 with launcher shares M203 clips. Sleeve selection, camera framing and reload timing are approximations.
+
+The minimap uses the retail icon atlas and player path table. BMS offset 572 supplies the zoom. The estimated radius in metres is 80 times one minus zoom. TS02 and TS09 use 25.6 metres. Building outlines use the model volumes where available and projected roofs elsewhere. Tests cover marker timing, hidden routes, names, gates and altitude. Grid references use 50 metre cells. In BH00 moving only editor marker 2043 by 49 metres from zero did not shift the grid. Both signs shifted by one cell at 50 metres. Without a marker the native grid matches a fresh game. Retail sometimes carries state across loads, including TS07 after BH00. Two underwater probes disagreed at exact cell boundaries. Infantry can follow numbered paths, stop for combat and resume. Travel speeds are provisional. Repeated commands, special destinations and pathfinding around obstacles remain incomplete.
+
+## Vehicle checks
+
+The BH02 boat starts at the mission waterline while the raw waypoints sit on the riverbed. The route test in the scene suite keeps the carrier at the surface, rejects an early exit, dismounts after 29 seconds and checks the deck height above the water. TS01 and TS02 reject exits at altitude. The standalone route tests measure displacements, speed orders and selected waypoint transitions. They do not verify collision avoidance, formation spacing or arrival tolerances. The default Black Hawk and Little Bird cruise speed of 110 km/h is an estimate from the BH10 approach and the change in distance to Alpha in BH13. Numbered orders override it.
+
+Both group and individual redirects to list zero cancel the active path. TS06 event 55 uses this at the opening for group 43. The command tests stop a mixed group, preserve the assigned speed and reject a nonzero point on the empty list.
+
+In BH03 the movement test runs a short WAC script against the original map markers. It assigns a character to list 101 starting at point 1, clears that order, teleports to target 28, then selects list 93 and the player follow command. It checks rollback with a duplicate teleport destination. This test moves the character off the boat before the script starts. It does not establish the full escort or boarding sequence.
+
+In BH20 the initialization table clears a target for missing SSN 34 before assigning its number to a variable. Only that paired operation is treated as inert for an absent actor. The variables now identify the informant and the truck for three voice requests at 20, 30 and 49 seconds.
+
+In BH20 SSN 2874 is the covered truck. The player looks out the back with informant 2875 inside. The truck follows list 24 and then list 2. The native test checks both turns, the stop at point 10 and the informant leaving on list 123. At 47.766 seconds the native objective changed to follow the informant. Retail showed that instruction at 50 seconds. The largest paired compass difference was 10 degrees. Both players came under fire. At 60 seconds native had 64 health and the retail health indicator was green.
+
+BH11 uses the original Black Hawk attachment and rope texture. MED part animation 1 extends or retracts the rope on items 1243 and 1289. Find and Use SSN starts a descent only for a matching passenger on a stationary aircraft with a deployed line. The cabin and descent clips are estimates. The landing ray hits the rim of building 1128 about 89 cm above the roof. The test follows all four soldiers through events 15 to 24 and checks separation on the roof and departure event 30. It uses the original mission without player input.
+
+At 45 seconds the retail heading was about 272 degrees and native was 268. The approach uses a measured speed correction for the two aircraft. Retail showed a deployed rope and the native line was still extending. Retail lost the player by 52 seconds. The native player survived the full 80 second test. Vehicle damage and combat timing remain incomplete. The other four missions have seating and animation tests only. The MH53 ramp in TS06 is a separate mechanism.
+
+In BH10 the final markers are lower than the embassy roof once the landing gear is included. The scene checks the supporting mesh, waits for a safe exit and moves the three passengers onto paths 5, 6 and 7. Test the door gun with G after the prompt appears. Press G again and then E to step onto the roof. Event 10 waits for the player to dismount before starting its delay. The aircraft waits for surviving passengers to leave. The test checks that combat does not stop the team before its first exit markers. The cabin animation clips are estimates.
+
+With no input the native BH10 helicopter stayed at the roof through 100 seconds. Retail was observed through 60 seconds. The largest paired compass difference was 12 degrees at eight seconds. In BH13 it was 70 degrees at 35 seconds during a turn. The earlier rifle simulation killed the player at 52.75 seconds, between the last live and first dead retail samples. With RPG flight enabled the native player survived the minute. Moving target tracking still differs. In BH14 the paired headings differed by at most one degree, but native died at 49.8 seconds and retail was still alive at 60.
+
+The live scene stages movement orders together before crediting dependent events. Unsupported rules can still drive partial route previews without granting objective credit. The HUD can display opening text based on spawn conditions or an unconditional timer. These cues do not change script state.
+
+## Visual checks
+
+- Capture BH03, BH10, TS04, TS05 and TS11 at the starting pose. Deck and gun transforms now resolve the roof intersections in the reviewed views. Check crew, seat positions and vehicle attitude against the original.
+- Compare BH02, TS03 and TS08 against the retail waterline. BMS water levels now override the terrain default. Check reflected shorelines and occlusion at the side of the boat. Review the TS08 jump as well as the view from water level.
+- Compare street scenes for missing or premature characters, vehicle poses, animation, lighting and alpha masks. Static geometry alone cannot verify collision or a correct vehicle insertion.
+- Check the HUD against retail at matching resolution and loadout. The compass, stance, weapon and ammunition use game assets. Mounted guns use the retail ring reticle. Gun cadence, recoil, wheel radius, rotor speeds, cloud motion and light response are estimates. Team state, health, objectives, grid labels and scope overlays need further comparison.
+- Test launcher selections independently. Weapon mesh conversion is integrated in memory. Campaign Co-op and Vulkan Renderer have no native session path yet.
+
+## Item mapping evidence
+
+The retail mission editor reads models in order of first use. Run `python3 -B native/map_items.py generate GAME_DIR NEW_PROBE_DIR` to build 36 disposable editor missions from the local sample. In isolated Wine sessions open each probe with a fresh copy of the editor process. Collect file seek offsets with `strace -f -e trace=lseek -o NAME.trace wine dfbhdmed.exe`. Open the matching MIS through File and Open. Verify the title and allow loading to finish before closing. Reusing an editor session can suppress reads.
+
+Run `python3 -B native/map_items.py recover GAME_DIR TRACE_DIR` and compare stdout with `native/items.inc`. The first 90 buildings must load in forward and reverse order. Two differently ordered series then alternate known models with test items. Missing reads leave holes. A conflict or a missing reference sequence invalidates the result. This method associates 535 IDs with mesh names. It cannot infer hidden actor choices, collision or animation from file reads.
+
+## River and dock
+
+Show Waypoints (action 40) now lets the TS08 opening rule run. Check the scheduled weather change as well as the waypoint. The three supported lamp models use GPM emitter positions, colors and radii. Falloff and beam shape are estimates. The default switch controls these fixtures only. Depth checks cannot rule out light leaks from offscreen sources.
+
+Set BHD_RENDER_THREADS=1 before running capture.sh to compare the serial renderer with the default of up to eight threads. Compare the resulting PPM files byte for byte. In a local 1024 by 768 replay, four frames each from BH02, TS03, TS08, TS05 and BH15 matched across both settings. This checks deterministic rendering on one machine. It does not measure agreement with the retail renderer.
+
+## Water motion and terrain
+
+Run the same two inputs after changes to collision or rendering.
+
+```sh
+sh native/capture.sh "$game" /tmp/bhd-water --classic --water BH02 TS08
+```
+
+BH02 follows the carrier for 5.5 seconds before capturing the stern from an observer camera. TS08 faces south, jumps from the starting pier, moves forward, dips below the surface and floats. The spray frame uses a separate camera to show the point of entry. Observer views omit the local player model. The other TS08 frames use the player camera.
+
+The water simulation advances at 60 Hz inside a 32 metre square. Four samples drive vertical motion, pitch and roll for the RHIB and riverboat. Deck collision, passenger anchors and hit tests use the same rotation. The route system still controls travel and heading. Grounding, steering by the player and diving controls remain missing. Splash, step and stroke timing are estimates. The mixer test checks the seven water cues for nonzero output.
+
+The shadow test moves an occluder, hides it and switches off sunlight. Nearby models cast onto terrain with an estimated sun angle. Buildings do not receive these shadows. Thirteen missions use foliage from the terrain descriptors. Grass placement checks terrain slope and samples mission road decals across each patch. Tests cover the BH01 convoy path and TS03 riverbank. Dry grass height and range remain estimates.
+
+Wildlife checks cover 21 crocodiles in BH03, BH06, BH20 and TS04. BH03 event 77 redirects five animals. Land and swimming attacks use the retail clips. Turn speed and bite damage remain provisional.
+
+## TS08 departure
+
+The scene test walks onto boat 2438 from the default start. It checks objective 1, the six-second acceleration delay, pilot 2455 and the exit from area 47. A second test leaves the player on the pier and verifies the failure signal. In a two-minute replay the player stayed aboard through the first route change. The original failure occurred when the passenger crossed the area edge one tick before the boat.
+
+Use G near the bow to man the .50. The water capture command also records the approach, the gun view and the return to the MP5. The Wine run reached Bravo guidance, fired from the boat and restored the MP5. WAC variables 6 and 14 responded to gun use and boat contact in the simulation. The weapon use range is an estimate.
+
+The event interpreter checks vehicle order dispatch and reads arrival history from both drivers and patrols. It requires all group members to reach a waypoint. Unverified orders and missing targets stay disabled. WAC reads live positions, area volumes and actor state. The random stream is repeatable. Its sequence has not been matched to retail. Particle requests still need rendering.
+
+## Comparing mission starts
+
+Collect 1024 × 768 retail PNGs named BH00.png through TS11.png in a separate folder. Pass the same list of mission codes to both runs. The gallery needs Pillow.
+
+```sh
+set -- BH00 BH01 BH02 BH03 BH04 BH06 BH08 BH10 BH11 BH13 BH14 BH15 BH16 BH17 BH18 BH19 BH20 \
+       TS01 TS02 TS03 TS04 TS05 TS06 TS07 TS08 TS09 TS10 TS11
+sh native/capture.sh "$game" classic --classic "$@"
+sh native/capture.sh "$game" wide "$@"
+python3 native/compare.py classic wide retail report
+```
+
+Open report/Comparison.html. The gallery checks dimensions, flat frames and identical aim frames. Missing retail captures are labeled. Use `--ultrawide` for 2560 × 1080 and `--4k` for 3840 × 2160 offscreen checks. Windowed rendering can use a smaller buffer.
+
+Reviewed 28 retail starts from Wine against 112 offscreen frames and cycled the Windows x64 client through all starts. These are separate runs. The retail camera and vehicle positions differ with elapsed time. The camera pitch, Little Bird viewing direction, night vision gain, door gun reach and lamp falloff are estimates. In the earlier run the player died within a minute on BH01, BH06, BH14 and BH16. The convoy changes moved the BH01 death past one minute.
+
+The comparisons exposed missing tracks, absent night vision in BH08 and the wrong gun in TS01. The reader now uses the mission tile atlas for road surfaces. The crew checks cover 17 Little Bird passengers and 12 MH53 bench positions. Sky colors, dust, objective timing, cabin poses, the minimap and lights still differ.
+
+## Enhanced graphics
+
+Run the same camera twice. The detail option adds the BH13 passenger and TS07 briefing cameras. It replaces the TS04 entry with an alternate player spawn within striking distance of crocodile 1844. Use separate directories for normal starts.
+
+```sh
+sh native/capture.sh "$game" standard --classic --detail BH00 BH11 BH13 TS04 TS07
+sh native/capture.sh "$game" enhanced --classic --enhanced --detail BH00 BH11 BH13 TS04 TS07
+python3 native/compare_art.py standard enhanced report
+```
+
+The comparison tool checks for matching sizes and different pixels. Drag the divider in report/Comparison.html to inspect the full-resolution PNGs. Both sides come from native x64. The Linux tool draws small engraved letters with a bitmap font. The Windows build uses GDI.
+
+The renderer reads the original static and skinned vertex normals. It derives relief and roughness from the color maps and surface type. The GGX highlights use the estimated sun direction. Filtering uses bilinear samples at a mip level estimated per triangle. The normal and roughness values are approximations. Some materials share a texture, such as a soldier's equipment and uniform.
+
+The weapon test uses 29 first-person models, including equipment, with 40 active texture bindings. The larger dimension of each generated sheet is 2048 pixels. Selected Delta uniforms and heads, Ranger clothing and the three crocodile sheets also receive new detail levels up to 2048. The original lower levels take over at distance. Other surfaces retain their installed image resolution. None of these conversions changes the archived files.
+
+The extra geometry uses render copies. Near-camera refinement covers at most six skinned actors within 12 metres and eligible rigid meshes within 28 metres. Hard edges and split UV boundaries limit subdivision. Collision and weapon traces retain the original meshes. Screen-space ambient occlusion runs before water and first-person geometry. It cannot see offscreen surfaces.
+
+The enhanced run produced hip and aimed frames for all 28 starts at 1024 × 768, plus three observer comparisons. Both launch scripts opened BH00 under Wine on a private Xvfb display. The TS08 Windows run reached the bow gun and restored the MP5. The synthetic and installed sanitizer suites passed. The 29-model texture bake runs separately with optimization enabled.
+
+A short Linux software-renderer sample at 1024 × 768 took 41 to 86 ms per frame after the first frame on BH00, BH13, TS04 and TS08. This was a four-frame spot check per scene with other tests running. It excludes loading, movement updates and display. It does not establish sustained frame rate.
+
+The Windows convoy build cycled from BH00 through TS11 under Wine 11.23 on a private Xvfb display. Its verification output matched the Linux reader for all 28 missions. The earlier TS02 comparison used a mouse click at the briefing. This moved the retail camera before the first screenshot.
+
+## Neutral input comparison
+
+Retail 1.4.0.20 ran under Wine 11.23 on private 1024 by 768 Xvnc displays. At the fully loaded briefing, place the pointer at (320, 240), wait 250 ms and hold Return for 140 ms. Release it and take the screenshot four seconds after keydown. BH00 starts automatically. The timed BH01 reference uses the campaign at three seconds. The other mission samples use original loose missions in Instant Action. These are opening checks only.
+
+In BH01 the same Return key produced headings of 312, 330, 347 and 358 degrees at pointer x positions 110, 320, 512 and 638. Two runs at (320, 240) gave 330 degrees. Clicking Continue moved the view by about 17 degrees. The native client now preserves the authored heading on boarding and starts level.
+
+Use one retail PNG per mission in the reference folder. The comparison estimates bearings from the north marker in both images and lists native camera yaw separately. To reproduce a deliberate turn, insert `--look 33 -44` before `--opening`. The first number adds to yaw and the second sets pitch in degrees.
+
+```sh
+set -- BH00 BH01 BH02 BH03 BH04 BH06 BH08 BH10 BH11 BH13 BH14 BH15 BH16 BH17 BH18 BH19 BH20 \
+       TS01 TS02 TS03 TS04 TS05 TS06 TS07 TS08 TS09 TS10 TS11
+sh native/capture.sh "$game" /tmp/starts --classic --opening "$@" > /tmp/starts.log
+python3 -B native/review_openings.py /tmp/retail /tmp/starts /tmp/starts.log /tmp/starts.html
+```
+
+Use Radar to inspect the north marker, building outlines and contacts, or HUD to compare the lower part of each frame. The last column of the report measures mean absolute RGB channel error within 84 pixels of (916, 604). Across 28 openings the average fell from 19.3 in 97b2b86 to 11.6 in 236360d and 10.1 in this run. BH06 fell from 36.2 to 16.2, BH15 from 15.5 to 10.3 and BH16 from 22.6 to 14.2. The score includes the scene visible through the radar and depends on capture timing.
+
+The radar uses model volumes for 51 building types and falls back to roof triangles elsewhere. The reader checks the length of an optional 0x100 chunk before reading volumes. BH08 object 13 includes 15 volumes. The footprint test checks the east block, the road and the seam separating two buildings. The Windows x64 capture tool under Wine and Linux x64 produced identical frames at the BH06, BH08, BH17 and BH19 openings and at BH19 extraction. This checks portability only.
+
+Clearing bit 0x20 of BMS byte 136 in isolated retail BH10 and BH14 copies reversed the north marker without changing the scene. At four seconds the bearings changed from 261 to 81 degrees and from 216 to 36 degrees. The field of view and CAR15 position are estimates from the range and cabin. All 28 opening markers were within two degrees of retail. Several radar grids, aircraft contacts, lighting presets and passenger poses still differ.
+
+The TS09 Windows test entered first person with F, pressed G, fired the minigun and pressed G again. The carbine and prompt returned. The prompt follows the gun handle, and only appears in TS02 when looking toward the door. The TS07 tripod now casts a directional beam. The stand remains dark, though brightness and ground coverage still differ. The TS01 water capture includes a separate view of rotor wash. The rotor radius comes from the animated blade vertices. Foam extends beyond the local simulation and fades with rotor height.
+
+
+## Besieged
+
+Start the timer on the briefing's final Continue press. Keep the mouse centred and leave the gun idle. Compare the north marker, building outlines, sight posts and charging handle. Use the same neutral camera for both runs.
+
+```sh
+sh native/capture.sh "$game" /tmp/bhd-road --classic --sequence BH06
+python3 native/review_sequence.py "$reference" /tmp/bhd-road BH06 /tmp/Besieged.html
+```
+
+The 32-bit radar indicates about 23 metres of travel at four seconds and 46 metres at seven. At ten seconds the observed turn was about 61 degrees. The native truck reached 61.4 degrees and switched routes on event 8. The largest heading difference was about 12 degrees at 40 seconds. The unattended player died at 45.17 seconds in the native simulation. In the retail run the player was alive at 50 seconds and dead at 60. Road position, dust, texture filtering and incoming fire still differ.
+
+Changing only the mission fog distance in an isolated retail copy gave an ochre sky at 100 and 200 metres and visible clouds at 300 metres. A zero field inherits the environment. Later WAC commands can override it. BH16 still lacks the retail dust veil.
+
+The mounted .50 uses a separate camera fitted to the retail receiver at 1024 by 768. Keep the recoil skeleton active and the rifle sleeves out of this view. Compare BH01, BH06, BH16 and TS10 in daylight and dusk.
+
+The 60-second simulation traces changed only in BH06 and BH17 compared with 236360d. Both now run event 1. The missing actor exception applies only when an immediately following assignment stores that same serial number in a valid variable.
+
+## Player stance
+
+In retail Radio Aidid press X to crouch, Z to go prone and C to stand. X and Z toggle back to standing when repeated. The alternate keys are End, Page Down and Delete respectively. These were checked using the Remap menu and in play. In first person use Ctrl + Page Down to change missions in the native client.
+
+```sh
+sh native/capture.sh "$game" /tmp/stance --classic --stances BH08 BH00
+sh native/capture.sh "$game" /tmp/stance-wide --ultrawide --enhanced --stances BH08
+sh native/capture.sh "$game" /tmp/stance-4k --4k --enhanced --stances BH08
+```
+
+Each capture records standing, crouching, prone and standing again, with a frame 150 milliseconds into each transition. The 32-bit HUD briefly retains the previous silhouette. Compare the window ledge on the left and the three silhouettes. Teammate positions differ between runs.
+
+In one retail run the Alpha reading went from 40 to 33 metres after seven seconds crawling forward and to 15 after seven more crouching. Walking backwards for four seconds per pose moved the reading from 15 to 19, 26 and 40 metres. The distance display rounds to whole metres. Speeds, camera heights and transition duration remain estimates.
+
+The Windows x64 client under Wine showed all six controls changing the HUD and view in BH08. The 28 neutral openings matched the previous Linux x64 build. Of 75 paired Windows and Linux x64 frames, only TS05 had a difference, affecting two channels of one pixel. This does not measure agreement with 32-bit retail.
+
+## Lean and roll
+
+```sh
+sh native/capture.sh "$game" /tmp/lean --classic --lean BH08 BH00
+sh native/capture.sh "$game" /tmp/lean-wide --ultrawide --enhanced --lean BH00
+sh native/capture.sh "$game" /tmp/lean-4k --4k --lean BH08
+```
+
+In Radio Aidid on retail 1.4.0.20, hold Q or E for 1.6 seconds. The building edges tilt about 17 degrees and the radar buildings stay fixed. The rifle and HUD stay level. In prone, tapping Q for 0.18 seconds completes a turn in about one second. The radar buildings move four to five pixels at a 36 metre radius. Holding E repeats the roll. The native estimates are 1.8 metres per turn and 0.55 metres of lateral eye movement at full lean.
+
+The Windows client under Wine showed both lean directions and a prone roll. In the native wall test walk forward for 1.5 seconds and strafe right for 2.5 seconds after the initial four seconds. Against the shuttered building the player stayed at X 270.88 through the right lean and roll. The open street test covers a tap and two consecutive turns. Turning the body against irregular cover and the exact eye path remain unverified.
+
+The 75 earlier Linux frames were unchanged. Of 95 Windows and Linux x64 frame pairs, only TS05 differed at one pixel. The banked view test under address and undefined behaviour sanitizers covered both directions through 360 degrees. Extra rendering around the viewport increases memory and CPU cost while tilted. Team positions, the friendly warning reticle and night lighting still differ from retail.
+
+## Friendly-fire warning and TS10 convoy
+
+In an isolated retail 1.4.0.20 copy of Radio Aidid, place soldier 634 five metres ahead. Set group and route to zero and move 633 and 635 six metres to either side. Sweep across the torso, then aim through the MP5 sight. The white crosshair turns red over the soldier and adds four diagonal strokes. Only the diagonal strokes remain with the sight raised. The rifle test uses a terrain ridge between the player and the same model, then removes the ridge and checks both teams.
+
+```sh
+sh native/capture.sh "$game" /tmp/ally --classic --look 13.5 -4.5 --opening BH08
+sh native/capture.sh "$game" /tmp/ally --classic --look 2.5 0 --opening BH19
+sh native/capture.sh "$game" /tmp/convoy --classic --opening TS10
+sh native/capture.sh "$game" /tmp/clear --classic --look 12 0 --opening TS10
+```
+
+The native warning follows the first visible allied actor hit by the firing ray. The neutral retail frames for BH08 and BH19 show a warning at four seconds. Native squad members stand farther to the side, so the first two commands turn toward them. Civilian warnings and the precise retail hit boundaries remain unverified.
+
+In Gachsaran Oil Field the lead truck carries gunner 9. The other two gunners are 8 and 1368. All three markers start on the vehicle centreline one metre above the base. Items 1241 and 1276 share the FHum50 model. Previously 1241 moved at full speed immediately and the rear vehicle overtook the player. At four seconds the native lead and rear trucks now maintain their original 17 and 15 metre offsets. Under Wine the Windows client showed a red ring over the lead gunner and a white ring after turning away.
+
+The 28 one-minute event logs matched 1df7289. Only TS10 changed outside the central 29 by 29 pixels of the opening frames. The lower seat rule requires a grouped vehicle. Without that check it also moved a radar contact in training. Windows and Linux x64 agreed on 94 of 95 frames. TS05 differed by up to two levels at one pixel.
+
+## Last Stand demolition
+
+Run `sh native/capture.sh "$game" /tmp/bhd-last --classic --detail BH18`. After the opening artillery sequence the capture reloads the map, moves the player beside the first mortar and blinds enemy actors. The same setup in a disposable copy of the 32-bit game cleared both tubes with one satchel. The three HUD lines came from the mission text. The two cameras differ in position and pitch.
+
+The native scene test checks the two-second delay on events 22 and 23, completion of objective four, display of objective five, dialogue requests 12 and 13, effect request 21 and routes 38 and 39. Moving the second tube out of range prevents credit. A separate check places both charges and fires them once. These checks cover requests, not audio timing or the full extraction.
+
+Fourteen starting loadouts contain both items. The two-charge allowance comes from Last Stand. Toss distance, damage falloff and flash timing are estimates. Placed charges stay at their resting world position. The test does not cover moving vehicles or network replication.
+
+The 28 opening images matched 3469834. The only changes in one-minute traces were completion messages in BH14 and BH20. Mogadishu Mile completed at 419 seconds with 46 health and 277 shots.
+
+Windows and Linux x64 matched on 106 of 107 captures. TS05 differed by up to two levels at one pixel. The Windows client also selected both items in BH18 under Wine.
+
+## Last Stand extraction
+
+The same BH18 detail command now records the pickup and extraction. In the 32-bit disposable test the player and two mortar tubes were relocated to area 8. Enemy actors were blinded. The player placed one charge, moved away, detonated it and returned. The HUD showed Alpha at 12 seconds and Pickup Point by 20 seconds. The convoy passed at 42 seconds. The closing camera began between 46 and 48 seconds. Retail reported two objectives out of five.
+
+The native test blinds the enemies, places the player beside the original mortars and moves the player to the pickup area after demolition. The helicopter dispatches the convoy. Its arrival and the player's presence start the one-second win timer. The win occurs at 47.5 seconds using a speed estimate for this column. The pending fifth objective completes three seconds later. Neither test covers the street fight from spawn. The closing sequence was missing in that build.
+
+One BH18 rule remains unsupported. Event 57 has no area 36 for its dialogue. The tests also cover a missing strike area, invalid sound target, conflicting fog variables, inverted missing area, leaving the map and reaching the waypoint without entering the pickup area.
+
+BH01, BH03, BH18 and BH20 send some alert or cleanup orders to empty groups. Those orders have no recipients. Other actions in the same events now run. Of 28 one-minute traces, only BH03 changed from 7cf4963. Event 3 now queues its four radio clips.
+
+In a separate native probe with enemy sight enabled, the stationary player died in the courtyard 0.7 seconds after detonation. No full BH18 playthrough is claimed. The pickup marker reads 17 metres in the native capture and 10 metres in the retail capture because the player positions differ. Windows and Linux x64 matched on 108 of 109 frames. TS05 differed at one pixel by up to two levels.
+
+## Mission results
+
+Run the classic detail capture for BH18 and BH19, then the sequence capture for BH06. The outputs include the two wins, the BH06 loss and the Last Stand closing pan. The pan uses an estimated path through the live scene. The other missions still hold the last view before results.
+
+The combined 1.4.0.20 installation uses the orange expansion win background and the purple base game loss background. The active image is 640 by 360 inside a 640 by 480 TGA. The tests compare the picture and label positions at equal scale across classic, widescreen and ultrawide frames. They also render 3840 by 2160 and an odd window size. AddressSanitizer and UndefinedBehaviorSanitizer passed on the HUD and debrief test translation units.
+
+In a disposable retail BH18 run a close detonation led to the failure screen. Enter returned to mission selection. Under Wine the native Windows client reached the same screen, restarted with R, then returned to its map picker with Enter after a second death. Wine reported audio underruns.
+
+The BH18 victory comparison shows two completed objectives out of five and 150 enemy actors in both builds. The standard native courtyard test counted seven enemy deaths. Moving both tubes to the pickup zone as in the retail test yielded five deaths against 14 in retail. Timing, player movement and combat differ. The native count uses actor deaths by current team and excludes removed units with no death event. Neutral casualties are provisional. Save slots remain unavailable.
+
+The Windows x64 capture under Wine matched Linux x64 exactly in 112 of 113 frames. TS05 differed at one pixel by at most two levels per channel. The BH06 timeline matched after newline normalization. All 109 existing Linux frames were unchanged. These are regression checks between native builds.
+
+## Last Stand patrol alert
+
+When SSN 3441 dies, event 19 puts group 11 on red alert and sends it to route 32. This path has no markers. To check whether the event still fires in retail, use a disposable BH18 copy. Move the start inside area 8. Copy the area 8 trigger from event 37 to event 19 in place of the death test. Replace the convoy waypoint test in event 37 with a positive dependency on event 19. Keep both events' actions intact.
+
+The 32-bit game began the closing pan and showed victory with zero objectives complete. The native test checks the same dependency and the original death trigger separately. The native patrol keeps its previous movement when the requested path is absent. The retail probe establishes the event dependency but does not establish the patrol's subsequent path. A missing point on an existing route still fails validation.
+
+All 26 Windows x64 detail frames for BH18 and BH19 matched the preceding build. The controlled BH18 extraction took 47.5 seconds after demolition and BH19 ended in victory after 419 seconds.
+
+The Linux sanitizer test relocated SSN 3441 one metre from the first mortar. A single satchel killed the guard and destroyed both tubes. Event 19 fired and the convoy reached pickup, awarded victory and credited the final objective. Windows under Wine and Linux returned the same event test counts across all 28 maps.
+
+## Satchel areas and Doroud Oil Drilling Platform
+
+Run `sh native/capture.sh "$game" /tmp/bhd-doroud --classic --detail TS08`. The replay disables enemy sight and moves between the three launcher sites, the original ammunition box and the starting pier. It checks each placement with the player away from the pack. The third zone credits event 29 after two seconds. Event 42 completes objective six. Detonating all three charges increments variable 3 to three through events 30 to 32. This test skips the hostage rescue and extraction.
+
+Two disposable retail probes used BH18 event 37. Replace the convoy waypoint condition with PLAYER_SATCHEL for area 8. Start at (2256.78, 2260.02, 35) facing south. In the second run set the upper Y bound to 2259.5 and invert the player area condition. Both runs began the closing sequence after placement without touching the detonator.
+
+In a disposable TS08 copy, face east on the pier and put ammo box 2582 six metres east of the start. After one placement the retail HUD showed one charge. Walking over the box restored two. The box disappeared. Placing another charge and walking back left one. A separate retail test kept the charge selected at zero. The native refill radius, reserve ammunition amount and launcher damage radius are estimates. Respawn timing remains unverified.
+
+Windows x64 under Wine and Linux x64 matched on the four platform frames and the event test counts for all 28 maps. All 26 Windows BH18 and BH19 detail frames matched the previous build. Linux sanitizer checks passed for both demolition sequences and the event, command, lifecycle, patrol, WAC, route and script tests. The new predicate and its dependent rules account for 32 additional accepted events across eight maps.
+
+## Trigger order and repeat intervals
+
+Use a disposable BH18 copy on the combined 1.4.0.20 installation. Start in area 8 with the mortars alive. For event 37 replace the convoy check with a copy of the area check and set a four-second delay. In events 1, 57 and 73 use SSN 3157 alive for true and dead for false. Replace their actions with objective credits for goals 1 and 2, goal 3 and goal 4 respectively.
+
+| Event | Connector flags | First run | Second run |
+| --- | --- | --- | --- |
+| 1 | 0 2 2 2 | F F T F | F T F F |
+| 57 | 2 0 0 | T F F | F T T |
+| 73 | 2 0 0 | T T T | T T T |
+
+Retail credited three goals and then two. The interpreter combines terms from left to right, with flag 2 joining the following predicate by OR. A final OR has no effect. Unknown prerequisites still invalidate the entire rule. The installed BH04 test checks event 108 with each placement zone, a simulated route arrival, the one-second action delay, the dialogue request and the patrol order.
+
+For the repeat check, delay victory six seconds. Event 1 has a true condition, a two-second interval and two actions that credit goal 1 and increment variable 88. Events 73 and 57 credit goals 3 and 2 when the variable equals one and two respectively. Event 13 credits goal 4 with a one-second delay and a saved ten-second interval. With repeat disabled retail reported three goals. Enabling repeat on event 1 alone yielded four. The campaigns contain 42 nonempty rules with a saved interval and flags zero.
+
+The Linux sanitizer suites for events, commands, lifecycle, patrols, WAC, routes and scripts passed. Windows x64 under Wine agreed on event counts across all 28 maps. Against e99b840, all 28 Windows opening timelines through death or 60 seconds and all 30 detail frames for BH18, BH19 and TS08 were unchanged. These opening timelines do not exercise the later campaign branches. The new installed tests inject contacts and waypoint histories for BH01, BH04, BH14 and TS01.
+
+## Classic terrain lighting
+
+Compared four-second openings at 1024 × 768 with retail 1.4.0.20. The previous classic pass left nearby dry ground too dark. The revised pass uses 128 as neutral light, attenuates direct light in linear haze and blends back to the previous lighting between 75 and 150 metres.
+
+Measure the mean absolute RGB channel error per map. Keep dry pixels within 75 metres that still match the initial ground draw. Use 153 ≤ x < 806 and 356 ≤ y < 702 with y < 495 or x < 500. Retail occlusion can differ inside this mask. Across 17 maps with over 5,000 qualifying pixels, mean error fell from 24.27 to 14.90. TS01 rose by 2.60 and TS03 by 0.91. Enhanced captures for BH00, BH06, TS03 and TS10 were unchanged.
+
+## Campaign Co-op file checks
+
+With the mod installed under `CampaignCoop/LAN`, run this from the source folder on Windows.
+
+```bat
+py -3 native\check.py --coop dist\native\BHD64.exe "C:\Games\Delta Force Black Hawk Down"
+```
+
+The first stock parser rejected the second BH00 marker. The separate co-op reader checks four starts on 27 maps and the single shared helicopter start on TS02. It loads the WAC from the map folder or HostScripts and rejects ambiguous copies. Stock parsing still requires one start.
+
+The Python reader independently compares object and event counts, trigger and action data, WAC bytes, spawn coordinates and terrain heights with the executable's `--verify-coop` output. Linux x64 and Windows x64 under Wine agreed on all 109 rows. This checks installed files only. Joining, movement and vehicle seats require live client tests.
+
+## Native checkpoints
+
+The quicksave stores an ordered input history with frame durations and a mission fingerprint. Playback rebuilds a separate session. A mismatch in the state check aborts the load before changing the active mission. The check covers player pose, health, carried weapon, selected equipment, ammunition, mission variables, objectives, triggered rules, actor positions and health. The history reconstructs other state through simulation. Private AI timers, current sound playback and projectile internals have no independent field comparison.
+
+The opening test drives 50 frames at 50 ms each and saves during a reload on the range. It resumes for 60 more frames, comparing the simulation and the final 640 × 480 image with a continuous run. All 28 maps passed. The two x64 builds exchanged all 28 saves in both directions. Each incoming file reproduced the same payload on immediate re-save. Independent input histories differed in seven moving vehicle starts due to floating-point yaw rounding. The check permits less than one billionth of a degree on that field only. Saved headings retain full precision.
+
+On TS02 the test restores at 90 seconds. During unmodified play the idle rider died under fire in both runs. In the controlled landing test, event 5 removes two enemy groups. Both runs dismounted, completed the first goal and displayed the second. The controlled result does not demonstrate survival in a normal mission.
+
+In the Windows x64 viewer under Wine, walk and fire on BH00, save with F5, restart with F6 and exit. Start enhanced graphics on TS01 and press F9. The game returned to the saved BH00 position with the depleted magazine. Longer histories may take several seconds to reconstruct.
+
+To repeat the exchange, build the `checkpoint` target from `native/check.mk` for Linux and compile the same test for Windows. Run this in an isolated Wine prefix with a private display. Keep the output directory out of Git.
+
+```sh
+mkdir -p dist/save-linux
+make -C native -r -f check.mk out=../dist/save-linux ../dist/save-linux/checkpoint
+(cd native && x86_64-w64-mingw32-g++ -std=c++17 -O3 -pthread -static checkpoint_tests.cpp scene.cpp runtime.cpp events.cpp routes.cpp landscape.cpp wac.cpp world.cpp -lwinmm -lgdi32 -o ../dist/checkpoint.exe)
+sh native/check_saves.sh "$game" dist/save-linux/checkpoint dist/checkpoint.exe
+```
+
+The [retail tests](RETAIL_SAVES.md) cover the separate BMX format. The original executable cannot consume native input journals.
+
+## Scripted particles
+
+The simulation reads target marker 6088 and passes BMS and WAC effect requests to timed emitters. Both the main view and the weapon scope sample the simulation clock. Controlled tests use real mission markers for white haze in BH18, water explosions in BH02 and dirt bursts in TS10. Linux sanitizer and Windows x64 Wine runs checked depth rejection, repeated requests, deterministic redraw and expiry. Durations, trajectories and opacity remain estimates. Oil slicks and burning debris are missing.
+
+## Slot menu and limits
+
+The 28 installed maps specify 140 save slots in total. Linux x64 and Windows x64 under Wine checked the slot reader, wrong filenames, replacement after an earlier load, screen coordinates and the 128 × 128 preview. Linux also ran the menu tests with address and undefined behavior sanitizers.
+
+In TS01 save three times while changing the camera heading. Check that F5 rejects a fourth save. Press F8, choose the first slot and confirm. Saving again replaces slot two. Relaunch, open the menu from the TS01 map, click slot two and click OK. Confirm that the camera returns to the saved view and the next save uses slot three. In BH00 compare the file byte for byte before and after a rejected second save, then repeat after F9. These checks passed using the Windows executable under Wine.
+
+Compare the original load screen at 1024 × 768 with the centered 4:3 native page. The background and fonts come from the installed archives. Button shading and typography are approximate. The two sets of previews show separate play sessions. [Retail probes](RETAIL_SAVES.md) document the original menu and file layout.
+
+### Radio Aidid endings
+
+The event test sets the four earlier milestones and puts the player in the extraction area. Check the one-second delay, helicopter dispatch, fifth objective and victory dialogue. A separate casualty test checks the two-second delay and failure dialogue. The flyby test moves the helicopter into the script area. All 177 rules load, but the route from mission start to extraction still needs a full playthrough. See [retail save comparisons](RETAIL_SAVES.md#event-timing) for the separate range experiment.
+
+### Bandit's Crossing river landing
+
+Use the unmodified 1.4.0.20 campaign with neutral input. The first three snapshots showed the native boat arriving early. Event 22 stopped the boat before the original did, which also started events 8, 23, 24, 27 and 44 early. The corrected boat uses measured cruising speed, braking and a one metre margin inside the authored waypoint radius. The margin is an estimate for type 1256. Check it on other rivers.
+
+| Retail tick | Player position difference | Matching event states |
+| ---: | ---: | ---: |
+| 383 | 1.016 m | 177 of 177 |
+| 1098 | 1.123 m | 177 of 177 |
+| 1501 | 1.106 m | 177 of 177 |
+| 1843 | 0.764 m | 177 of 177 |
+| 1900 | 0.838 m | 177 of 177 |
+| 2126 | 0.858 m | 177 of 177 |
+| 3117 | 0.845 m | 177 of 177 |
+| 4037 | 0.881 m | 177 of 177 |
+| 5592 | 0.813 m | 177 of 177 |
+
+All nine snapshots now agree on the 177 nonempty event flags. They were used for calibration. At ticks 3117, 4037 and 5592 the previous build matched 172, 173 and 171 flags respectively. These results cover the opening 90 seconds with a stationary player. They do not measure the route after leaving the boat.
+
+At tick 1900 the lead soldier in group 20 was roughly 20 metres behind the original. The earlier movement model turned him into building 317 before waypoint 9 on route 22. During a numbered patrol order the estimated default pace is now 2.04 metres per second walking and 5.45 running. Using half the authored waypoint distance for arrival keeps the patrol in the alley. Sidesteps use the same collision checks as forward movement. The group reaches point 9 before tick 3117.
+
+Group 27 is a truck. SSN 1138 moved only 5.3 metres before the first landing snapshot at tick 3117. Using road acceleration and steering keeps it short of point 5 at tick 5592. Its position error is still about five metres there. Check the final turn against a later sample.
+
+Event 1 assigns group 59 to the nearest marker on list 67 and reveals the first objective. The compiled list ends with two distinct markers labelled 7. The patrol test uses the stored order on level terrain without combat. It checks both soldiers and rejects explicit destinations 7 and 8. Their subsequent movement south in the original still needs investigation.
+
+### Replaying a report
+
+Use [trace_save](tools/README.md#trace-a-native-save) on a copy of the original journal. Compare the same journal across builds before comparing different input recordings. A change to movement or script timing can cause a save from a previous development build to fail its final state check. Preserve that check and the original file. The trace retains the prefix for diagnosis.
+
+The first native slot build at `24b67e0` predates the patrol and flight changes. The current loader checks the save format, mission data and input stream before simulating. If playback ends early or the final checksum differs, it retries the campaign build at `9607647` and then the earlier slot build. A mismatch after both attempts still fails. The retry uses the same mission files and input records. Successful playback keeps the selected rules for the rest of that session.
+
+All 28 opening saves from that build passed on Linux. BH02, BH14, TS01 and TS07 used the fallback and also passed in the Windows build under Wine. The TS01 regression test starts a flight with the earlier movement model, saves and reloads twice, and compares the exact journal after both cycles. The BH02 test does the same for the campaign build. Of 28 opening saves from that build, 20 loaded directly and eight used campaign rules. Longer sessions and other development versions still need separate checks.
+
+### Marka Breakdown convoy timing
+
+Start the unmodified campaign in 1.4.0.20, leave the player stationary and take F5 snapshots. Record SSNs 4, 9, 3, 5 and 486 in convoy order. Run the same opening through the classic simulation.
+
+```sh
+dist/tools/compare_events --actor 4 --actor 9 --actor 3 --actor 5 --actor 486 "$game" "$save"
+```
+
+The first difference was event 8 at tick 527. The lead Humvee was already on the shared road in x64. The new model integrates forward movement along the steering angle, carries velocity across the junction and uses separate approach speeds for the two Humvee models. Acceleration and turn radius are estimates from the reference positions. The model applies to the five departure groups in this mission.
+
+Sixteen snapshots at fifteen distinct ticks matched all 162 nonempty event flags apiece. Two independent captures at tick 1563 agreed on the vehicle positions. Each vehicle column gives horizontal separation in metres.
+
+| Tick | Lead Humvee 4 | Humvee 9 | Humvee 3 | Player vehicle 5 | Rear Humvee 486 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 238 | 0.150 | 0.000 | 0.000 | 0.000 | 0.000 |
+| 366 | 0.888 | 0.246 | 0.000 | 0.000 | 0.000 |
+| 484 | 1.155 | 0.108 | 0.000 | 0.000 | 0.000 |
+| 527 | 1.181 | 0.314 | 0.000 | 0.000 | 0.000 |
+| 763 | 1.429 | 1.440 | 0.240 | 0.384 | 0.000 |
+| 1139 | 0.751 | 2.853 | 0.362 | 1.431 | 0.000 |
+| 1563 | 0.838 | 0.543 | 2.356 | 2.045 | 0.273 |
+| 2189 | 0.690 | 1.960 | 0.766 | 0.683 | 3.059 |
+| 2811 | 1.314 | 0.663 | 0.559 | 0.621 | 1.637 |
+| 3751 | 0.563 | 2.013 | 1.484 | 1.002 | 2.766 |
+| 4203 | 0.869 | 1.824 | 4.636 | 0.695 | 5.561 |
+| 5027 | 1.427 | 0.511 | 1.165 | 0.343 | 3.415 |
+| 5279 | 1.762 | 0.582 | 0.921 | 0.689 | 4.186 |
+| 5608 | 1.667 | 1.505 | 1.676 | 0.399 | 3.165 |
+| 5641 | 1.621 | 1.811 | 2.027 | 0.291 | 3.345 |
+
+On the previous build the rear Humvee was 8.451 metres ahead at tick 3751 and event 13 had fired early. Slowing the fast approach and short bends brought that separation down to 2.766 metres and kept the speed change pending. The second Humvee's error grew from 1.685 to 2.013 metres at the same tick. The player vehicle's error grew from 0.985 to 1.002 metres.
+
+Two later saves exposed a second divergence. At tick 5027 the mounted Humvee was 17.167 metres behind and event 85 was still waiting for group 7 to reach point 27. Separate high-speed corner estimates for the leading pair and the mounted truck kept the lead Humvee ahead of the second Humvee and put the player vehicle within 0.35 metres of the reference. These snapshots informed the estimates. Check the trailing escorts again on fresh runs through the ambush. A matching latch does not establish the exact trigger time or action completion.
+
+### Marka Breakdown ridge
+
+Continue the same neutral opening and add `--actor 2560`. The first new save at tick 5279 showed the lead pair 7.056 and 5.608 metres ahead. Braking before leaving list 2 brings both within two metres. On the ridge the RPG soldier walks a triangle on list 60. In the original the last return leg covers 10.85 metres in 329 ticks. Moving at 1.5 metres per second without stopping put him 12.678 metres off at tick 5641. A walking pace of 2.04 metres per second with a turn at each point left him within a metre horizontally across these samples. His height origin differs by about a metre. The walking pace, turn duration and corner radius are estimates.
+
+Before the contact correction, event 115 was set at ticks 5608 and 5641 only in the native run. A contact trace identified the stationary RPG soldier 1765 targeting Humvee 9 at 90.18 seconds. In the two retail saves the soldier still faced 150 degrees. Compare the isolated test below before adjusting any mission triggers. The latest neutral simulation died at tick 6531. The original showed the death camera shortly after saving tick 5641. The difference in damage timing remains open. No run here demonstrates event 35 or victory.
+
+### Controlled vehicle contact
+
+Use a disposable 1.4.0.20 installation. This experiment replaces the range with two stationary pairs on the same terrain. North has a protected Humvee, south has an ordinary one. The soldiers face away from the player. The attack distance field is 140. No combat outcome is forced.
+
+```sh
+python3 -B native/probe_humvee.py "$game" "$new_folder" --north 41 --south 40 --fov 180
+python3 -B native/probe_humvee.py "$slot"
+```
+
+Between commands, put the generated files in the disposable game root. Start Weapons Range South in Instant Action and press F5 after four and nine seconds. Check the seen, targeted and hit flags in each save. Both saves in each of these runs agreed.
+
+| North metres | South metres | Field of view | North seen and targeted | South seen and targeted |
+| ---: | ---: | ---: | --- | --- |
+| 38 | 38 | 90 | Yes | Yes |
+| 40 | 45 | 90 | Yes | No |
+| 41 | 40 | 180 | Yes | Yes |
+| 42 | 41 | 180 | No | No |
+| 43 | 42 | 180 | No | No |
+| 50 | 60 | 90 | No | No |
+| 70 | 80 | 90 | No | No |
+| 118 | 95 | 90 and 180 | No | No |
+
+For the 38 metre pair use `--offset 127` to move the northern pair away from the player. The northern soldier settles about 0.64 metres closer to the Humvee than his placement suggests. The observations bracket automatic acquisition between about 40.4 and 41 metres. The simulation uses 40.5 for this pairing. Explicit targeting, scripted attack distances, retention of an existing target and other vehicle types need separate checks. Neither pair set the hit flag.
+
+Run `python3 -B native/test_humvee.py "$game" dist/editor/trace` for the native visibility and targeting checks. The simulator now enables combat when a hostile actor appears in an edited BH00. The stock map starts with five friendly actors. These tests check automatic acquisition by type 1698 against type 1226 (`fhum2`). The LAV is a different vehicle, type 1216 (`flav`).
+
+Two differences remain in the controlled test. At a placement of 41 metres north, the native soldier stays at the placed position and misses the contact the original soldier makes after settling. When a rocket intersects a Humvee, the native game can set the hit flag even though neither original hit flag was set. The tests print those flags separately. Check actual impacts before changing the meaning of a hit.
+
+### Individual sight and targeting conditions
+
+Use a disposable 1.4.0.20 installation with the same setup as the vehicle test. This version gives the northern soldier an RPG and the southern soldier a rifle. Both face blind infantry targets. The probe records both directions of contact and watches casualties, health loss and shooter survival.
+
+```sh
+python3 -B native/probe_contacts.py "$game" --case boundary --write "$work/boundary"
+python3 -B native/probe_contacts.py "$save" --case boundary
+python3 -B native/probe_contacts.py "$game" --trace dist/editor/trace
+```
+
+Between the first two commands, copy the generated files into the disposable game root. Start Weapons Range South, leave the player still and save after four and nine seconds. Repeat with each case in a new folder. The control used a later second save at about 16 seconds.
+
+| Case | Shooters | Targets | North forward events | South forward events |
+| --- | --- | --- | --- | --- |
+| control | 60, 61 | 20, 21 | 1, 2, 5, 6, 13, 14 | 21, 22, 25, 26, 33, 34 |
+| boundary | 127, 128 | 255, 256 | 1, 2, 5, 6 | 21, 25 |
+| swapped | 128, 127 | 126, 129 | 1, 5, 13 | 21, 22, 25, 26 |
+| high | 168, 169 | 132, 133 | 1, 5 | 21, 25 |
+
+The first native difference in the boundary case was event 13. Group 40 reported seeing actor 255. Retail registered sight of group 4 but left event 13 clear. The same distinction applied to individual shooters at 128 and above. Both saves for each case agree on all 12 forward sight and targeting conditions and the three control events. The probe verifies the trigger table before comparing a save.
+
+The native rule applies to nonplayer contacts only. It keeps full IDs for group membership, hit records and lifecycle checks. In the swapped case the original recorded actor 127 hitting actor 129 even though it did not record sight of 129 by individual ID. The probe prints additional events separately. Before the launcher correction the native RPG killed the northern target within nine seconds in all four tests. After the change it still does so in the boundary and high cases. None of the eight retail saves reports this kill. Reverse contacts, player contacts and hit attribution still need independent tests.
+
+### Launcher trials
+
+Record the original game at 1024 by 768 and 20 frames per second. Use the disposable 1.4.0.20 range setup above. Test one generated folder at a time. Leave the player still after entering the map. These are edited maps with a side view of the shooter. The observer is still a valid player target.
+
+From the native directory run
+
+```sh
+out=$(mktemp -d)
+python3 -B probe_launcher.py "$game" --write "$out/maps"
+make -r -s -j3 -f check.mk out="$out" "$out/trace_launcher"
+python3 -B probe_launcher.py "$game" --trace "$out/trace_launcher"
+```
+
+Start recording half a second before pressing Enter. Times below are seconds from the recording start. The native trace starts at simulation time zero, so the comparison allows half a second for the different start and frame sampling. Compare the intervals separately.
+
+| Target | Original muzzle flashes | Native launches |
+| --- | --- | --- |
+| Infantry at 10 metres | 2.00, 25.85 | 2.05, 26.05, 50.10 |
+| Humvee at 38 metres | 2.10, 25.90, 49.70 | 2.05, 26.05, 50.10 |
+
+The third retail rocket crossed the Humvee's position in about 15 frames. The native estimate is 50 metres per second with a 24 second firing interval. The game previously fired every five seconds. The native launcher keeps checking visibility between shots. Reacquiring a target cannot bypass the interval. Older checkpoints can retry the previous flight, timing and aim rules when replay diverges.
+
+The first retail rocket passed the infantry target. The second burst at his feet. Save tick 2606 shows a death and health loss without a direct hit. The native target survived until the third rocket. In the vehicle trial the original save at tick 3537 shows no hits. A separate close test with the Humvee at (1242, 205) and heading 53 showed an impact at the hull and a positive hit flag at tick 3605. Keep direct hits distinct from blast damage. The wider spread is an estimate. Aim, target choice, launch pose, gravity and collision still need work.
+
+Both generated maps match the filmed BMS inputs byte for byte. Linux and Windows x64 under Wine produced identical launch and blast traces. The timing check only compares shots while a retail target is present. It does not certify hit locations or outcomes.
+
+A native 60 second scan of all 28 openings recorded eight launches. BH11 fired twice, BH13 fired four times and BH16 fired twice. The blast log also includes artillery. The player survived the minute in BH11 and BH13, unlike the earlier retail casualties. BH14 ended at 46.016 seconds without a launcher firing. Check moving targets and the cause of death separately before tuning the launcher again.
+
+The same build passed the scene checks and all 86 co-op opening and casualty checks. Separate native TCP participants finished BH19 with two, three and four players at ticks 4199, 4194 and 4198 respectively. Each run completed all three objectives and retained all five vehicles. Player one died in the two-player run. These are local native sessions with automated input. They do not establish interoperability with retail.
+
+### Absent order recipients
+
+Use the disposable 1.4.0.20 range setup. From the native directory, generate one test at a time, copy the loose files into the disposable game, enter Weapons Range South and save after about four and nine seconds. Verify the two saves before switching cases.
+
+```sh
+python3 -B probe_recipients.py "$game" --write "$work/orders"
+python3 -B probe_recipients.py "$save"
+python3 -B probe_recipients.py "$game" --conditions --write "$work/conditions"
+python3 -B probe_recipients.py "$save" --conditions
+```
+
+Each order sits between two writes to a variable. A second event tests both the first latch and the final value. The original set all 23 flags at ticks 237 and 565. The native trace agrees. Another capture checked clearing a route, following, speed 90 and removing blindness. No actor is created for an absent recipient. Real recipients still have to accept their orders before the batch can fire.
+
+At ticks 235 and 563 the original treated three absent individual actors as dead. It rejected Alive and Not Dead and accepted Not Alive. The native runtime now matches these checks, the live player controls and both linked cleanup events. The probe also records empty group 58 and waypoint marker 659. The eight group and marker conditions remain unsupported in this test. Duplicate IDs and invalid destinations still block orders.
+
+For the three changed opening traces, copy the original BMS unchanged from the installed archive into the disposable game as a loose Instant Action mission. Keep the stock sidecars and save without walking or firing. Compare each F5 file with `compare_events`. Counts include pending delayed actions.
+
+| Mission | Tick | First mismatch before | Previous match | Current match | Player position difference |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Diplomatic Immunity | 351 | 56 | 96 of 101 | 101 of 101 | 38.996 m |
+| Valiant Soldiers | 642 | 0 | 120 of 128 | 128 of 128 | 0.868 m |
+| Aidid Takedown | 227 | 0 | 69 of 70 | 70 of 70 | 3.905 m |
+
+Valiant Soldiers event 72 latches at the start and fires after one second. The previous build also dropped event 6 when soldiers 4207 and 4230 were absent, suppressing the initial rescue instructions. In Diplomatic Immunity the two helicopters still differ horizontally by 38.779 and 36.725 metres. These are opening checks only.
+
+Two more runs of Diplomatic Immunity also matched all 101 flags. Use `--actor 761 --actor 2337` to compare the inbound pair. Before the flight correction the native lead helicopter covered too much distance before the first marker. Its horizontal error grew from 36.379 metres at tick 215 to 38.779 at 351 and 45.634 at 713. The second aircraft differed by 34.440, 36.725 and 43.360 metres. Check acceleration and cruise separately. The later two samples imply a retail speed near 29.5 metres per second against 30.56 in the native build.
+
+### Diplomatic Immunity flight
+
+Compare the unmodified BH13 opening in Instant Action with no movement or firing. Make multiple F5 saves on the approach and in the circuit. Keep each run in a separate directory because the original reuses slot names. Compare the same files with fc3ef91 and the revised build.
+
+```sh
+dist/tools/compare_events --actor 761 --actor 2337 "$game" "$slots"/*.bmx > revised.txt
+python3 native/tools/plot_convoy.py earlier.txt revised.txt flight.html
+```
+
+The pair accelerated from rest and covered about 476 metres between ticks 215 and 1218. The native estimate uses a 29.46 metre per second cruise. It applies only to the initial routes of these two Little Birds before scripted speed changes. The aircraft slow inside the waypoint radius and begin turning before reaching the marker. The event clock still waits for the marker crossing.
+
+| Retail tick | Earlier player error | Revised player error | Lead horizontal error | Escort horizontal error |
+| ---: | ---: | ---: | ---: | ---: |
+| 215 | 36.568 m | 0.119 m | 0.120 m | 0.317 m |
+| 1218 | 54.506 m | 0.340 m | 0.132 m | 0.373 m |
+| 2035 | 71.952 m | 1.654 m | 1.885 m | 10.849 m |
+| 2203 | 72.865 m | 2.358 m | 0.860 m | 5.936 m |
+| 2538 | 79.682 m | 6.743 m | 6.512 m | 6.616 m |
+
+Linux x64 and Windows x64 under Wine produced identical comparisons. All 101 event flags agreed at 12 of 12 samples, up from seven. Events 19, 23, 40, 42 and 46 had fired early. Check the escort separately at tick 2538. Its heading was 171.115 degrees against 221.228 degrees in the original. Matching flags at a sample does not establish exact trigger times or verify the remaining objectives.
+
+Of 28 one-minute opening traces only BH13 changed. The stationary player died at 58.816 seconds after four RPG launches. The last paired save is at 40.94 seconds. The later death and the pickup sequence still need retail comparison.
+
+### AI group transfers
+
+Use the original 1.4.0.20 executable in a disposable copy. Generate two separate Weapons Range South maps. For each map, copy its files into the test game, select it in Instant Action and use F5 after the first second. Preserve the corresponding save before switching maps.
+
+```sh
+python3 -B native/probe_groups.py "$game" "$work/later"
+python3 -B native/probe_groups.py "$game" "$work/immediate" --same-batch
+dist/tools/compare_events --map "$work/later/spbhd_00.bms" "$game" "$work/later.bmx"
+dist/tools/compare_events --map "$work/immediate/spbhd_00.bms" "$game" "$work/immediate.bmx"
+```
+
+Each fixture assigns two soldiers to each source group and one to each destination. MED 25 moves a single SSN. MED 17 moves both source members. A kill order addresses either the source or the destination. SSNs 302, 304, 306, 310, 311 and 312 died. The emptied source groups 24 and 26 satisfied Dead and Not Alive even when their former members survived. This differs from a group that never existed.
+
+Linux x64 and Windows x64 under Wine agreed with all 14 retail flags at tick 375 for delayed kills and all 21 at tick 372 for same-event kills. Both tests had 0.868 m of player position error. Neither fixture is a campaign run.
+
+The Valiant Soldiers test in `group_order_tests.cpp` moves the player directly between areas on the original BH17 map with combat disabled. Events 18, 54, 86 and 105 add five people to the squad and increment variable 99 to four. Event 114 dispatches all six squad members onto route 32. The separate debugger test removes event 18's triggers in a temporary copy to inspect SSN 125 immediately.
+
+Compared with 35cc67f, 95 additional BMS rules loaded across 15 maps. No earlier rule was disabled. All 28 neutral one-minute traces were unchanged. These traces stop on death and do not exercise the rescues.
