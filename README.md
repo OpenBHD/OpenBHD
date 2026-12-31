@@ -1,6 +1,6 @@
 # OpenBHD
 
-[Project website](https://openbhd.github.io/OpenBHD/) · [Documentation](https://openbhd.github.io/OpenBHD/docs.html)
+[Project website](https://openbhd.github.io/) · [Documentation](https://openbhd.github.io/docs.html)
 
 [![Build and test](https://github.com/OpenBHD/OpenBHD/actions/workflows/build.yml/badge.svg)](https://github.com/OpenBHD/OpenBHD/actions/workflows/build.yml) [![License](https://img.shields.io/badge/license-MIT-536143)](LICENSE)
 
