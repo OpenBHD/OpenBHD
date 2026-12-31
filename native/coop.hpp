@@ -42,18 +42,24 @@ struct Input {
 
 // A dedicated host owns the clock and simulation but reserves no player slot.
 // The policy must outlive the match. Return false to decline an address.
+class Match;
 struct HostPolicy {
     unsigned rate = 40;
     std::string bindIp = "127.0.0.1";
     virtual bool admit(unsigned slot, const std::string &ip) = 0;
     virtual void validate(unsigned slot, const Input &input) = 0;
+    // Reserve trailing roster slots on the authority. Remote clients receive
+    // ordinary controls for these players and need no protocol extensions.
+    unsigned bots = 0;
+    virtual Input bot(const Match &, const Terrain &, unsigned, double) { return {}; }
+    virtual void filter(unsigned slot, Input &input) { validate(slot, input); }
     virtual ~HostPolicy() = default;
 };
 
 class Match {
     HostPolicy *policy;
     static constexpr unsigned rates[] = {40, 32, 64, 125};
-    unsigned cadence = 0;
+    unsigned cadence = 0, networkSlots = 0;
     double remainderSeconds = 0;
     unsigned firstRemote() const { return policy ? 0 : 1; }
     using Clock = std::chrono::steady_clock;
@@ -76,7 +82,7 @@ class Match {
     }
     void accept() {
         std::string ip;
-        while (connected < count && listener.accept(peers[connected], policy ? &ip : nullptr)) {
+        while (connected < networkSlots && listener.accept(peers[connected], policy ? &ip : nullptr)) {
             if (policy && !policy->admit(connected, ip)) {
                 peers[connected].close();
                 return;
@@ -98,7 +104,7 @@ class Match {
             peers[connected++].send(hello);
             progress = Clock::now();
         }
-        if (connected == count) listener.close();
+        if (connected == networkSlots) listener.close();
     }
     // Only the host chooses the time increment and the input order. Run all
     // players against one world, advancing its AI and mission clocks once.
@@ -313,6 +319,8 @@ class Match {
         uint32_t expected = 0;
         if (host) {
             count = number(args[1].string(), 2, 4);
+            require(!policy || policy->bots < count, "Reserve at least one slot for a human");
+            networkSlots = count - (policy ? policy->bots : 0u);
             code = args[0].string();
         } else {
             auto ip = args[0].string();
@@ -446,12 +454,13 @@ class Match {
                     require(!ready[i], "Unexpected second co-op input");
                     packet.check(Packet::Input, tick);
                     inputs[i] = Input::get(packet);
-                    if (policy) policy->validate(i, inputs[i]);
+                    if (policy) policy->filter(i, inputs[i]);
                     ready[i] = true;
                 }
-            if (connected != count || elapsed + remainderSeconds < 1. / rates[cadence]) return false;
+            if (connected != networkSlots || elapsed + remainderSeconds < 1. / rates[cadence]) return false;
             require(now - progress < std::chrono::seconds(30), "Co-op client timed out");
-            if (std::find(ready.begin() + firstRemote(), ready.begin() + count, false) != ready.begin() + count)
+            auto end = ready.begin() + networkSlots;
+            if (std::find(ready.begin() + firstRemote(), end, false) != end)
                 return false;
             if (!policy) {
                 inputs[0] = control;
@@ -467,6 +476,15 @@ class Match {
                 remainderSeconds = std::min(period * .5, available - period);
                 elapsed = std::min(.1, available - remainderSeconds);
                 elapsed = std::max(period, elapsed);
+            }
+            for (unsigned i = networkSlots; policy && i < count; ++i) {
+                // Run once per simulated frame, after all network inputs arrive.
+                // Normalize the angles and apply the same decoder bounds as a peer.
+                auto input = policy->bot(*this, t, i, elapsed);
+                Packet controls;
+                input.put(controls);
+                controls.cursor = 0;
+                inputs[i] = Input::get(controls);
             }
             packet.real(elapsed);
             for (unsigned i = 0; i < count; ++i) inputs[i].put(packet);
@@ -502,7 +520,7 @@ class Match {
         }
         snapshot(packet);
         if (authority)
-            for (unsigned i = firstRemote(); i < count; ++i)
+            for (unsigned i = firstRemote(); i < networkSlots; ++i)
                 peers[i].send(packet);
         ++tick;
         elapsed = 0;
