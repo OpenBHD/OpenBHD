@@ -124,10 +124,14 @@ struct Raster {
             return instance && tri.surface ? direction(instance->normal(tri.normals[i], tri))
                                            : Vertex{};
         };
-        if (sink) {
+        // Enhanced mip selection uses the UV area of each clipped triangle.
+        // Hardware clipping alone would interpolate the original affine UVs
+        // across the eye plane and blur walls that extend behind the camera.
+        if (sink && (!tri.surface || std::min({a.z, b.z, c.z}) >= nearZ)) {
             sink->submit(*this, tri, a, b, c, normal(0), normal(1), normal(2));
             return;
         }
+        auto prepare = [&](Vertex position) { return sink ? position : project(position); };
         Vertex normals[4], previous = normal(2);
         int count = 0, k = 0;
         for (auto next : {a, b, c}) {
@@ -137,16 +141,25 @@ struct Raster {
                 double fraction = (nearZ - prev.z) / (next.z - prev.z);
                 normals[count] = previous + (nextNormal - previous) * fraction;
                 uv[count] = last + (curr - last) * fraction;
-                clipped[count++] = project(prev + (next - prev) * fraction);
+                clipped[count++] = prepare(prev + (next - prev) * fraction);
             }
             if (next.z >= nearZ) {
                 normals[count] = nextNormal;
                 uv[count] = curr;
-                clipped[count++] = project(next);
+                clipped[count++] = prepare(next);
             }
             previous = nextNormal;
             prev = next;
             last = curr;
+        }
+        if (sink) {
+            auto part = tri;
+            for (int i = 2; i < count; ++i) {
+                part.uv = {uv[0], uv[i - 1], uv[i]};
+                sink->submit(*this, part, clipped[0], clipped[i - 1], clipped[i],
+                             normals[0], normals[i - 1], normals[i]);
+            }
+            return;
         }
         for (int i = 2; i < count; ++i)
             fill(clipped[0], clipped[i - 1], clipped[i], tri, uv[0], uv[i - 1], uv[i], normals[0],
