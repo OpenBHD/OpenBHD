@@ -38,7 +38,7 @@ for entry in git("ls-files", "-sz").split(b"\0"):
         if not data.startswith(allowed[path]) or len(data) > 8_000_000:
             errors.append(path)
         continue
-    if path.rsplit(".", 1)[-1] not in types and Path(path).name not in {"LICENSE","CODEOWNERS","Dockerfile","Makefile"}:
+    if path.rsplit(".", 1)[-1] not in types and Path(path).name not in {"LICENSE","CODEOWNERS","Dockerfile","Dockerfile.build","Makefile"}:
         errors.append(path)
     try:
         data.decode("utf8")

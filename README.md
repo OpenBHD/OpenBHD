@@ -22,9 +22,15 @@ The client uses a CPU renderer. [LAN co-op](native/COOP.md) supports two to four
 | --- | --- |
 | [Launcher](https://github.com/OpenBHD/OpenBHD-Launcher) | Start the client, editor or dedicated server from one window. |
 | [Dedicated server](https://github.com/OpenBHD/OpenBHD-Server) | Host two to four remote players. Includes a desktop console, optional RCON and Docker Compose. |
-| [Vulkan renderer](https://github.com/OpenBHD/OpenBHD-Renderer) | Run the original 32-bit game with a DXVK bridge and a 64-bit Vulkan worker. |
+| [Vulkan renderer](https://github.com/OpenBHD/OpenBHD-Renderer) | Present native Linux frames or run the original game with the Windows bridge. |
 
-Keep these checkouts next to the OpenBHD folder for launcher discovery. The Vulkan renderer is optional and targets the original executable.
+Keep these checkouts next to the OpenBHD folder for launcher discovery. The renderer supplies the native Linux Vulkan presenter and the optional Windows bridge for the original game.
+
+## Docker and nightly builds
+
+[Build with Docker](DOCKER.md) or download a [nightly build](https://github.com/OpenBHD/OpenBHD/actions/workflows/nightly.yml). Sign in to GitHub, open the latest run with a successful **build** job and download the artifact. Extract it and verify the files with `sha256sum -c SHA256SUMS`.
+
+The nightly job checks `master` daily. Changes to the build container or nightly workflow trigger an immediate check. A commit that already built successfully is skipped. Failed builds retry on the next check. Artifacts expire after 14 days.
 
 ## Build on Windows
 

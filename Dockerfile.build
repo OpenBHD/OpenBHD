@@ -1,0 +1,36 @@
+FROM docker.io/library/ubuntu:26.04@sha256:59ece4bf6b7ecc5850550e13c2703fd252715fa4b0108bddb402651f68274c4c AS tools
+RUN test "$(dpkg --print-architecture)" = amd64 \
+    && apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+       ca-certificates curl g++ g++-mingw-w64-x86-64-posix glslang-tools libsdl3-dev make pkg-config python3-pil \
+    && rm -rf /var/lib/apt/lists/*
+RUN mkdir /build && chown 1000:1000 /build
+WORKDIR /build
+COPY --chown=1000:1000 . .
+USER 1000:1000
+
+FROM tools AS client
+RUN MINGW_CXX=x86_64-w64-mingw32-g++-posix sh native/build.sh
+
+FROM client AS win-build
+RUN CXX=x86_64-w64-mingw32-g++-posix sh editor/build.sh \
+    && python3 -B editor/package.py release --platform windows
+
+FROM tools AS linux-build
+RUN curl -fsSL --retry 3 https://codeload.github.com/OpenBHD/OpenBHD-Renderer/tar.gz/f753d5d373488e4de3b290a66dee9eaefa107a63 -o renderer.tar.gz \
+    && echo 'beb3bf05e505933dd5fcf8fe110c662f29eac251cfb37f43ca32cc18b4b675a4  renderer.tar.gz' | sha256sum -c - \
+    && mkdir renderer && tar -xzf renderer.tar.gz --strip-components=1 -C renderer
+RUN export OPENBHD_RENDERER="$PWD/renderer" \
+    && BHD_VULKAN=1 sh native/build_linux.sh && sh editor/build.sh
+COPY --from=client --chown=1000:1000 /build/dist/native/BHD64.exe /build/dist/native/
+RUN python3 -B editor/package.py release --platform linux
+
+FROM scratch AS linux
+COPY --from=linux-build /build/release/ /
+
+FROM scratch AS windows
+COPY --from=win-build /build/release/ /
+
+FROM scratch AS export
+COPY --from=linux-build /build/release/ /
+COPY --from=win-build /build/release/ /
