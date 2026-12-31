@@ -788,6 +788,29 @@ static void artilleryScripts(const Mission &m) {
     }
 }
 
+static void radioFollowup(const std::filesystem::path &root, const Mission &m) {
+    Player p(m.start);
+    EventRuntime e(m);
+    WacRuntime w(m, root);
+    // Inject the BMS input only. The original WAC must resolve both clips
+    // and wait for Chain and WaveReady before issuing the second request.
+    assert(e.implemented.at(30));
+    e.triggered.at(30) = true;
+    w.step(0, p, e);
+    assert(w.audio.size() == 1 && w.audio.front().target == 3062);
+    auto first = w.audio.front();
+    assert(first.bytes && first.duration > 0 && first.duration < 1);
+    w.step(.5, p, e);
+    assert(w.audio.empty());
+    w.step(.5, p, e);
+    assert(w.audio.size() == 1);
+    const auto &reply = w.audio.front();
+    assert(reply.command == "ssnradio" && reply.target == 3063 && reply.time == 1);
+    assert(reply.bytes && reply.duration > 0 && reply.sound == "dltB407.wav");
+    w.step(4, p, e);
+    assert(w.audio.empty());
+}
+
 static void retail(const std::filesystem::path &root) {
     for (const auto &code : catalog(root)) {
         auto mission = load(root, code);
@@ -802,6 +825,8 @@ static void retail(const std::filesystem::path &root) {
         if (code == "BH01" || code == "BH10" || code == "BH15" || code == "BH20" ||
             code == "TS02" || code == "TS09")
             retailEffects(root, mission);
+        if (code == "BH10")
+            radioFollowup(root, mission);
         if (code == "TS04")
             retailDialogue(root, mission);
         Player player(mission.start);
@@ -863,6 +888,12 @@ static void retail(const std::filesystem::path &root) {
 }
 
 int main(int argc, char **argv) {
+    for (auto invalid : {R"(ssnradio(0),"ok.wav"))", R"(ssnradio(1),"../voice.wav"))",
+                         R"(ssnradio(1),"ok.wav",2))", R"(ssnradio(1),ok.wav))"}) {
+        Mission m;
+        m.script = std::string("if never then\n") + invalid + "\nendif";
+        assert(WacRuntime(m).unsupported == 1);
+    }
     artilleryRollback();
     passengerTests();
     effectTests();

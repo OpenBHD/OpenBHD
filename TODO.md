@@ -13,7 +13,7 @@ The reference is the 32-bit game with Team Sabre installed. Compare the default 
 | Campaign Co-op start markers read | 109 of 109 | 100.0% |
 | Opening checkpoints exchanged between Linux x64 and Windows x64 under Wine | 28 of 28 | 100.0% |
 | BMS rules accepted | 2,730 of 3,197 | 85.4% |
-| WAC blocks enabled | 1,375 of 1,397 | 98.4% |
+| WAC blocks enabled | 1,376 of 1,397 | 98.5% |
 | Campaign missions completed by the automated player | 1 of 27 | 3.7% |
 | Full campaign missions verified against retail from start to finish | 0 of 27 | 0.0% |
 
@@ -32,7 +32,7 @@ BMS coverage measures the share of nonempty event rules accepted at load time. A
 | BH04 | Gasoline Alley | 93.8% | 9 | 0 | Compare the Humvee ambush, vehicle damage and squad regrouping. |
 | BH06 | Besieged | 87.2% | 15 | 0 | Survive the opening ride with normal enemy sight. Record civilian losses. |
 | BH08 | Radio Aidid | 100.0% | 0 | 0 | Follow the generator objective through the final win and loss branches. |
-| BH10 | Russian Underground | 86.3% | 20 | 8 | Resolve the eight disabled script blocks and follow the door gun transfer. |
+| BH10 | Russian Underground | 86.3% | 20 | 7 | Resolve the seven disabled script blocks and follow the door gun transfer. |
 | BH11 | Shattered Palace | 87.2% | 17 | 1 | Trace the first missing event dependency and confirm squad arrival times. |
 | BH13 | Diplomatic Immunity | 80.2% | 20 | 3 | Check the escort turn at tick 2538, the player death at 59 seconds and embassy pickups. |
 | BH14 | Shore Patrol | 83.0% | 28 | 0 | Compare the minefield directive, mortar impacts and follow-up triggers. |

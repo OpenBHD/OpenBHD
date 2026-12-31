@@ -128,6 +128,14 @@ bool decode(Call &call, const Words &w, size_t i, size_t end, bool test) {
         if (i == end || w[--end] != ")")
             return false;
     }
+    // BH10 closes the speaker argument early in the event 30 follow-up.
+    // Accept that spelling only for a positive SSN and quoted PFF voice.
+    if (!test && parens && call.op == "ssnradio" && end - i == 4 && w[i + 1] == ")" &&
+        w[i + 2] == "," && number(w[i]).value_or(0) > 0 && isQuoted(w[i + 3]) &&
+        !voiceName(unquote(w[i + 3])).empty()) {
+        call.args = {w[i], w[i + 3]};
+        return true;
+    }
     while (i < end) {
         if (w[i] == "(" || w[i] == ")" || w[i] == ",")
             return false;
