@@ -2,7 +2,9 @@
 
 [Project website](https://openbhd.github.io/) · [Documentation](https://openbhd.github.io/docs.html)
 
-[![Build and test](https://github.com/OpenBHD/OpenBHD/actions/workflows/build.yml/badge.svg)](https://github.com/OpenBHD/OpenBHD/actions/workflows/build.yml) [![License](https://img.shields.io/badge/license-MIT-536143)](LICENSE)
+[![Build and test](https://github.com/OpenBHD/OpenBHD/actions/workflows/build.yml/badge.svg)](https://github.com/OpenBHD/OpenBHD/actions/workflows/build.yml)
+[![Nightly](https://github.com/OpenBHD/OpenBHD/actions/workflows/nightly.yml/badge.svg?branch=master)](https://github.com/OpenBHD/OpenBHD/actions/workflows/nightly.yml)
+[![License](https://img.shields.io/badge/license-MIT-536143)](LICENSE)
 
 OpenBHD is an independent 64-bit C++17 engine and 3D mission editor for *Delta Force: Black Hawk Down* and *Team Sabre*. It reads the maps, models, audio and scripts from your installed game. **You need your own copy of the game.** Install Team Sabre to play its missions.
 
@@ -10,9 +12,11 @@ OpenBHD is an independent 64-bit C++17 engine and 3D mission editor for *Delta F
 
 ## Project status
 
-**Overall roadmap progress is 69.1%.** This is the average of the ten [roadmap checks](TODO.md#progress), weighted equally. It measures test coverage and implementation milestones. It cannot predict how much work remains.
+[![Roadmap progress](https://openbhd.github.io/progress.svg)](https://openbhd.github.io/roadmap.html)
 
-All 28 maps load. An automated player has finished Mogadishu Mile. **0 of 27 campaign missions** have been verified against the original game from start to finish. Expect differences in AI, vehicles, scripting and saves.
+OpenBHD is in development. There are no stable release binaries yet. Experimental nightlies are available for testing. Expect differences in AI, vehicles, scripting and saves.
+
+The badge averages the [roadmap checks](TODO.md#progress) with equal weight. It measures test coverage and milestones. See the [campaign table](https://openbhd.github.io/roadmap.html#campaigns) for mission-specific gaps and the [verification counts](TODO.md#progress) for completed comparisons against the original game.
 
 The Windows and Linux clients share a Vulkan renderer. Software rendering is available on both platforms. [LAN co-op](native/COOP.md) supports two to four players running matching OpenBHD builds. Original clients cannot join these sessions.
 
