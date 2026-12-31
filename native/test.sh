@@ -17,5 +17,5 @@ done
 if [ "$#" -gt 0 ] && [ -f "$1/EXP1.PFF" ]; then
     (cd "$out" && python3 -B ../../../weapons/finishes.py)
     "${CXX:-g++}" -std=c++17 -pthread -O2 -Wall -Wextra weapon_finish_tests.cpp runtime.cpp world.cpp -o "$out/weapon_finish"
-    BHD_FINISH_ATLAS="$out/finishes.bin" "$out/weapon_finish" "$1"
+    "$out/weapon_finish" "$1"
 fi

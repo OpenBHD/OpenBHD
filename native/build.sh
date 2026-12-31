@@ -34,7 +34,7 @@ sh build_finish.sh "$out"
 # shellcheck disable=SC2086
 "${MINGW_CXX:-x86_64-w64-mingw32-g++}" -std=c++17 -pthread -Wall -Wextra -static $set_flags \
     -ffp-contract=off -fstack-protector-strong -Wl,--dynamicbase,--high-entropy-va,--nxcompat \
-    -municode -mwindows @client.rsp "$out/weapon_finish.o" "$@" -lws2_32 -lwinmm -lgdi32 -lcomdlg32 -o "$out/BHD64.exe"
+    -municode -mwindows @client.rsp "$out/weapon_finish.o" "$@" -lws2_32 -lwinmm -lgdi32 -lcomdlg32 -lshell32 -lole32 -luuid -o "$out/BHD64.exe"
 
 if [ "${BHD_VULKAN:-0}" = 1 ]; then
     cp "$sdk/bin/SDL3.dll" "$out/"

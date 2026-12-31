@@ -7,6 +7,34 @@
 
 using namespace bhd;
 
+static void weatherChannelTests() {
+    using Weather = WacRuntime::Weather;
+    using Color = WacRuntime::Color;
+    struct Case { const char *name; Color Weather::*field; };
+    for (const auto &item : {Case{"sky", &Weather::sky}, Case{"sun", &Weather::sun},
+                             Case{"ground", &Weather::ground}, Case{"cloud", &Weather::cloud},
+                             Case{"fogcolor", &Weather::fog}, Case{"skyfogcolor", &Weather::skyFog},
+                             Case{"ceiling", &Weather::ceiling}}) {
+        Mission m;
+        m.script = std::string("if never then\ncolorfade(2)\n") + item.name + "(20,40,60)\nendif\n";
+        for (bool preset : {false, true}) {
+            WacRuntime runtime(m);
+            EventRuntime events(m);
+            Player player(m.start);
+            const auto &current = runtime.weather.*item.field;
+            assert((current == Color{-1, -1, -1}));
+            if (preset) runtime.weather.*item.field = {0, 0, 0};
+            runtime.step(0, player, events);
+            assert(!runtime.unsupported && runtime.fired == 1);
+            assert(current == (preset ? Color{0, 0, 0} : Color{20, 40, 60}));
+            runtime.step(1, player, events);
+            assert(current == (preset ? Color{10, 20, 30} : Color{20, 40, 60}));
+            runtime.step(1, player, events);
+            assert((current == Color{20, 40, 60}));
+        }
+    }
+}
+
 static void scriptTests() {
     Mission mission;
     mission.areas.push_back({5, -65536, 65536, -65536, 65536, 0, 0, 0});
@@ -897,6 +925,7 @@ int main(int argc, char **argv) {
     artilleryRollback();
     passengerTests();
     effectTests();
+    weatherChannelTests();
     scriptTests();
     unitTests();
     dialogueTests();

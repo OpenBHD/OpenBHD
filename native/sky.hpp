@@ -240,7 +240,7 @@ inline void prepare(std::vector<uint32_t> &words, const Sky *map, int w, int h, 
     auto pack = [&](const Layer &layer) {
         uint32_t offset = uint32_t(words.size() - count);
         if (!layer.empty()) {
-            unsigned size = 256;
+            size_t size = 256;
             for (const auto &mip : layer.mip) {
                 if (mip.size() != size * size) throw std::invalid_argument("Incomplete sky mip");
                 words.insert(words.end(), mip.begin(), mip.end());

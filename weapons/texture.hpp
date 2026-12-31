@@ -1,5 +1,9 @@
 #pragma once
 #include "lighting.hpp"
+#ifndef _WIN32
+#include <filesystem>
+#include <fstream>
+#endif
 namespace sights {
 using byte = uint8_t;
 struct Pixel {

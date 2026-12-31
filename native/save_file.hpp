@@ -11,16 +11,19 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include <shlobj.h>
+#include <memory>
 #endif
 
 namespace bhd {
 inline std::filesystem::path quickSavePath() {
     std::filesystem::path root;
 #ifdef _WIN32
-    std::wstring value(32768, L'\0');
-    auto length = GetEnvironmentVariableW(L"LOCALAPPDATA", value.data(), DWORD(value.size()));
-    if (length && length < value.size())
-        root = value.substr(0, length);
+    PWSTR local = nullptr;
+    const HRESULT result = SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &local);
+    std::unique_ptr<wchar_t, decltype(&CoTaskMemFree)> folder(local, &CoTaskMemFree);
+    if (SUCCEEDED(result) && folder)
+        root = folder.get();
 #else
     if (auto dir = std::getenv("XDG_STATE_HOME"))
         root = dir;

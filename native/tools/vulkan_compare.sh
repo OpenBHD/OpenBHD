@@ -18,12 +18,13 @@ if [ ! -f "$obj/scene.o" ] || [ ! -s ../dist/native/finishes.bin ]; then
     exit 2
 fi
 tmp=$(mktemp -d)
-trap 'rm -f "$tmp/obhd_spirv.hpp" "$tmp/compare"; rmdir "$tmp"' EXIT
+trap 'rm -f "$tmp/finishes.bin" "$tmp/obhd_spirv.hpp" "$tmp/compare"; rmdir "$tmp"' EXIT
 sh "$renderer/tools/native_shaders.sh" "$tmp" >&2
 # shellcheck disable=SC2046
 "${CXX:-g++}" -std=c++17 -O2 -Wall -Wextra -pthread -ffp-contract=off -DBHD_VULKAN \
     -I. -I"$tmp" -I"$renderer/src/native" tools/vulkan_compare.cpp \
     "$renderer/src/native/geometry.cpp" "$obj"/*.o $(pkg-config --cflags --libs sdl3) -o "$tmp/compare"
-export BHD_FINISH_ATLAS="$PWD/../dist/native/finishes.bin" BHD_MUTE=1
+cp ../dist/native/finishes.bin "$tmp/finishes.bin"
+export BHD_MUTE=1
 export SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy
 "$tmp/compare" "$game" "$out" "$@"

@@ -13,7 +13,6 @@ mkdir -p ../dist/native
 case " $* " in
     *" --enhanced "*)
         (cd ../dist/native && python3 -B ../../weapons/finishes.py)
-        export BHD_FINISH_ATLAS="$PWD/../dist/native/finishes.bin"
         ;;
 esac
 "${CXX:-g++}" -std=c++17 -pthread -O2 -Wall -Wextra capture.cpp runtime.cpp events.cpp wac.cpp \

@@ -19,8 +19,12 @@ struct Finish {
         // The Linux capture binary uses the same output of finishes.py
         // as resource 104 in the Windows launcher and native executable.
         static const auto data = [] {
-            const char *path = std::getenv("BHD_FINISH_ATLAS");
-            require(path && *path);
+            namespace fs = std::filesystem;
+            std::error_code ec;
+            const auto exe = fs::read_symlink("/proc/self/exe", ec);
+            require(!ec && exe.is_absolute());
+            const auto path = exe.parent_path() / "finishes.bin";
+            require(fs::is_regular_file(fs::symlink_status(path, ec)) && !ec);
             std::ifstream file(path, std::ios::binary);
             vector<byte> bytes(4 * 512 * 512);
             file.read(reinterpret_cast<char *>(bytes.data()), bytes.size());

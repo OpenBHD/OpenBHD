@@ -151,11 +151,6 @@ std::string teamStatus(const coop::Match &lan) {
 int view(const fs::path &root, const std::vector<std::string> &codes, size_t initial, bool enhanced,
          const Playtest *test, coop::Match *lan) {
     Runtime runtime;
-    if (!SDL_getenv("BHD_FINISH_ATLAS")) {
-        auto atlas = fs::read_symlink("/proc/self/exe").parent_path() / "finishes.bin";
-        if (fs::is_regular_file(atlas))
-            setenv("BHD_FINISH_ATLAS", atlas.c_str(), 0);
-    }
     Display display;
     Audio audio;
     auto *window = display.window();

@@ -25,7 +25,7 @@ rc.exe /nologo /fo weapon_finish.res "..\..\native\weapon_finish.rc"
 if errorlevel 1 goto resource_error
 popd
 pushd native || goto fail
-cl.exe %compile% /bigobj /utf-8 /DNOMINMAX /DUNICODE /D_UNICODE /Fo..\dist\native\ @client.rsp %vk_sources% ..\dist\native\weapon_finish.res /link %linkopts% /SUBSYSTEM:WINDOWS /ENTRY:wmainCRTStartup /OUT:..\dist\native\BHD64.exe kernel32.lib user32.lib gdi32.lib comdlg32.lib winmm.lib ws2_32.lib %vk_link%
+cl.exe %compile% /bigobj /utf-8 /DNOMINMAX /DUNICODE /D_UNICODE /Fo..\dist\native\ @client.rsp %vk_sources% ..\dist\native\weapon_finish.res /link %linkopts% /SUBSYSTEM:WINDOWS /ENTRY:wmainCRTStartup /OUT:..\dist\native\BHD64.exe kernel32.lib user32.lib gdi32.lib comdlg32.lib winmm.lib ws2_32.lib shell32.lib ole32.lib uuid.lib %vk_link%
 if errorlevel 1 goto resource_error
 copy /y Enhanced.cmd ..\dist\native\ >nul
 if errorlevel 1 goto resource_error
