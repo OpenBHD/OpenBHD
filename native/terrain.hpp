@@ -234,7 +234,7 @@ inline Terrain loadTerrain(const std::filesystem::path &root, const Mission &mis
             if (w == h && w > 0 && w <= 2048 && !(w & (w - 1)) &&
                 (data[16] == 24 || data[16] == 32) && off + size_t(w) * h * stride <= data.size()) {
                 t.detailSize = w;
-                t.detail.resize(w * h);
+                t.detail.resize(std::size_t(w) * h);
                 for (int j = 0; j < h; ++j)
                     for (int i = 0; i < w; ++i) {
                         auto value = (data[off] + 2 * data[off + 1] + data[off + 2]) / 4;

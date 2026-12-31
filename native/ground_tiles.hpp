@@ -63,10 +63,10 @@ class GroundTiles {
             throw std::runtime_error("Unsupported terrain tile atlas");
         GroundTiles t;
         int w = word(image, 12), h = word(image, 14);
-        if ((w != 256 && w != 512) || h != 512 || image.size() < 18 + size_t(image[0]) + w * h * 4)
+        if ((w != 256 && w != 512) || h != 512 || image.size() < 18 + size_t(image[0]) + std::size_t(w) * h * 4)
             throw std::runtime_error("Invalid terrain tile atlas dimensions");
         t.stride = w;
-        t.atlas.resize(w * h);
+        t.atlas.resize(std::size_t(w) * h);
         auto p = image.data() + 18 + image[0];
         for (int y = 0; y < h; ++y)
             for (int x = 0; x < w; ++x, p += 4)
@@ -92,7 +92,7 @@ class GroundTiles {
         t.height = (bottom - t.top + 15) / 16;
         if (t.width * t.height > 1024 * 1024)
             throw std::runtime_error("Terrain tile extent too large");
-        t.bins.resize(t.width * t.height);
+        t.bins.resize(std::size_t(t.width) * t.height);
         for (auto &tile : tiles) {
             int i = tile.x - t.left, j = tile.y - t.top;
             for (int y = j / 16; y <= (j + 15) / 16; ++y)

@@ -20,7 +20,7 @@ class Impact {
                 throw std::runtime_error("Invalid effect size");
             w = width;
             h = height;
-            rgba.resize(w * h);
+            rgba.resize(std::size_t(w) * h);
             for (int y = 0; y < h; ++y)
                 for (int x = 0; x < w; ++x, p += stride) {
                     int j = b[17] & 32 ? y : h - 1 - y;
@@ -278,7 +278,7 @@ class Impact {
         glow.load(root, "spark1.tga");
         // Broad neutral core and soft circular falloff in the BH18 capture.
         pulse.w = pulse.h = 96;
-        pulse.rgba.resize(pulse.w * pulse.h);
+        pulse.rgba.resize(std::size_t(pulse.w) * pulse.h);
         for (int y = 0; y < pulse.h; ++y)
             for (int x = 0; x < pulse.w; ++x) {
                 double d = std::hypot(x - 47.5, y - 47.5) / 48.;

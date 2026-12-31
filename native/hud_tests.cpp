@@ -388,8 +388,8 @@ static void retail(const std::filesystem::path &root, int w, int h) {
         int x = int(w - (wide ? w * .025 : 18 * scale) - 90 * scale);
         int y = int(h - (wide ? h * .025 - 6 * scale : 0) - 164 * scale);
         int n = int(48 * scale);
-        size_t target = size_t(y + dy * n) * w + x + dx * n;
-        size_t other = size_t(y - dy * n) * w + x - dx * n;
+        size_t target = size_t(y + dy * n) * w + size_t(x + dx * n);
+        size_t other = size_t(y - dy * n) * w + size_t(x - dx * n);
         assert(result[target] != pulse[target]);
         assert(result[other] == pulse[other]);
     };

@@ -43,7 +43,7 @@ class TerrainDetail {
         while (width > 1) {
             const auto &prev = levels.back().relief;
             int w = width / 2;
-            Level next{w, std::vector<float>(w * w)};
+            Level next{w, std::vector<float>(std::size_t(w) * w)};
             for (int j = 0; j < w; ++j)
                 for (int i = 0; i < w; ++i) {
                     auto p = prev.data() + 2 * (j * width + i);
@@ -80,7 +80,7 @@ class TerrainDetail {
         // Bake a wider repeat once, instead of three filtered samples per
         // pixel. Integer rotations on the torus keep the wrapping seamless.
         int size = std::min(2 * width, 1024);
-        Level combined{size, std::vector<float>(size * size)};
+        Level combined{size, std::vector<float>(std::size_t(size) * size)};
         for (int j = 0; j < size; ++j)
             for (int i = 0; i < size; ++i) {
                 double u = (i + .5) / size, v = (j + .5) / size;

@@ -18,8 +18,8 @@ int main() {
     };
     for (int w : {1, 31, 48, 113, 256}) {
         int h = w == 1 ? 1 : 48;
-        std::vector<uint32_t> rgb(w * h);
-        std::vector<float> z(w * h);
+        std::vector<uint32_t> rgb(std::size_t(w) * h);
+        std::vector<float> z(std::size_t(w) * h);
         for (int degrees = -360; degrees <= 360; degrees += 3) {
             auto view = bank.render(w, h, 30, rgb.data(), z.data(),
                                     degrees * .017453292519943295, draw);

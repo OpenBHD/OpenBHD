@@ -32,7 +32,7 @@ struct NightVision {
         step = std::max(2, h / 80);
         cols = (w + step - 1) / step + 2;
         rows = (h + step - 1) / step + 2;
-        glow.assign(cols * rows, 0.f);
+        glow.assign(std::size_t(cols) * rows, 0.f);
         temp.assign(glow.size(), 0.f);
         sky.resize(depth.size());
         for (size_t i = 0; i < depth.size(); ++i)

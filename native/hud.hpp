@@ -40,7 +40,7 @@ class Hud {
                 tga.size() < 18u + tga[0] + 3u * width * height)
                 throw std::runtime_error("Invalid menu backdrop");
             flip = !(tga[17] & 32);
-            bytes.resize(4 * width * height, 255);
+            bytes.resize(std::size_t(4) * width * height, 255);
             for (size_t i = 0, j = 18 + tga[0]; i < bytes.size(); i += 4, j += 3)
                 std::memcpy(bytes.data() + i, tga.data() + j, 3);
         }

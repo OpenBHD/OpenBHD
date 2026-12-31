@@ -56,7 +56,7 @@ struct Layer {
         for (int level = 1, size = 128; size; ++level, size /= 2) {
             const auto &src = mip[level - 1];
             auto &dst = mip[level];
-            dst.resize(size * size);
+            dst.resize(std::size_t(size) * size);
             for (int i = 0; i < size * size; ++i) {
                 int a = (i / size) * size * 4 + (i % size) * 2, b = a + 2 * size;
                 dst[i] = mix(mix(src[a], src[a + 1], 128), mix(src[b], src[b + 1], 128), 128);

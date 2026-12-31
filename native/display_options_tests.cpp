@@ -14,7 +14,7 @@ int main() {
     assert(!fits(1280, 720, 1) && !fits(0, 1, 2) && !fits(1, -1, 2));
     for (int side : {2, 3, 4}) {
         // Odd dimensions catch a resolve that mixes adjacent rows or blocks.
-        std::vector<uint32_t> image(17 * 17 * side * side);
+        std::vector<uint32_t> image(std::size_t(17) * 17 * side * side);
         for (int i = 0; i < int(image.size()); ++i) {
             int x = (i % (17 * side)) / side, y = i / (17 * side * side);
             unsigned n = (17 * y + x) & 255;

@@ -283,7 +283,7 @@ inline string animation(const string &b, const string &name = "") {
     require(u(b, 0) == 1 && u(b, 4) == 80 && frames == u(b, 12) + 1 && frames <= 200 &&
             bones <= 64);
     size_t translation = u(b, 24) + 100 * bones;
-    require(translation + 12 * (frames + 1) * bones == b.size() &&
+    require(translation + std::size_t(12) * (frames + 1) * bones == b.size() &&
             u(b, 64) + frames * 24 == u(b, 24));
     // Ease into the grasp and settle on return. Positions are frame-major,
     // rotations bone-major. Leave the trailing bind translations intact.
@@ -338,7 +338,7 @@ inline string animation(const string &b, const string &name = "") {
             for (unsigned i = 1; i + 1 < frames; i++) {
                 float load = i == 1 ? 1.f : .23f;
                 Vec shift = Vec{-kick.setback, kick.roll, -kick.rise} * (load * .001f);
-                auto pos = translation + 12 * i * bones;
+                auto pos = translation + std::size_t(12) * i * bones;
                 put(out, pos, get<Vec>(b, pos) + shift);
                 // Shift both frame bounds with the root.
                 for (int k : {0, 12}) {

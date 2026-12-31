@@ -40,7 +40,7 @@ inline void opacity(int *a, int hi, int lo) {
     }
 }
 inline vector<Pixel> decode(const string &b, int w, int h) {
-    vector<Pixel> out(w * h);
+    vector<Pixel> out(std::size_t(w) * h);
     size_t off = 128;
     for (int y = 0; y < h; y += 4)
         for (int x = 0; x < w; x += 4, off += 16) {
@@ -130,7 +130,7 @@ inline string texture(const string &name, const string &b, const lighting::Chart
     auto src = decode(b, w, h), sharp = src;
     int scale = 2048 / std::max(w, h), W = w * scale, H = h * scale;
     Finish finish(name);
-    vector<Finish::Kind> materials(w * h);
+    vector<Finish::Kind> materials(std::size_t(w) * h);
     for (int y = 0; y < h; y++)
         for (int x = 0; x < w; x++)
             materials[y * w + x] = finish.at(x, y);
@@ -165,7 +165,7 @@ inline string texture(const string &name, const string &b, const lighting::Chart
             sharp[i] = {channel(p.b + relief + tone), channel(p.g + relief + tone),
                         channel(p.r + relief + tone), p.a};
         }
-    vector<Pixel> img(W * H);
+    vector<Pixel> img(std::size_t(W) * H);
     for (int y = 0; y < H; y++) {
         int v = std::clamp((2 * y + 1) * 128 / scale - 128, 0, (h - 1) * 256 - 1);
         for (int x = 0; x < W; x++) {

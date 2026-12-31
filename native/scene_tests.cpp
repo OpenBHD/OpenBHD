@@ -115,7 +115,7 @@ static void mountedHud(const std::filesystem::path &root) {
         for (auto size : {std::pair{320, 200}, std::pair{1280, 720}}) {
             auto [w, h] = size;
             constexpr uint32_t background = 0x483724;
-            std::vector<uint32_t> pixels(w * h, background);
+            std::vector<uint32_t> pixels(std::size_t(w) * h, background);
             hud.draw(pixels.data(), w, h, mission, player, terrain, gun, "");
             bool reticle = false;
             for (int y = h / 2 - 16; y <= h / 2 + 16; ++y)

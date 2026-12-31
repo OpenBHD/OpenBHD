@@ -24,7 +24,7 @@ struct ModelReader {
         auto w = word(2048), h = word(2048);
         if (optional && !w && !h)
             return {};
-        size_t size = w * h * 4;
+        size_t size = std::size_t(w) * h * 4;
         require(w && h && size <= bytes.size() - pos);
         auto b = std::make_shared<Bytes>(12 + size);
         std::memcpy(b->data(), "RGBA", 4);

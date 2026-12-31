@@ -134,7 +134,7 @@ struct Surface {
         for (int size = 1024; size > width; size /= 2) {
             auto &prev = high.back();
             Mip next{size, size, {}};
-            next.rgba.reserve(size * size);
+            next.rgba.reserve(std::size_t(size) * size);
             for (int y = 0; y < size * 2; y += 2)
                 for (int x = 0; x < size * 2; x += 2)
                     next.rgba.push_back(lerp(lerp(prev.at(x, y), prev.at(x + 1, y), 128),
@@ -158,7 +158,7 @@ struct Surface {
         while (unsigned(width) < w) width *= 2;
         while (unsigned(height) < h) height *= 2;
         Mip m{width, height, {}};
-        m.rgba.resize(width * height);
+        m.rgba.resize(std::size_t(width) * height);
         for (int y = 0; y < height; ++y)
             for (int x = 0; x < width; ++x) {
                 auto j = (2*y+1)*h/(2*height), i = (2*x+1)*w/(2*width);
@@ -170,7 +170,7 @@ struct Surface {
             height = std::max(1, height/2);
             Mip next{width, height, {}};
             auto &prev = levels.back();
-            next.rgba.reserve(width*height);
+            next.rgba.reserve(std::size_t(width) * height);
             for (int y=0; y<height*2; y+=2)
                 for (int x=0; x<width*2; x+=2)
                     next.rgba.push_back(lerp(lerp(prev.at(x,y),prev.at(x+1,y),128),
@@ -192,7 +192,7 @@ struct Surface {
             return;
         size_t offset = 128;
         for (unsigned l = 0; l < std::clamp(read(28), 1u, 12u); ++l) {
-            size_t bytes = ((w + 3) / 4) * ((h + 3) / 4) * 16;
+            size_t bytes = ((std::size_t(w) + 3) / 4) * ((std::size_t(h) + 3) / 4) * 16;
             if (offset + bytes > dds.size())
                 break;
             Bytes data(dds.begin(), dds.begin() + 128);
@@ -200,7 +200,7 @@ struct Surface {
             std::memcpy(data.data() + 16, &w, 4);
             std::memcpy(data.data() + 12, &h, 4);
             Mip m{int(w), int(h), {}};
-            m.rgba.reserve(w * h);
+            m.rgba.reserve(std::size_t(w) * h);
             for (unsigned y = 0; y < h; y++)
                 for (unsigned x = 0; x < w; x++) {
                     auto p = data.data() + 128 + 16 * ((y / 4) * ((w + 3) / 4) + x / 4);

@@ -35,7 +35,7 @@ int main(int argc, char **argv) {
         assert(page.stage(0) < 0 && page.stage(page.reveal()) == 0 &&
                page.stage(page.ready()) == 6);
         auto render = [&](int w, int h, double time) {
-            std::vector<uint32_t> pixels(w * h);
+            std::vector<uint32_t> pixels(std::size_t(w) * h);
             page.draw(pixels.data(), w, h, initial, time);
             return pixels;
         };

@@ -83,7 +83,7 @@ int main(int argc, char **argv) {
             assert(std::max(w, h) == 2048 && w * sights::u(src, 12) == h * sights::u(src, 16));
             size_t end = 128;
             for (int mip = 0; mip < 12; ++mip) {
-                end += std::max(4u, w) * std::max(4u, h);
+                end += std::size_t(std::max(4u, w)) * std::max(4u, h);
                 w = std::max(1u, w / 2);
                 h = std::max(1u, h / 2);
             }
