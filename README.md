@@ -14,6 +14,16 @@ All 28 maps load. An automated player has finished Mogadishu Mile. **0 of 27 cam
 
 The client uses a CPU renderer. [LAN co-op](native/COOP.md) supports two to four players running matching OpenBHD builds. Original clients cannot join these sessions.
 
+## Companion projects
+
+| Project | Purpose |
+| --- | --- |
+| [Launcher](https://github.com/OpenBHD/OpenBHD-Launcher) | Start the client, editor or dedicated server from one window. |
+| [Dedicated server](https://github.com/OpenBHD/OpenBHD-Server) | Host two to four remote players. Includes a desktop console, optional RCON and Docker Compose. |
+| [Vulkan renderer](https://github.com/OpenBHD/OpenBHD-Renderer) | Run the original 32-bit game with a DXVK bridge and a 64-bit Vulkan worker. |
+
+Keep these checkouts next to the OpenBHD folder for launcher discovery. The Vulkan renderer is optional and targets the original executable.
+
 ## Build on Windows
 
 Install [Git](https://git-scm.com/downloads), [Python 3.13](https://www.python.org/downloads/windows/) with the Python launcher and [Visual Studio 2022 Build Tools](https://visualstudio.microsoft.com/downloads/) with **Desktop development with C++** and the Windows SDK.
@@ -35,7 +45,7 @@ Select your installed `dfbhd.exe` when prompted. For enhanced graphics, run `dis
 The client runs under Wine. The editor and test tools run natively. On Ubuntu 24.04 with Wine configured, run
 
 ```sh
-sudo apt install git g++ make g++-mingw-w64-x86-64-posix python3-pil wine64
+sudo apt install git g++ make g++-mingw-w64-x86-64-posix python3-pil python3-tk wine wine64
 git clone https://github.com/OpenBHD/OpenBHD.git
 cd OpenBHD
 MINGW_CXX=x86_64-w64-mingw32-g++-posix sh native/build.sh

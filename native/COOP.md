@@ -76,3 +76,9 @@ The installed Campaign Co-op mission `ccbh19.bms` and its WAC ran without change
 | 4 | 420.8 s | 0, 43, 50, 51 |
 
 In early attempts, players reached the corner together. An RPG launch from SSN 54 at tick 2189 was followed by a blast at tick 2200 that killed the entire two- and three-player teams. The controller now spaces departures from the regroup point by 1.5 seconds. The host player still died, and the remaining players finished the mission while the host process continued running. This test covers shared simulation and results. It does not exercise live human controls, rendering or play over a physical LAN.
+
+## Dedicated host
+
+The [dedicated server](https://github.com/OpenBHD/OpenBHD-Server) runs the simulation without occupying a player slot. Start the server before connecting any players. Every player uses the same `--join` command described above. Build the client and server from matching engine sources. Clients that predate the dedicated lobby option cannot take the lead slot.
+
+On Linux, the dedicated host and QA clients agreed on final simulation state after 90 ticks for all 28 maps with two, three and four players. These 84 opening tests used loopback networking and revives enabled. They do not establish full mission completion or compatibility with the original game.

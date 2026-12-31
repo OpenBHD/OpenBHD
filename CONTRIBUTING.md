@@ -22,3 +22,7 @@ Include a regression test when practical. For visual changes include a matched p
 Only submit work you can license under the [MIT license](LICENSE). Keep game files, extracts, saves, private logs, credentials and compiled output out of Git. Run `python3 -B .github/scripts/audit.py --game "$game"` to check staged files against your local archives. Review text and images manually too.
 
 Report vulnerabilities [privately](SECURITY.md).
+
+## Releases
+
+A maintainer can push a version tag such as `v0.1.0` on a tested commit from `master`. Check the commit before creating the tag. Tags cannot be moved or deleted. The release workflow builds both editor packages with the Windows client, generates SHA-256 checksums and publishes through GitHub Actions. Linux uses Wine for the client. Corrections require a new version.
