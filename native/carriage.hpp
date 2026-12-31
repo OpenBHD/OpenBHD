@@ -51,6 +51,7 @@ struct Carriage {
     double eyeHeight = 1.68, yaw = 0;
     std::string weapon;
     bool seated = false;
+    double hipHeight = 0;
     bool active() const { return index >= 0; }
     bool armed() const { return active() && !weapon.empty(); }
     struct Door {
@@ -140,6 +141,53 @@ struct Carriage {
             if (!armed() || selected != i)
                 draw(doors[i].socket);
     }
+    static double deck(const Instance &obj, Vertex local) {
+        // Use the actual horizontal cabin deck beneath the BMS marker. Some
+        // starts have their feet above the deck, others start just below it.
+        double surface = -INFINITY;
+        for (const auto &tri : *obj.mesh) {
+            auto n = cross(tri.b - tri.a, tri.c - tri.a);
+            if (n.y * n.y < .94 * dot(n, n))
+                continue;
+            double y = local.y + .32 - intersect(local + Vertex{0, .32, 0}, {0, -1, 0}, tri);
+            surface = std::max(surface, y);
+        }
+        return std::isfinite(surface) ? surface : local.y;
+    }
+
+    // Campaign co-op starts can share the gunner's elevation. The seated
+    // animation pivots at the hips, while simulation positions use the floor.
+    void passenger(const Instance &obj, Vertex local, bool walking) {
+        feet = local;
+        if (walking) return;
+        if (obj.type == 1276) {
+            // The rear marker is over the sloped luggage cover. Move it
+            // into the rear row, beside the central turret.
+            if (local.y > 2.05) {
+                if (std::abs(local.x) < .4) {
+                    local.x = .65;
+                    local.z = -.78;
+                } else {
+                    // Stock maps without co-op markers use a second rank
+                    // behind the turret. Reserve both front seats for it.
+                    local.x = std::clamp(local.x, -.69, .69);
+                    local.z = std::clamp(local.z, .25, .62);
+                }
+                local.y = 1.;
+            }
+            hipHeight = .48;
+        } else if (obj.type == 1269 || obj.type == 1272 || obj.type == 1287 ||
+                   obj.type == 6284) {
+            hipHeight = .61;
+        } else {
+            seated = true;
+            return;
+        }
+        feet = local;
+        feet.y = deck(obj, local);
+        eyeHeight = hipHeight + .89;
+    }
+
     void board(const std::filesystem::path &root, const Mission &m, const World &w, int object) {
         if (object < 0)
             return;
@@ -199,18 +247,7 @@ struct Carriage {
             return best;
         };
         feet = local;
-        // Use the actual horizontal cabin deck beneath the BMS marker. Some
-        // starts have their feet above the deck, others start just below it.
-        double surface = -INFINITY;
-        for (const auto &tri : *it->mesh) {
-            auto n = cross(tri.b - tri.a, tri.c - tri.a);
-            if (n.y * n.y < .94 * dot(n, n))
-                continue;
-            double y = local.y + .32 - intersect(local + Vertex{0, .32, 0}, {0, -1, 0}, tri);
-            surface = std::max(surface, y);
-        }
-        if (std::isfinite(surface))
-            feet.y = surface;
+        feet.y = deck(*it, local);
         if (model == "fah6b") {
             if (auto pt = nearest("s")) {
                 feet = pt->position;

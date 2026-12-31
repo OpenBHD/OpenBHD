@@ -50,6 +50,33 @@ static void retail(const std::filesystem::path &root, const std::string &code) {
     ride.board(root, m, world, routes.carrier);
     Player p(m.start);
     p.carrier = vehicle.id;
+    const auto &hull = world.objects.at(0);
+    if (code == "BH01") {
+        assert(ride.weapon == "h50cal");
+        Carriage front, rear;
+        front.passenger(hull, {.82, 3.04, -.80}, false);
+        rear.passenger(hull, {.02, 3.04, -1.50}, false);
+        assert(front.feet.z - rear.feet.z > 1.);
+        for (auto marker : {Vertex{-.69, 3.04, .38}, Vertex{.69, 3.04, .38},
+                            Vertex{0, 3.04, -1.52}}) {
+            Carriage passenger;
+            passenger.passenger(hull, marker, false);
+            assert(std::abs(passenger.feet.y - .44) < .03);
+            assert(passenger.feet.y + passenger.hipHeight + 1.06 < 2.05);
+            assert(passenger.eye(hull, p).z < ride.eye(hull, p).z - .65);
+            if (marker.z > 0) {
+                auto eye = passenger.feet + Vertex{0, passenger.eyeHeight, 0};
+                bool glass = false;
+                for (const auto &tri : *hull.mesh)
+                    if (intersect(eye, {0, 0, 1}, tri) < 2) {
+                        assert(tri.vehicleGlass);
+                        glass = true;
+                    }
+                assert(glass);
+            }
+        }
+        return;
+    }
     if (code == "BH03") {
         assert(!ride.armed() && ride.active());
         auto deck = world.objects.at(0).point(ride.feet);
@@ -65,6 +92,10 @@ static void retail(const std::filesystem::path &root, const std::string &code) {
     assert(!ride.armed());
     if (code == "TS01") {
         assert(!ride.toggleMinigun(p, vehicle.heading));
+        Carriage passenger;
+        passenger.passenger(hull, {.55, -2.46, -1.15}, false);
+        assert(std::abs(passenger.feet.y - ride.feet.y) < .02);
+        assert(std::abs(passenger.eye(hull, p).z - hull.point(ride.feet).z - 1.5) < .02);
         return;
     }
     if (code == "BH10") {
@@ -84,7 +115,7 @@ static void retail(const std::filesystem::path &root, const std::string &code) {
 int main(int argc, char **argv) {
     occupancy();
     if (argc > 1)
-        for (auto code : {"BH03", "BH10", "TS01", "TS02", "TS05", "TS09", "TS11"})
+        for (auto code : {"BH01", "BH03", "BH10", "TS01", "TS02", "TS05", "TS09", "TS11"})
             retail(argv[1], code);
     std::cout << "Door gun occupancy passed\n";
 }

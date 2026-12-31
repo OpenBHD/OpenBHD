@@ -30,6 +30,7 @@ struct Triangle {
     std::array<Vertex, 3> uv{};
     std::shared_ptr<const Bytes> texture{};
     bool cutout = false;
+    bool vehicleGlass = false;
     uint16_t joint = 0; // one-based index, zero for rigid triangles
     std::array<Vertex, 3> normals{};
     std::shared_ptr<const Surface> surface{};

@@ -814,3 +814,11 @@ Linux x64 and Windows x64 under Wine agreed with all 14 retail flags at tick 375
 The Valiant Soldiers test in `group_order_tests.cpp` moves the player directly between areas on the original BH17 map with combat disabled. Events 18, 54, 86 and 105 add five people to the squad and increment variable 99 to four. Event 114 dispatches all six squad members onto route 32. The separate debugger test removes event 18's triggers in a temporary copy to inspect SSN 125 immediately.
 
 Compared with 35cc67f, 95 additional BMS rules loaded across 15 maps. No earlier rule was disabled. All 28 neutral one-minute traces were unchanged. These traces stop on death and do not exercise the rescues.
+
+### Co-op passenger views
+
+Run the carriage tests with the game directory as the first argument. In BH01 check the stock formation and the Campaign Co-op markers. The Humvee passenger floor is about 0.44 metres above the model origin. The gunner starts above the roof. Each front passenger should see the road through the glass and the gunner should see no boots across the sights. The rear view should show both seated passengers. Check the same seats during a turn and after dismounting.
+
+In TS01 check the right rear passenger against the Black Hawk floor. The seated animation starts at the hips. A camera measured from the marker instead of the deck can put the player near the ceiling.
+
+These checks cover initial placement. They do not establish retail camera alignment or a complete mission run.

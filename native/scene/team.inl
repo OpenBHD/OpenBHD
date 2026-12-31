@@ -56,8 +56,11 @@ void Scene::team(const std::vector<Player *> &players, size_t local, bool revive
         seat.carrier = d.routes.carrier;
         seat.ride.index = d.ride.index;
         seat.ride.ssn = p.carrier = d.ride.ssn;
-        seat.ride.feet = offset;
-        seat.ride.seated = true;
+        seat.ride.passenger(obj, offset, d.walkingDeck);
+        auto at = obj.point(seat.ride.feet);
+        p.x = at.x;
+        p.y = at.y;
+        p.z = at.z;
         seat.walkingDeck = d.walkingDeck;
         seat.yaw = std::atan2(obj.s, obj.c);
     }
@@ -109,6 +112,18 @@ inline void Scene::Data::poseTeam() {
                 soldier.pose(fallenPose.sample(soldier, age)));
             continue;
         }
+        if (peer.ride.weapon == "h50cal" && peer.ride.armed()) {
+            // The gunner stands in the hatch. Anchor the eyes to the gun
+            // camera and leave the carried rifle stowed while on the .50.
+            const auto &hull = world.objects.at(peer.ride.index);
+            model.position = peer.ride.eye(hull, p) - facing(p.heading) * .28 -
+                             Vertex{0, 0, 1.68};
+            model.mesh = std::make_shared<std::vector<Triangle>>(
+                soldier.pose(idlePose.sample(soldier, elapsed)));
+            continue;
+        }
+        if (p.carrier)
+            model.position.z += peer.ride.hipHeight;
         const Motion &clip = p.carrier ? seatedPose : p.posture != Posture::Standing ? kneelPose
                               : peer.stride > .15 ? runPose : idlePose;
         auto pose = clip.sample(soldier, elapsed);

@@ -279,6 +279,9 @@ Mesh decode(const std::filesystem::path &root, const std::string &file, Textures
             t.uv = uv;
             t.normals = normals;
             t.cutout = b[material + 57] == 2;
+            // The reflection card is visible from outside. Keep it in
+            // collision geometry even when looking out from the cabin.
+            t.vehicleGlass = name == "KHGlass.dds" && b[material + 56] == 2;
             if (d && !d->empty())
                 t.texture = d;
             t.surface = surface;

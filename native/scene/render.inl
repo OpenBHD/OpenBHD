@@ -162,10 +162,13 @@ void Scene::draw(const Terrain &t, const Player &p, double pitch, double zoom, i
                                 ? d.smooth.mesh(obj)
                                 : d.rigid.mesh(obj,
                                                d.enhanced && c.z < 28 ? std::sqrt(dot(c, c)) : 29.);
-                        for (const auto &tri : mesh)
+                        for (const auto &tri : mesh) {
+                            if (tri.vehicleGlass && !observer && obj.object == d.routes.carrier)
+                                continue;
                             pass.triangle(pass.camera(obj.point(tri.a, tri)),
                                           pass.camera(obj.point(tri.b, tri)),
                                           pass.camera(obj.point(tri.c, tri)), tri);
+                        }
                         pass.instance = nullptr;
                     }
                     for (size_t i = 0; i < d.team.size(); ++i) {
