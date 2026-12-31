@@ -8,7 +8,7 @@ struct Grain {
     float dx, dy, tint, rough;
 };
 inline const Grain &grain(Finish kind, unsigned x, unsigned y) {
-    constexpr unsigned side = 128;
+    static constexpr unsigned side = 128;
     using Tile = std::vector<Grain>;
     static const auto maps = [] {
         std::array<Tile, size_t(Finish::Count)> result;

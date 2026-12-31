@@ -228,8 +228,8 @@ inline void Hud::compass(const Frame &f, const Player &p, const Terrain &t,
         int elevation = dz > center + 2 ? 1 : dz < center - 2 ? -1 : 0;
         int height = elevation > 0 ? 0 : elevation < 0 ? 1 : 2;
         uint32_t tint = elevation > 0 ? 0xffa000 : elevation < 0 ? 0x4080ff : 0x00e000;
-        Frame small{f.pixels, f.w, f.h, f.scale * .625};
-        small.sprite(indicator, x - 115 * f.scale, y - (9 + 7 * elevation) * f.scale, 255, tint,
+        Frame radarFrame{f.pixels, f.w, f.h, f.scale * .625};
+        radarFrame.sprite(indicator, x - 115 * f.scale, y - (9 + 7 * elevation) * f.scale, 255, tint,
                      {0, height * 32, 32, 32});
         if (range > .01) {
             double direction = std::atan2(dx, dy) - a;
