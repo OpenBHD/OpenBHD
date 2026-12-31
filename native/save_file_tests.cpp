@@ -22,6 +22,15 @@ int main() {
         throw std::runtime_error("Cannot reserve scratch directory");
     auto path = dir / "Saves" / "quick.bhd64";
     assert(quickSavePath().is_absolute() && quickSavePath().filename() == path.filename());
+#ifndef _WIN32
+    setenv("XDG_STATE_HOME", (dir / ".." / "redirect").c_str(), 1);
+    rejects([] { quickSavePath(); });
+    setenv("XDG_STATE_HOME", dir.c_str(), 1);
+    fs::create_directory_symlink(dir, dir / "BHD64");
+    rejects([] { quickSavePath(); });
+    fs::remove(dir / "BHD64");
+    assert(quickSavePath() == fs::canonical(dir) / "BHD64/Saves/quick.bhd64");
+#endif
     assert(save_file::checksum("123456789") == 0xcbf43926u);
     rejects([&] { readSave(path); });
     const std::string sample("A\0\n\r\xff", 5);

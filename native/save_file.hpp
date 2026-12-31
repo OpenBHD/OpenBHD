@@ -33,7 +33,18 @@ inline std::filesystem::path quickSavePath() {
 #endif
     if (!root.is_absolute())
         throw std::runtime_error("Cannot locate your local save folder");
-    return root / "BHD64" / "Saves" / "quick.bhd64";
+    if (root == root.root_path())
+        throw std::runtime_error("Invalid state directory");
+    for (const auto &part : root)
+        if (part == ".." || part == ".")
+            throw std::runtime_error("Invalid state directory component");
+    auto saves = std::filesystem::weakly_canonical(root);
+    for (const char *component : {"BHD64", "Saves"}) {
+        saves /= component;
+        if (std::filesystem::is_symlink(std::filesystem::symlink_status(saves)))
+            throw std::runtime_error("Refusing redirected save folder");
+    }
+    return saves / "quick.bhd64";
 }
 
 namespace save_file {
