@@ -130,7 +130,7 @@ class Stream {
 #endif
         fd = invalid;
     }
-    void open(const std::string &ip, uint16_t port, bool loopback = false) {
+    void open(const std::string &ip, uint16_t port, bool loopback = false, const std::string &bindIp = {}) {
         fd = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
         require(fd != invalid, "Cannot create LAN socket");
         sockaddr_in addr{};
@@ -139,12 +139,14 @@ class Stream {
         auto address = reinterpret_cast<sockaddr *>(&addr);
         if (ip.empty()) {
             if (loopback) addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+            else if (!bindIp.empty())
+                require(inet_pton(AF_INET, bindIp.c_str(), &addr.sin_addr) == 1, "Invalid bind address");
 #ifdef _WIN32
             option(SOL_SOCKET, SO_EXCLUSIVEADDRUSE, 1);
 #else
             option(SOL_SOCKET, SO_REUSEADDR, 1);
 #endif
-            require(bind(fd, address, sizeof(addr)) == 0 && listen(fd, 3) == 0,
+            require(bind(fd, address, sizeof(addr)) == 0 && listen(fd, 4) == 0,
                     "Cannot host on this port");
         } else {
             require(inet_pton(AF_INET, ip.c_str(), &addr.sin_addr) == 1, "Enter an IPv4 address");
@@ -152,10 +154,21 @@ class Stream {
             setup();
         }
     }
-    bool accept(Stream &peer) {
+    bool accept(Stream &peer, std::string *ip = nullptr) {
         if (!ready()) return false;
-        peer.fd = ::accept(fd, nullptr, nullptr);
+        sockaddr_in remote{};
+#ifdef _WIN32
+        int length = sizeof(remote);
+#else
+        socklen_t length = sizeof(remote);
+#endif
+        peer.fd = ::accept(fd, reinterpret_cast<sockaddr *>(&remote), &length);
         require(peer.fd != invalid, "Cannot accept co-op connection");
+        if (ip) {
+            char address[INET_ADDRSTRLEN]{};
+            require(inet_ntop(AF_INET, &remote.sin_addr, address, sizeof(address)), "Unknown peer address");
+            *ip = address;
+        }
         peer.setup();
         return true;
     }

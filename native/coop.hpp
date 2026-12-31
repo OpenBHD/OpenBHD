@@ -38,7 +38,18 @@ struct Input {
     }
 };
 
+// A dedicated host owns the clock and simulation but reserves no player slot.
+// The policy must outlive the match. Return false to decline an address.
+struct HostPolicy {
+    std::string bindIp = "127.0.0.1";
+    virtual bool admit(unsigned slot, const std::string &ip) = 0;
+    virtual void validate(unsigned slot, const Input &input) = 0;
+    virtual ~HostPolicy() = default;
+};
+
 class Match {
+    HostPolicy *policy;
+    unsigned firstRemote() const { return policy ? 0 : 1; }
     using Clock = std::chrono::steady_clock;
     Sockets sockets;
     Stream listener;
@@ -58,12 +69,17 @@ class Match {
         return unsigned(n);
     }
     void accept() {
-        while (connected < count && listener.accept(peers[connected])) {
+        std::string ip;
+        while (connected < count && listener.accept(peers[connected], policy ? &ip : nullptr)) {
+            if (policy && !policy->admit(connected, ip)) {
+                peers[connected].close();
+                return;
+            }
             Packet hello(Packet::Hello, 0);
             hello.put(count);
             hello.put(connected);
             hello.put(fingerprint);
-            hello.put(revive);
+            hello.put(unsigned(revive) | (policy ? 2u : 0u));
             for (char ch : map.code) hello.put(ch);
             peers[connected++].send(hello);
             progress = Clock::now();
@@ -115,7 +131,7 @@ class Match {
     // Only the host assigns casualties and accumulates uninterrupted hold
     // time. Clients send one button bit and cannot select a target remotely.
     void treat(const Terrain &terrain, double dt) {
-        if (!revive || local) return;
+        if (!revive || !authority) return;
         for (unsigned i = 0; i < count; ++i) {
             auto &s = players[i];
             auto &a = aid[i];
@@ -164,13 +180,13 @@ class Match {
         return h;
     }
     void snapshot(Packet &p) {
-        if (!local) p.put(digest());
+        if (authority) p.put(digest());
         else require(p.get() == digest(), "Co-op world diverged. Check both installations and builds.");
         for (unsigned i = 0; i < count; ++i) {
             auto &s = players[i];
             auto &u = s.player;
             auto &gun = s.rifle;
-            if (!local) {
+            if (authority) {
                 p.real(u.x); p.real(u.y); p.real(u.z); p.real(u.heading);
                 p.put(u.health); p.put(gun.magazine); p.put(gun.reserve);
                 p.put(aid[i].target | (uint32_t(aid[i].time * 1000) << 3));
@@ -195,6 +211,7 @@ class Match {
         }
     }
   public:
+    const bool authority;
     Mission map;
     std::optional<cine::Film> film;
     double introRemaining = 0, frameSeconds = 0;
@@ -218,7 +235,11 @@ class Match {
         return local;
     }
 
-    Match(const std::filesystem::path &root, bool host, std::vector<std::filesystem::path> args, bool loopback = false) {
+    Match(const std::filesystem::path &root, bool host, std::vector<std::filesystem::path> args,
+          bool loopback = false, HostPolicy *dedicated = nullptr)
+        : policy(dedicated), authority(host) {
+        require(host || !policy, "Only the host can set a dedicated policy");
+        if (policy) connected = 0;
         namespace fs = std::filesystem;
         if (auto it = std::find(args.begin(), args.end(), "--revive"); it != args.end()) {
             require(host, "Only the host can enable revives");
@@ -245,9 +266,9 @@ class Match {
             local = hello.get();
             expected = hello.get();
             auto options = hello.get();
-            require(options <= 1, "Invalid co-op rules");
-            revive = options == 1;
-            require(count >= 2 && count <= 4 && local && local < count, "Invalid team assignment");
+            require(options <= 3, "Invalid co-op rules");
+            revive = (options & 1) != 0;
+            require(count >= 2 && count <= 4 && (local || (options & 2)) && local < count, "Invalid team assignment");
             for (int k = 0; k < 4; ++k) code += char(hello.get());
         }
         auto codes = catalog(root);
@@ -286,7 +307,7 @@ class Match {
                 fingerprint = (fingerprint ^ b) * 16777619u;
         }
         for (unsigned char b : map.script) fingerprint = (fingerprint ^ b) * 16777619u;
-        if (host) listener.open("", port, loopback);
+        if (host) listener.open("", port, loopback, policy ? policy->bindIp : "");
         else require(expected == fingerprint, "Host and client mission files differ");
     }
 
@@ -327,22 +348,25 @@ class Match {
         elapsed = std::min(.1, elapsed + dt);
         auto now = Clock::now();
         Packet packet;
-        if (!local) {
+        if (authority) {
             accept();
-            for (unsigned i = 1; i < connected; ++i)
+            for (unsigned i = firstRemote(); i < connected; ++i)
                 if (peers[i].receive(packet)) {
                     require(!ready[i], "Unexpected second co-op input");
                     packet.check(Packet::Input, tick);
                     inputs[i] = Input::get(packet);
+                    if (policy) policy->validate(i, inputs[i]);
                     ready[i] = true;
                 }
             if (connected != count || elapsed < .025) return false;
             require(now - progress < std::chrono::seconds(30), "Co-op client timed out");
-            if (std::find(ready.begin() + 1, ready.begin() + count, false) != ready.begin() + count)
+            if (std::find(ready.begin() + firstRemote(), ready.begin() + count, false) != ready.begin() + count)
                 return false;
-            inputs[0] = control;
-            inputs[0].actions = actions;
-            actions = 0;
+            if (!policy) {
+                inputs[0] = control;
+                inputs[0].actions = actions;
+                actions = 0;
+            }
             packet = Packet(Packet::Frame, tick);
             packet.real(elapsed);
             for (unsigned i = 0; i < count; ++i) inputs[i].put(packet);
@@ -377,8 +401,8 @@ class Match {
             treat(t, elapsed);
         }
         snapshot(packet);
-        if (!local)
-            for (unsigned i = 1; i < count; ++i)
+        if (authority)
+            for (unsigned i = firstRemote(); i < count; ++i)
                 peers[i].send(packet);
         ++tick;
         elapsed = 0;

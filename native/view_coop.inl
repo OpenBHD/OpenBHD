@@ -65,7 +65,7 @@
     void teamHud(HDC dc) {
         string line = "CO-OP    " + map.code + "    ";
         if (!lan->tick)
-            line += lan->local ? "Waiting for host" :
+            line += !lan->authority ? "Waiting for host" :
                 "Waiting for players    " + to_string(lan->connected) + " of " + to_string(lan->count) +
                 "    Port " + to_string(lan->port);
         else if (finished())
