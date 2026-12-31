@@ -1,6 +1,6 @@
 """Bundle built tools, the client and local editor files without game data."""
 from pathlib import Path
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZIP_STORED, ZipFile
 import argparse
 import html
 import re
@@ -42,7 +42,7 @@ SHARED = (
     "editor/web/workspace.css",
     "editor/web/map.js",
 
-    "LICENSE", "native/AUDIO.md", "native/COOP.md", "native/pff.py", "native/items.inc", "native/actors.hpp",
+    "LICENSE", "CRASHES.md", "native/AUDIO.md", "native/COOP.md", "native/pff.py", "native/items.inc", "native/actors.hpp",
     "editor/extensions.py", "editor/benchmark.py", "editor/web/preferences.js",
     "editor/web/terrain.js", "editor/web/terrain.css", "editor/web/benchmark.js",
     "editor/web/benchmark.css", "editor/web/cinematics.js", "editor/web/cinematics.css",
@@ -91,7 +91,7 @@ def package(out, windows):
         for path in windows_files:
             if not (ROOT / path).is_file():
                 raise FileNotFoundError(f"Windows Vulkan build requires {path}")
-    with ZipFile(out / name, "w", compression=ZIP_DEFLATED, compresslevel=9) as zipfile:
+    with ZipFile(out / name, "w", compression=ZIP_STORED) as zipfile:
         for path in (*SHARED, *windows_files, "dist/editor/preview"+ext, "dist/editor/trace"+ext, "dist/editor/benchmark"+ext, "dist/tools/mission_check"+ext):
             zipfile.write(ROOT / path, "BHD-Editor/" + path)
         zipfile.writestr("BHD-Editor/Start.txt", START)

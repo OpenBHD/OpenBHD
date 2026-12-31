@@ -42,3 +42,6 @@ weapons/**
 !weapons/catalog.inc
 !weapons/finishes.png
 !weapons/finishes.py
+
+!native/AUDIO.md
+!CRASHES.md
