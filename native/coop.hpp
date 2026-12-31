@@ -41,6 +41,7 @@ struct Input {
 // A dedicated host owns the clock and simulation but reserves no player slot.
 // The policy must outlive the match. Return false to decline an address.
 struct HostPolicy {
+    unsigned rate = 40;
     std::string bindIp = "127.0.0.1";
     virtual bool admit(unsigned slot, const std::string &ip) = 0;
     virtual void validate(unsigned slot, const Input &input) = 0;
@@ -49,6 +50,9 @@ struct HostPolicy {
 
 class Match {
     HostPolicy *policy;
+    static constexpr unsigned rates[] = {40, 32, 64, 125};
+    unsigned cadence = 0;
+    double remainderSeconds = 0;
     unsigned firstRemote() const { return policy ? 0 : 1; }
     using Clock = std::chrono::steady_clock;
     Sockets sockets;
@@ -79,7 +83,7 @@ class Match {
             hello.put(count);
             hello.put(connected);
             hello.put(fingerprint);
-            hello.put(unsigned(revive) | (policy ? 2u : 0u));
+            hello.put(unsigned(revive) | (policy ? 2u : 0u) | (cadence << 2));
             for (char ch : map.code) hello.put(ch);
             peers[connected++].send(hello);
             progress = Clock::now();
@@ -239,7 +243,11 @@ class Match {
           bool loopback = false, HostPolicy *dedicated = nullptr)
         : policy(dedicated), authority(host) {
         require(host || !policy, "Only the host can set a dedicated policy");
-        if (policy) connected = 0;
+        if (policy) {
+            connected = 0;
+            while (cadence < 4 && rates[cadence] != policy->rate) ++cadence;
+            require(cadence < 4, "Unsupported server rate");
+        }
         namespace fs = std::filesystem;
         if (auto it = std::find(args.begin(), args.end(), "--revive"); it != args.end()) {
             require(host, "Only the host can enable revives");
@@ -266,7 +274,8 @@ class Match {
             local = hello.get();
             expected = hello.get();
             auto options = hello.get();
-            require(options <= 3, "Invalid co-op rules");
+            require(options <= 15 && ((options & 2) || options < 2), "Invalid co-op rules");
+            cadence = options >> 2;
             revive = (options & 1) != 0;
             require(count >= 2 && count <= 4 && (local || (options & 2)) && local < count, "Invalid team assignment");
             for (int k = 0; k < 4; ++k) code += char(hello.get());
@@ -358,7 +367,7 @@ class Match {
                     if (policy) policy->validate(i, inputs[i]);
                     ready[i] = true;
                 }
-            if (connected != count || elapsed < .025) return false;
+            if (connected != count || elapsed + remainderSeconds < 1. / rates[cadence]) return false;
             require(now - progress < std::chrono::seconds(30), "Co-op client timed out");
             if (std::find(ready.begin() + firstRemote(), ready.begin() + count, false) != ready.begin() + count)
                 return false;
@@ -368,6 +377,15 @@ class Match {
                 actions = 0;
             }
             packet = Packet(Packet::Frame, tick);
+            if (cadence) {
+                // Carry timer overshoot for high rates. Do not accumulate a
+                // backlog while waiting for a slow guest or loading a map.
+                const double period = 1. / rates[cadence];
+                const double available = elapsed + remainderSeconds;
+                remainderSeconds = std::min(period * .5, available - period);
+                elapsed = std::min(.1, available - remainderSeconds);
+                elapsed = std::max(period, elapsed);
+            }
             packet.real(elapsed);
             for (unsigned i = 0; i < count; ++i) inputs[i].put(packet);
             // Round-trip through the same normalization as client controls.
@@ -385,7 +403,7 @@ class Match {
             require(!tick || now - progress < std::chrono::seconds(30), "Co-op host timed out");
             if (!peers[0].receive(packet)) return false;
             packet.check(Packet::Frame, tick);
-            elapsed = packet.real(.025, .1);
+            elapsed = packet.real(1. / rates[cadence], .1);
             for (unsigned i = 0; i < count; ++i) inputs[i] = Input::get(packet);
             submitted = false;
         }
