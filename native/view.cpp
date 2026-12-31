@@ -595,7 +595,7 @@ struct Viewer : Session {
         }
         if (dirty) {
 #ifdef BHD_VULKAN
-            gpu.begin(false);
+            gpu.begin(preview && playback.active);
 #endif
             pixels.resize(size_t(w) * h);
             bool closing = preview && debrief &&

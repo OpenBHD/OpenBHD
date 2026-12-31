@@ -16,7 +16,7 @@ The CPU renderer can be slow at native resolution. Lowering the render resolutio
 
 ## Supersampling
 
-Open **F10** and select **Supersampling**. The default is **Off**. The client draws the first-person world and weapon at two, three or four times the selected width and height. It averages each block in linear light and draws the HUD at the original render resolution. Maps, cinematics and score screens keep their ordinary rendering path.
+Open **F10** and select **Supersampling**. The default is **Off**. The client draws the first-person world and weapon at two, three or four times the selected width and height. It averages each block in linear light and draws the HUD at the original render resolution. Supersampling does not apply to maps, cinematics or score screens. The Windows playtest camera keeps cinematic frames on the GPU and composites subtitles and letterboxing before presentation.
 
 | Setting | Samples per pixel | Largest 16:9 render size |
 | --- | ---: | ---: |

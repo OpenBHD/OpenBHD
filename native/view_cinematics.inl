@@ -48,11 +48,17 @@ void filmCamera(int w, int h) {
     scene.draw(*terrain, camera, shot.pitch, 1., w, h, pixels.data(), 0., true, nullptr, nullptr, true, meshes());
 }
 
-void filmText(HDC dc) const {
+void filmText(HDC dc) {
+    auto panel = [&](RECT rect) {
+        fill(dc, rect, 0);
+#ifdef BHD_VULKAN
+        gpu.blackPanel(rect, width, height);
+#endif
+    };
     int band = std::max(30, height / 12);
     if (playback.active) {
-        fill(dc, {0, 0, width, band}, 0);
-        fill(dc, {0, height - band, width, height}, 0);
+        panel({0, 0, width, band});
+        panel({0, height - band, width, height});
         if (!lan) label(dc, width - 150, (band - 24) / 2, 130, "Space to skip", paper, DT_RIGHT);
     }
     if (playback.subtitle.empty())
@@ -67,7 +73,7 @@ void filmText(HDC dc) const {
     DrawTextW(dc, text, -1, &box, flags | DT_CALCRECT);
     const int left = (width - box.right) / 2;
     box = {left, bottom - box.bottom, left + box.right, bottom};
-    fill(dc, {box.left - 6, box.top - 4, box.right + 6, box.bottom + 4}, 0);
+    panel({box.left - 6, box.top - 4, box.right + 6, box.bottom + 4});
     SetTextColor(dc, RGB(252, 248, 225));
     DrawTextW(dc, text, -1, &box, flags);
     SelectObject(dc, previous);

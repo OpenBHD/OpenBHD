@@ -141,6 +141,16 @@ class WindowsDisplay {
         return true;
     }
 
+    // GDI black on a transparent black overlay leaves RGB unchanged.
+    // Mark letterboxing and subtitle backgrounds opaque in the saved layer.
+    void blackPanel(RECT rect, int width, int height) {
+        if (!layer || scene.size() != size_t(width) * height) return;
+        const int left = std::clamp<int>(rect.left, 0, width);
+        const int right = std::clamp<int>(rect.right, left, width);
+        for (int y = std::max<int>(0, rect.top); y < std::min<int>(height, rect.bottom); ++y)
+            std::fill_n(scene.data() + size_t(y) * width + left, right - left, 0xff000000u);
+    }
+
     void present(uint32_t *bits, int width, int height, bool gameplay) {
         GdiFlush();
         bool apply = gameplay && filter && scene.size() == size_t(width) * height;
