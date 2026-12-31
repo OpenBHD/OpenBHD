@@ -54,7 +54,7 @@ MINGW_CXX=x86_64-w64-mingw32-g++-posix sh native/build.sh
 wine dist/native/BHD64.exe
 ```
 
-Select your installed `dfbhd.exe`. Press **F** to switch between the map and first person. **F5** saves, **F8** opens saved missions and **F9** loads the latest save. See [client controls](native/README.md) for more.
+Select your installed `dfbhd.exe`. Press **F** to switch between the map and first person. **F5** saves, **F8** opens saved missions and **F9** loads the latest save. Use **F10** for [display and mouse settings](native/DISPLAY.md) and **F11** for borderless mode. See [client controls](native/README.md) for more.
 
 ## Mission editor
 

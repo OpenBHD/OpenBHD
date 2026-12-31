@@ -31,6 +31,7 @@ wine dist/native/BHD64.exe</code></pre>
 <p>Choose your installed game executable. Keep the same Wine prefix when returning to a save.</p>
 <h2 id="controls">Controls</h2>
 <p><kbd>F</kbd> switches between map and first person. <kbd>F5</kbd> saves, <kbd>F8</kbd> opens mission saves and <kbd>F9</kbd> restores the latest one. <kbd>F6</kbd> restarts the mission.</p>
+<p>Press <kbd>F10</kbd> for resolution, night vision and mouse settings. <kbd>F11</kbd> toggles borderless mode. Select Native for the full desktop resolution.</p>
 <a href="https://github.com/OpenBHD/OpenBHD/blob/master/native/README.md">All controls and graphics options</a>
 <h2 id="editor">Mission editor</h2>
 <p>Build the client first. In the same command prompt, replace the sample game path and run the commands for your system.</p>
@@ -50,6 +51,9 @@ python3 editor/editor.py "$HOME/Games/Delta Force Black Hawk Down"</code></pre>
 <pre><code>BHD64.exe --host "C:\Games\Delta Force Black Hawk Down" BH01 2
 BHD64.exe --join "C:\Games\Delta Force Black Hawk Down" 192.168.1.50</code></pre>
 <p>Use TCP 17480. Every slot must be filled. A disconnect ends the session. For a host without a local player, follow the <a href="https://github.com/OpenBHD/OpenBHD-Server">dedicated server guide</a> or <a href="https://github.com/OpenBHD/OpenBHD-Server/blob/master/DOCKER.md">container setup</a>. Retail clients cannot join OpenBHD sessions. Game traffic is unencrypted.</p>
+<h3>Server administration</h3>
+<p>Open Missions to choose a mission pack, arrange a rotation or schedule a daily restart. Use the server's local clock. The default target is 40 Hz. You can also select 32, 64 or 125 Hz with matching clients. A slow player can lower the actual rate.</p>
+<p>See the <a href="https://github.com/OpenBHD/OpenBHD-Server/blob/master/ADMIN.md">administration guide</a> for remote commands and local round reports.</p>
 <h2 id="launcher">Launcher</h2>
 <p>Clone <a href="https://github.com/OpenBHD/OpenBHD-Launcher">OpenBHD-Launcher</a> and OpenBHD-Server next to OpenBHD. Build each project separately. Start OpenBHD.exe on Windows or run <code>python3 launch.py</code> on Linux. Browse to your original game executable.</p>
 <h2 id="renderer">Vulkan renderer</h2>
