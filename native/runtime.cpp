@@ -1,4 +1,5 @@
 #include "runtime.hpp"
+#include "archive_batch.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -64,26 +65,62 @@ bool digits(const std::string &s) {
     return s.size() == 2 && s.find_first_not_of("0123456789") == std::string::npos;
 }
 } // namespace
-Bytes member(const fs::path &path, const std::string &name) {
-    struct Directory {
-        fs::file_time_type modified;
-        uintmax_t length;
-        std::unordered_map<std::string, Entry> names;
-    };
-    static thread_local std::unordered_map<fs::path, Directory> cache;
-    auto key = lower(name);
+struct ArchiveDirectory {
+    fs::file_time_type modified;
+    uintmax_t length;
+    std::unordered_map<std::string, Entry> names;
+};
+static std::shared_ptr<const ArchiveDirectory> directoryFor(const fs::path &path) {
+    static thread_local std::unordered_map<fs::path, std::shared_ptr<const ArchiveDirectory>> cache;
     auto modified = fs::last_write_time(path);
     auto length = fs::file_size(path);
-    auto it = cache.find(path);
-    if (it == cache.end() || it->second.modified != modified || it->second.length != length) {
+    auto &cached = cache[path];
+    if (!cached || cached->modified != modified || cached->length != length) {
         std::ifstream in(path, std::ios::binary);
-        Directory dir{modified, length, {}};
-        for (const auto &e : indexPff(in))
-            dir.names.emplace(e.name, e);
-        it = cache.insert_or_assign(path, std::move(dir)).first;
+        auto entries = indexPff(in);
+        auto dir = std::make_shared<ArchiveDirectory>();
+        dir->modified = modified;
+        dir->length = length;
+        dir->names.reserve(entries.size());
+        for (const auto &e : entries)
+            dir->names.emplace(e.name, e);
+        cached = std::move(dir);
     }
-    auto entry = it->second.names.find(key);
-    if (entry != it->second.names.end()) {
+    return cached;
+}
+ArchiveBatch::ArchiveBatch(const fs::path &root) {
+    size_t slot = 0;
+    for (auto name : {"EXP1.PFF", "localres.pff", "resource.pff"}) {
+        auto &source = sources[slot++];
+        auto path = root / name;
+        source.stream.open(path, std::ios::binary);
+        if (!source.stream) continue;
+        try {
+            source.directory = directoryFor(path);
+        } catch (const std::runtime_error &) {
+            source.stream.close();
+        }
+    }
+}
+Bytes ArchiveBatch::asset(const std::string &name) {
+    auto key = lower(name);
+    for (auto &source : sources) {
+        if (!source.directory) continue;
+        auto it = source.directory->names.find(key);
+        if (it == source.directory->names.end()) continue;
+        try {
+            return read(source.stream, it->second.offset, it->second.length);
+        } catch (const std::runtime_error &) {
+            source.stream.clear();
+        }
+    }
+    return {};
+}
+Bytes member(const fs::path &path, const std::string &name) {
+    auto key = lower(name);
+    auto directory = directoryFor(path);
+    auto entry = directory->names.find(key);
+    if (entry != directory->names.end()) {
         std::ifstream in(path, std::ios::binary);
         return read(in, entry->second.offset, entry->second.length);
     }
@@ -138,6 +175,7 @@ Mission parse(const Bytes &d, const std::string &code, MapMode mode) {
     for (size_t p = 164; p < 180; p += 4)
         end += size_t(u32(d, p)) * 176;
     require(end <= d.size(), "Truncated object list");
+    m.objects.reserve((end - first) / 176);
     m.actorStart = (end - first) / 176 - u32(d, 176);
     // Only the first NUL-separated list is issued at spawn. The second
     // lists selectable equipment, including satchels on maps such as BH11.

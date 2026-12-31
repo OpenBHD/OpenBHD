@@ -1,4 +1,5 @@
 #include "material.hpp"
+#include "archive_batch.hpp"
 #include "weapon_finish.hpp"
 #include "../weapons/model.hpp"
 #include <algorithm>
@@ -87,8 +88,8 @@ uint32_t sample(const Bytes &d, double u, double v, bool cutout) {
 using Mesh = std::vector<Triangle>;
 using Textures = std::map<std::string, std::shared_ptr<const Bytes>>;
 Mesh decode(const std::filesystem::path &root, const std::string &file, Textures &textures,
-            std::vector<Joint> *joints = nullptr, Footprint *footprint = nullptr) {
-    Bytes b = asset(root, file);
+            std::vector<Joint> *joints = nullptr, Footprint *footprint = nullptr, ArchiveBatch *batch = nullptr) {
+    Bytes b = batch ? batch->asset(file) : asset(root, file);
     if (b.size() < 236 || std::memcmp(b.data(), "GPM\x02", 4))
         return {};
     // Reuse the same iron sight mounts as Weapons Overhaul, in memory only.
@@ -242,7 +243,7 @@ Mesh decode(const std::filesystem::path &root, const std::string &file, Textures
         }
         auto slot = textures.try_emplace(name);
         if (slot.second && !name.empty()) {
-            auto raw=asset(root,name);
+            auto raw = batch ? batch->asset(name) : asset(root, name);
             finish.apply(name,raw);
             slot.first->second=std::make_shared<Bytes>(std::move(raw));
         }
@@ -386,6 +387,7 @@ void Instance::ramp(double fraction) {
 #include "model_edits.inl"
 World loadWorld(const std::filesystem::path &root, const Mission &mission) {
     Textures textures;
+    ArchiveBatch batch(root);
     World w;
     struct Shape {
         std::shared_ptr<const Mesh> mesh;
@@ -404,7 +406,7 @@ World loadWorld(const std::filesystem::path &root, const Mission &mission) {
         if (slot.second) {
             Footprint footprint;
             auto mesh = decode(root, id->second + ".3di", textures, &shape.joints,
-                               mapBuilding(o.type) ? &footprint : nullptr);
+                               mapBuilding(o.type) ? &footprint : nullptr, &batch);
             if (!footprint.empty())
                 shape.footprint = std::make_shared<Footprint>(std::move(footprint));
             for (const auto &tri : mesh)

@@ -75,3 +75,20 @@ Keep one mission per directory. Compare distances at the same tick. Matching eve
 ## Compare a loose mission
 
 For a retail test map, put `--map MAP.bms` before any actor options. The saved mission ID selects the installed base assets. The loose map supplies the events and player start. The tool reads adjacent playtest sidecars, including a matching WAC when present. Keep a separate directory for each fixture. The action table and record counts must match. Live trigger operands can change during gameplay, so this check alone cannot identify an exact revision. See the [group transfer tests](../QA.md#ai-group-transfers).
+
+## Mission and model load time
+
+From `native` run
+
+```sh
+g++ -std=c++17 -O2 tools/bench_load.cpp runtime.cpp world.cpp -o ../dist/bench_load
+../dist/bench_load "$game"
+```
+
+The four passes measure mission parsing and world model loading for every installed campaign map. Compare both the times and object totals using the same installation and filesystem. Terrain, animation, audio, shaders and first frame rendering are outside the measurement.
+
+A Linux x64 run over 28 maps took a median of 2.13 seconds before opening each archive once per world load and 0.70 seconds after. Both produced 26,303 model instances and 9,043,334 triangles. A separate byte comparison checked 1,676 model and texture entries against individual reads with the same archive precedence.
+
+## Item counts
+
+The mission reader uses a dynamically sized placement list. The synthetic `item_capacity` test loads 3,000 different item type IDs plus the player start. Preserving an ID does not make its model available. The world loader resolves known associations from `items.inc`. It does not import the retail `items.def` table.
