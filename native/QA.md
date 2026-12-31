@@ -847,12 +847,15 @@ Build the Vulkan client and run the same camera through both rasterizers on a ma
 BHD_VULKAN=1 sh native/build_linux.sh
 sh native/tools/vulkan_compare.sh "$GAME" /tmp/openbhd-check --enhanced --require-direct --frames 3 --max-mae 0.5 BH00 BH06 TS03 TS10
 sh native/tools/vulkan_compare.sh "$GAME" /tmp/openbhd-check --classic --require-direct --night --size 2560 1080 --zoom 1.6 BH08 TS07
+sh native/tools/vulkan_compare.sh "$GAME" /tmp/openbhd-check --enhanced --timing-only --frames 5 BH00 TS03
 ```
 
 The harness advances the opening for four seconds and freezes the simulation. It warms each renderer once, times repeated scene draws and writes CSV to standard output. Each PPM pair shows software on the left and Vulkan on the right. Inspect the difference images for displaced edges and lost detail even when the mean absolute RGB error passes. The threshold uses channel values from 0 to 255.
 
 This test excludes HUD drawing, swapchain presentation and live input. It compares two OpenBHD paths. Retail reference captures and multiplayer tests are separate checks.
 
-The CSV counts one warmup plus the timed frames. `--require-direct` fails if any scene needs a CPU readback or finishes without a GPU image. The harness then downloads the final image for comparison. That diagnostic transfer is included in the elapsed time and excluded from `scene_readbacks`. `uploads` counts camera depth uploads, including reflected views. It does not measure bytes. `occlusion` counts contact shadow passes. `direct_frames` counts completed scenes available for GPU presentation.
+The CSV counts one warmup plus the timed frames. `--require-direct` fails if any scene needs a CPU readback or finishes without a GPU image. In comparison mode the harness downloads each finished frame to measure the result. That diagnostic transfer is included in the elapsed time and excluded from `scene_readbacks`. `uploads` counts camera depth uploads, including reflected views. It does not measure bytes. `occlusion` counts contact shadow passes. `direct_frames` counts completed scenes available for GPU presentation.
+
+Use `--timing-only` to measure scene latency without downloading images. It requires direct output and waits for GPU completion after every draw. It writes no images and leaves pixel error columns blank. Run the comparison separately for `--max-mae`. The wait prevents frames from overlapping, so these timings cannot predict live frame rates.
 
 Check TS03 along the reeds on both banks. On BH00 go prone and check the nearest terrain for a flat stripe. Repeat with the rifle raised, then use BH08 to compare the night vision toggle. On Windows, repeat at 4x supersampling and open F10 over the scene.

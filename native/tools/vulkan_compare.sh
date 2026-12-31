@@ -3,7 +3,7 @@
 # Pairs show CPU on the left and Vulkan on the right. No desktop window or audio.
 set -eu
 if [ "$#" -lt 3 ]; then
-    echo "Usage: sh native/tools/vulkan_compare.sh GAME OUT [--enhanced] [--night] [--require-direct] [--size W H] [--frames N] [--zoom FACTOR] [--max-mae VALUE] CODE..." >&2
+    echo "Usage: sh native/tools/vulkan_compare.sh GAME OUT [--enhanced] [--night] [--require-direct] [--size W H] [--frames N] [--zoom FACTOR] [--max-mae VALUE | --timing-only] CODE..." >&2
     exit 2
 fi
 game=$(realpath "$1")

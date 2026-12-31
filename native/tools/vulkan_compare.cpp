@@ -20,7 +20,7 @@ using Frame = std::vector<uint32_t>;
 struct Options {
     int width = 960, height = 540, frames = 3;
     double zoom = 1, maxMae = 255;
-    bool enhanced = false, night = false, direct = false;
+    bool enhanced = false, night = false, direct = false, timing = false;
 };
 
 struct Error {
@@ -81,17 +81,21 @@ bool compare(SDL_GPUDevice *device, const fs::path &game, const fs::path &out, c
 
     VulkanMeshes meshes(device);
     Frame cpu(size_t(opt.width) * opt.height), gpu(cpu.size());
-    uint64_t captures = 0;
+    uint64_t ready = 0, captures = 0;
     auto draw = [&](Frame &frame, MeshSink *sink) {
         auto start = std::chrono::steady_clock::now();
         if (sink) meshes.begin(true);
         scene.draw(terrain, player, Scene::entryPitch, opt.zoom, opt.width, opt.height, frame.data(), 0,
                    false, nullptr, nullptr, true, sink);
-        // Count only transfers required by the scene. This final download
-        // exists solely to measure the output, including submitted GPU work.
         if (sink && meshes.image()) {
-            ++captures;
-            meshes.resolve();
+            ++ready;
+            if (opt.timing) {
+                // Include execution time without copying the image back to the host.
+                if (!SDL_WaitForGPUIdle(device)) throw std::runtime_error(SDL_GetError());
+            } else {
+                ++captures;
+                meshes.resolve();
+            }
         }
         return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start)
             .count();
@@ -104,22 +108,30 @@ bool compare(SDL_GPUDevice *device, const fs::path &game, const fs::path &out, c
         hardware += draw(gpu, &meshes);
     }
     std::string mode = opt.enhanced ? "enhanced" : "classic";
-    auto prefix = code + "-" + mode + "-" + std::to_string(opt.width) + "x" + std::to_string(opt.height);
-    if (opt.night) prefix += "-night";
-    if (opt.zoom != 1) {
-        std::ostringstream label;
-        label << "-zoom-" << opt.zoom;
-        prefix += label.str();
+    Error error;
+    double mae = 0;
+    if (!opt.timing) {
+        auto prefix = code + "-" + mode + "-" + std::to_string(opt.width) + "x" + std::to_string(opt.height);
+        if (opt.night) prefix += "-night";
+        if (opt.zoom != 1) {
+            std::ostringstream label;
+            label << "-zoom-" << opt.zoom;
+            prefix += label.str();
+        }
+        error = record(out / prefix, opt, cpu, gpu);
+        mae = double(error.sum) / (3 * cpu.size());
     }
-    auto error = record(out / prefix, opt, cpu, gpu);
-    double mae = double(error.sum) / (3 * cpu.size());
     std::cout << code << ',' << mode << ',' << opt.width << ',' << opt.height << ',' << opt.zoom << ','
               << player.heading << ',' << opt.frames << ',' << software / opt.frames << ','
-              << hardware / opt.frames << ',' << meshes.draws << ',' << meshes.triangles << ',' << mae
-              << ',' << error.peak << ',' << error.changed << ',' << error.extreme << ','
-              << 100. * error.extreme / cpu.size() << ',' << meshes.uploads << ',' << meshes.readbacks - captures
-              << ',' << meshes.shaded << ',' << captures << std::endl;
-    if (opt.direct && (meshes.readbacks != captures || captures != uint64_t(opt.frames + 1))) {
+              << hardware / opt.frames << ',' << meshes.draws << ',' << meshes.triangles;
+    if (opt.timing)
+        std::cout << ",,,,,";
+    else
+        std::cout << ',' << mae << ',' << error.peak << ',' << error.changed << ',' << error.extreme
+                  << ',' << 100. * error.extreme / cpu.size();
+    std::cout << ',' << meshes.uploads << ',' << meshes.readbacks - captures
+              << ',' << meshes.shaded << ',' << ready << std::endl;
+    if ((opt.direct || opt.timing) && (meshes.readbacks != captures || ready != uint64_t(opt.frames + 1))) {
         std::cerr << code << ": scene required CPU readback or missed direct presentation\n";
         return false;
     }
@@ -138,10 +150,12 @@ double number(const char *arg, double minimum, double maximum, bool integer = fa
 
 int main(int argc, char **argv) try {
     Options opt;
+    bool threshold = false;
     int i = 3;
     while (i < argc && argv[i][0] == '-') {
         std::string flag = argv[i++];
         if (flag == "--require-direct") opt.direct = true;
+        else if (flag == "--timing-only") opt.timing = true;
         else if (flag == "--night") opt.night = true;
         else if (flag == "--enhanced")
             opt.enhanced = true;
@@ -154,11 +168,14 @@ int main(int argc, char **argv) try {
             opt.zoom = number(argv[i++], 1, 8);
         else if (flag == "--frames" && i < argc)
             opt.frames = int(number(argv[i++], 1, 100, true));
-        else if (flag == "--max-mae" && i < argc)
+        else if (flag == "--max-mae" && i < argc) {
+            threshold = true;
             opt.maxMae = number(argv[i++], 0, 255);
-        else
+        } else
             throw std::invalid_argument("Unknown or incomplete option: " + flag);
     }
+    if (opt.timing && threshold)
+        throw std::invalid_argument("--max-mae requires image comparison");
     if (i >= argc)
         throw std::invalid_argument("Missing mission ID");
     if (!SDL_Init(SDL_INIT_VIDEO))
