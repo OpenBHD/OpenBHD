@@ -44,9 +44,10 @@ Select your installed `dfbhd.exe` when prompted. For enhanced graphics, run `dis
 
 ## Build on Linux
 
-Install Git, a C++17 compiler, Make, pkg-config, Python 3 with Pillow, SDL 3.2 or newer with development headers, glslangValidator and a Vulkan driver. Clone both repositories into the same directory.
+On Ubuntu 26.04, install a Vulkan driver for your GPU. Then install the build tools and clone both repositories into the same directory.
 
 ```sh
+sudo apt install git g++ make pkg-config python3-pil libsdl3-dev glslang-tools
 git clone https://github.com/OpenBHD/OpenBHD.git
 git clone https://github.com/OpenBHD/OpenBHD-Renderer.git
 cd OpenBHD
