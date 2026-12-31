@@ -1,6 +1,8 @@
 #pragma once
 #include "events.hpp"
 #include <map>
+#include <algorithm>
+#include <array>
 #include <set>
 #include <utility>
 
@@ -10,7 +12,17 @@ namespace bhd {
 class RouteRuntime {
   public:
     explicit RouteRuntime(const Mission &mission);
-    void step(double dt, const Player &player, const EventRuntime &events);
+    // False when the frame accumulated less than one 60 Hz route step.
+    bool step(double dt, const Player &player, const EventRuntime &events);
+    // Translation from simulation to presentation, one route tick behind.
+    std::array<double, 3> presentationOffset(size_t index) const {
+        auto it = drivers.find(index);
+        if (it == drivers.end()) return {};
+        auto offset = it->second.previousDelta;
+        for (auto &axis : offset)
+            axis *= std::clamp(1. - remainder * 60., 0., 1.);
+        return offset;
+    }
     static bool vehicle(const Object &object);
     static bool aircraft(int type) {
         return type == 1232 || type == 1236 || type == 1243 || type == 1269 || type == 1272 ||
@@ -64,6 +76,7 @@ class RouteRuntime {
         int waypointZ = -1;
         bool steering = false, convoy = false, markaRoad = false, columnLead = false;
         std::set<Point> visited;
+        std::array<double, 3> previousDelta{};
     };
     struct Order {
         size_t index;

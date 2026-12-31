@@ -216,8 +216,10 @@ inline void Scene::Data::vehicles(Player &p, const Terrain &t, double dt) {
         auto d = trace(v.position, {0, 0, -1}, drop, nullptr, v.object, nullptr, true);
         routes.landing.emplace(v.object, v.position.z - d + routes.gearDepth.at(v.object));
     }
-    routes.step(dt, p, events);
-    stationary.clear();
+    // A high-rate frame may fall entirely between route ticks. Such a
+    // sample cannot prove that a moving transport is ready to unload.
+    const bool sampled = routes.step(dt, p, events);
+    if (sampled) stationary.clear();
     elapsed += dt;
     for (auto &obj : world.objects) {
         auto &state = routes.objects[obj.object];
@@ -234,7 +236,7 @@ inline void Scene::Data::vehicles(Player &p, const Terrain &t, double dt) {
         double yaw = state.heading * degree;
         double turn = std::remainder(yaw - std::atan2(obj.s, obj.c), 360 * degree);
         double travel = std::hypot(state.x - obj.position.x, state.y - obj.position.y);
-        if (dt > 0 && travel < 1e-6 && std::abs(obj.position.z - state.z) < 1e-6 &&
+        if (sampled && travel < 1e-6 && std::abs(obj.position.z - state.z) < 1e-6 &&
             std::abs(turn) < 1e-6)
             stationary.insert(obj.object);
         obj.position = {state.x, state.y, state.z};

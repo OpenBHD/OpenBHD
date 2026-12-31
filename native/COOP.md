@@ -82,3 +82,9 @@ In early attempts, players reached the corner together. An RPG launch from SSN 5
 The [dedicated server](https://github.com/OpenBHD/OpenBHD-Server) runs the simulation without occupying a player slot. Start the server before connecting any players. Every player uses the same `--join` command described above. Build the client and server from matching engine sources. Clients that predate the dedicated lobby option cannot take the lead slot.
 
 On Linux, the dedicated host and QA clients agreed on final simulation state after 90 ticks for all 28 maps with two, three and four players. These 84 opening tests used loopback networking and revives enabled. They do not establish full mission completion or compatibility with the original game.
+
+## Update rates
+
+The dedicated host defaults to 40 Hz. Pass `--rate 32`, `--rate 64` or `--rate 125` to set a different target. The host waits for input from every player before simulating a frame. Latency and slow clients can reduce the observed rate. These settings use the OpenBHD protocol only.
+
+Vehicles follow a 60 Hz simulation. The client interpolates route positions between ticks while rendering a co-op scene. At 125 Hz, 260 out of 500 raw position samples repeated in a four-second test of the lead helicopter in TS01. With interpolation, none repeated. The helicopter travelled 85.8 metres in both runs. This measures movement along one route, not latency or a complete mission.

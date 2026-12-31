@@ -564,9 +564,9 @@ void RouteRuntime::advance(size_t index, Driver &driver, double dt) {
     }
 }
 
-void RouteRuntime::step(double dt, const Player &player, const EventRuntime &events) {
+bool RouteRuntime::step(double dt, const Player &player, const EventRuntime &events) {
     if (!std::isfinite(dt) || dt < 0 || dt > 60)
-        return;
+        return false;
     constexpr double tick = 1. / 60.;
     if (water > 0)
         for (auto &[i, driver] : drivers)
@@ -574,11 +574,15 @@ void RouteRuntime::step(double dt, const Player &player, const EventRuntime &eve
                 objects[i].z = water;
     remainder += dt;
     dispatch(player, events);
+    const bool advanced = remainder + 1e-10 >= tick;
     while (remainder + 1e-10 >= tick) {
         for (auto &[index, driver] : drivers) {
-            const auto *unit = events.life.find(objects[index].id);
+            const auto &o = objects[index];
+            const auto *unit = events.life.find(o.id);
+            const double x = o.x, y = o.y, z = o.z;
             if (!unit || (unit->active && !unit->dead))
                 advance(index, driver, tick);
+            driver.previousDelta = {x - o.x, y - o.y, z - o.z};
         }
         remainder -= tick;
         elapsed += tick;
@@ -592,5 +596,6 @@ void RouteRuntime::step(double dt, const Player &player, const EventRuntime &eve
             it->second < objects.size())
             ++moving;
     }
+    return advanced;
 }
 } // namespace bhd

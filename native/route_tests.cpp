@@ -74,6 +74,33 @@ void circuit() {
     assert(coincident.reached <= 120);
 }
 
+void highRateCarrier() {
+    Mission m;
+    m.objects = {{1286, 19, 0, 0, 0, 0, "G_Jeep", 3},
+                 {6005, 20, 0, 40, 0, 0, "", 0, 5, 0}};
+    m.events = {{{}, {{0, 1, 0, 3, 5, 0, -1, 0}, {0, 3, 30, 3, 36, -1, -1, 0}}}};
+    EventRuntime events(m);
+    Player p(m.start);
+    for (int hz : {32, 40, 64, 125}) {
+        RouteRuntime r(m);
+        int repeats = 0;
+        assert(r.step(1., p, events));
+        double previous = r.objects[0].y + r.presentationOffset(0)[1];
+        for (int frame = 0; frame < hz; ++frame) {
+            const double before = r.objects[0].y;
+            bool sampled = r.step(1. / hz, p, events);
+            const double actual = r.objects[0].y;
+            assert(sampled == (actual > before));
+            if (!sampled) ++repeats;
+            const double visible = actual + r.presentationOffset(0)[1];
+            assert(std::abs(visible - previous - 10. / hz) < 1.e-8);
+            previous = visible;
+        }
+        assert(repeats == std::max(0, hz - 60));
+        assert(std::abs(r.objects[0].y - 20.) < 1.e-8);
+    }
+}
+
 void verticalLeg() {
     Mission m;
     m.objects = {{1289, 7, 0, 0, 10, 0, "h_bhawk", 1, 5, 0},
@@ -331,6 +358,7 @@ void retail(const std::filesystem::path &root) {
 } // namespace
 int main(int argc, char **argv) {
     testOrders();
+    highRateCarrier();
     circuit();
     verticalLeg();
     if (argc == 2)

@@ -44,6 +44,47 @@ void Scene::draw(const Terrain &t, const Player &p, double pitch, double zoom, i
     };
     auto &d = *data;
     d.poseTeam();
+    // Keep the shared simulation and the wire digest on the last completed
+    // route tick. Move the camera, vehicle and occupants together only while
+    // rasterizing. Restore every position even if rendering throws.
+    struct RenderTranslations {
+        std::vector<std::pair<Instance *, Vertex>> saved;
+        void shift(Instance &obj, Vertex offset) {
+            saved.emplace_back(&obj, obj.position);
+            obj.position = obj.position + offset;
+        }
+        ~RenderTranslations() {
+            for (auto it = saved.rbegin(); it != saved.rend(); ++it)
+                it->first->position = it->second;
+        }
+    } translations;
+    if (!d.team.empty()) {
+        std::map<int, Vertex> offsets;
+        for (auto index : d.dynamic) {
+            auto &obj = d.world.objects[index];
+            if (obj.object < 0 || size_t(obj.object) >= d.routes.objects.size()) continue;
+            auto delta = d.routes.presentationOffset(obj.object);
+            Vertex shift{delta[0], delta[1], delta[2]};
+            if (dot(shift, shift) < 1.e-14) continue;
+            if (int id = d.routes.objects[obj.object].id; id > 0) offsets.emplace(id, shift);
+            translations.shift(obj, shift);
+        }
+        if (!offsets.empty()) {
+            for (auto &obj : d.world.objects) {
+                if (obj.object < 0 || size_t(obj.object) >= d.routes.objects.size() ||
+                    size_t(obj.object) < d.actorStart || d.routes.controls(obj.object)) continue;
+                auto seat = d.routes.passengers.find(d.routes.objects[obj.object].id);
+                if (seat == d.routes.passengers.end()) continue;
+                auto it = offsets.find(seat->second);
+                if (it != offsets.end()) translations.shift(obj, it->second);
+            }
+            for (size_t i = 0; i < d.team.size(); ++i) {
+                if (i == d.current) continue;
+                auto it = offsets.find(d.events.members[i]->carrier);
+                if (it != offsets.end()) translations.shift(d.team[i].body, it->second);
+            }
+        }
+    }
     d.depth.assign(size_t(w) * h, 0);
     Player camera = observer ? p : d.camera(p);
     if (!camera.carrier && t.water > 0 && camera.z < t.water)
