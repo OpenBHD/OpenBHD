@@ -59,6 +59,7 @@ OpenGL scales the software scene and applies the Enhanced edge filter while pres
 | --- | --- |
 | `BHD_VIDEO=vulkan` | Require Vulkan and report initialization errors. |
 | `BHD_VIDEO=opengl` | Require OpenGL presentation and report initialization errors. |
+| `BHD_GL_VSYNC=0` | Disable OpenGL vertical sync. Set 1 to force it. By default the client disables sync after two consecutive swaps over 250 ms. |
 | `BHD_VIDEO=software` | Use the software renderer and platform display. |
 | `BHD_MESHES=cpu` | Draw the scene in software while retaining Vulkan presentation. |
 | `BHD_READBACK=1` | Download the scene before drawing the HUD. Use this to isolate composition issues. |

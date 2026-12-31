@@ -42,7 +42,7 @@ SHARED = (
     "editor/web/workspace.css",
     "editor/web/map.js",
 
-    "LICENSE", "native/COOP.md", "native/pff.py", "native/items.inc", "native/actors.hpp",
+    "LICENSE", "native/AUDIO.md", "native/COOP.md", "native/pff.py", "native/items.inc", "native/actors.hpp",
     "editor/extensions.py", "editor/benchmark.py", "editor/web/preferences.js",
     "editor/web/terrain.js", "editor/web/terrain.css", "editor/web/benchmark.js",
     "editor/web/benchmark.css", "editor/web/cinematics.js", "editor/web/cinematics.css",

@@ -20,7 +20,7 @@ allowed = {
     "weapons/finishes.png": b"\x89PNG",
 }
 blocked = re.compile(rb"gh[pousr]_[a-zA-Z0-9]{30,}|github_pat_[\w]{40,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|git\.quad4\.io|/run/user/\d+/|/home/user[0-9]+/")
-types = set("py cmd cpp hpp inl inc rc rsp h c sh html css js md yml yaml mk txt gitattributes gitignore dockerignore json toml glsl vert frag comp ps1 bat".split())
+types = set("py cmd cpp hpp inl inc rc rsp h c sh html css js mjs md yml yaml mk txt gitattributes gitignore dockerignore json toml glsl vert frag comp ps1 bat".split())
 errors = []
 index = {}
 for entry in git("ls-files", "-sz").split(b"\0"):

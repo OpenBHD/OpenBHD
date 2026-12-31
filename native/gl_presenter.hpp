@@ -154,7 +154,9 @@ void main() {
         parameter(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         if (limit < 256 || error() != GL_NO_ERROR)
             throw std::runtime_error("OpenGL setup failed");
-        SDL_GL_SetSwapInterval(1);
+        const auto *sync = SDL_getenv("BHD_GL_VSYNC");
+        autoSync = !sync || !*sync;
+        SDL_GL_SetSwapInterval(sync && std::strcmp(sync, "0") == 0 ? 0 : 1);
         std::fprintf(stderr, "%s OpenGL presentation (CPU scene), %s, %s\n", SDL_GetCurrentVideoDriver(),
                      reinterpret_cast<const char *>(getString(GL_VERSION)),
                      reinterpret_cast<const char *>(getString(GL_RENDERER)));
@@ -192,11 +194,24 @@ void main() {
         return true;
     }
     void draw(const uint32_t *pixels, int w, int h, bool filter) {
-        if (render(pixels, w, h, filter) && !SDL_GL_SwapWindow(window))
-            throw std::runtime_error(SDL_GetError());
+        if (!render(pixels, w, h, filter)) return;
+        auto before = SDL_GetTicks();
+        if (!SDL_GL_SwapWindow(window)) throw std::runtime_error(SDL_GetError());
+        // Some virtual X displays wait a full second per swap. Time only
+        // the swap itself, excluding CPU scene work and menu idle time.
+        if (autoSync) {
+            stalls = SDL_GetTicks() - before > 250 ? stalls + 1 : 0;
+            if (stalls == 2) {
+                autoSync = false;
+                if (SDL_GL_SetSwapInterval(0))
+                    std::fprintf(stderr, "OpenGL sync disabled after two stalled swaps\n");
+            }
+        }
     }
 
   private:
+    bool autoSync = true;
+    int stalls = 0;
     std::vector<uint32_t> small;
 };
 } // namespace bhd

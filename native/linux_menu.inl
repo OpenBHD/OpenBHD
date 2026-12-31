@@ -84,8 +84,9 @@ auto menuDraw = [&] {
     }
     display.beginFrame();
     display.present(pixels.data(), w, h, false);
-#ifdef BHD_VULKAN
-    // There may be no next frame to drain a queued swapchain image.
-    display.finishMenu();
-#endif
+    if (!lan) {
+        // Static menus sleep until input, so drain a pending swap before waiting.
+        display.present(pixels.data(), w, h, false);
+        display.finishMenu();
+    }
 };

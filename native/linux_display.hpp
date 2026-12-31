@@ -38,7 +38,7 @@ class Display {
     std::unique_ptr<GLPresenter> gl;
     void open(SDL_WindowFlags flags) {
         int width = 1280, height = 720;
-        if (const char *size = SDL_getenv("BHD_WINDOW_SIZE")) {
+        if (const char *size = SDL_getenv("BHD_WINDOW_SIZE"); size && *size) {
             const char *end = size + std::char_traits<char>::length(size);
             auto x = std::from_chars(size, end, width);
             if (x.ec != std::errc{} || x.ptr == end || *x.ptr != 'x')
@@ -122,13 +122,13 @@ class Display {
         open(0);
         std::cout << SDL_GetCurrentVideoDriver() << " software presentation" << std::endl;
     }
-#ifdef BHD_VULKAN
     void finishMenu() {
         if (gl) gl->finishMenu();
+#ifdef BHD_VULKAN
         if (gpu && !SDL_WaitForGPUIdle(gpu->device()))
             throw std::runtime_error(SDL_GetError());
-    }
 #endif
+    }
     void present(uint32_t *pixels, int w, int h, bool enhanced) {
 #ifdef BHD_VULKAN
         if (gpu)
