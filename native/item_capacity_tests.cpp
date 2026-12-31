@@ -1,8 +1,21 @@
+#include "item_catalog.hpp"
 #include "runtime.hpp"
 #include <cassert>
 #include <iostream>
 
 int main() {
+    std::string definitions;
+    for (int i = 1; i <= 3000; ++i)
+        definitions += std::to_string(i) + " sample_" + std::to_string(i) + "\n";
+    auto table = bhd::items::parse(definitions);
+    assert(table.size() == 3000 && table.at(3000) == "sample_3000");
+    auto rejects = [](const std::string &input) {
+        try { bhd::items::parse(input); }
+        catch (const std::runtime_error &) { return true; }
+        return false;
+    };
+    assert(rejects(definitions + "3001 overflow"));
+    assert(rejects("7 a\n7 b") && rejects("1 ../bad") && rejects("0 model"));
     // A synthetic BMS v17 with 3,000 distinct non-player type IDs. This tests
     // placement storage only. Mesh resolution still needs a model association.
     constexpr size_t items = 3000;

@@ -92,3 +92,15 @@ A Linux x64 run over 28 maps took a median of 2.13 seconds before opening each a
 ## Item counts
 
 The mission reader uses a dynamically sized placement list. The synthetic `item_capacity` test loads 3,000 different item type IDs plus the player start. Preserving an ID does not make its model available. The world loader resolves known associations from `items.inc`. It does not import the retail `items.def` table.
+
+### OpenBHD model overrides
+
+For static world objects, create an optional UTF-8 text file at `OpenBHD/items.def` under your game folder. Leave the original archives untouched. Each line contains a numeric type ID and the base name of an existing 3DI model in your archives. Omit the extension.
+
+```text
+# Example for a custom mission
+14001 dhut01
+14002 dtent1
+```
+
+The file accepts up to 3,000 unique definitions. Use IDs 1 through 65535 and model names of up to 11 letters, digits, underscores or hyphens. Matching entries override the built-in associations. All peers and the dedicated host need the same overrides. This OpenBHD format maps world meshes only. It does not change the original executable or read the retail script format.

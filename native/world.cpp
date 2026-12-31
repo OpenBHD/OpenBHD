@@ -1,3 +1,4 @@
+#include "item_catalog.hpp"
 #include "material.hpp"
 #include "archive_batch.hpp"
 #include "weapon_finish.hpp"
@@ -388,6 +389,11 @@ void Instance::ramp(double fraction) {
 World loadWorld(const std::filesystem::path &root, const Mission &mission) {
     Textures textures;
     ArchiveBatch batch(root);
+    auto overrides = items::overrides(root);
+    // The stock table stays shared in the common case.
+    bool custom = !overrides.empty();
+    if (custom) overrides.insert(models.begin(), models.end());
+    const auto &catalogue = custom ? overrides : models;
     World w;
     struct Shape {
         std::shared_ptr<const Mesh> mesh;
@@ -398,8 +404,8 @@ World loadWorld(const std::filesystem::path &root, const Mission &mission) {
     std::map<std::string, Shape> meshes;
     for (size_t i = 0; i < mission.objects.size(); ++i) {
         const auto &o = mission.objects[i];
-        auto id = models.find(o.type);
-        if (id == models.end())
+        auto id = catalogue.find(o.type);
+        if (id == catalogue.end())
             continue;
         auto slot = meshes.try_emplace(id->second);
         auto &shape = slot.first->second;

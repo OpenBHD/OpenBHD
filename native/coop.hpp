@@ -1,5 +1,6 @@
 #pragma once
 #include "coop_wire.hpp"
+#include "item_catalog.hpp"
 #include "cinematics.hpp"
 #include "playtest.hpp"
 #include "session.hpp"
@@ -316,6 +317,11 @@ class Match {
                 fingerprint = (fingerprint ^ b) * 16777619u;
         }
         for (unsigned char b : map.script) fingerprint = (fingerprint ^ b) * 16777619u;
+        for (const auto &entry : items::overrides(root)) {
+            fingerprint = (fingerprint ^ unsigned(entry.first)) * 16777619u;
+            for (unsigned char b : entry.second) fingerprint = (fingerprint ^ b) * 16777619u;
+            fingerprint *= 16777619u;
+        }
         if (host) listener.open("", port, loopback, policy ? policy->bindIp : "");
         else require(expected == fingerprint, "Host and client mission files differ");
     }
