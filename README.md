@@ -1,5 +1,7 @@
 # OpenBHD
 
+[Project website](https://openbhd.github.io/OpenBHD/) · [Documentation](https://openbhd.github.io/OpenBHD/docs.html)
+
 [![Build and test](https://github.com/OpenBHD/OpenBHD/actions/workflows/build.yml/badge.svg)](https://github.com/OpenBHD/OpenBHD/actions/workflows/build.yml) [![License](https://img.shields.io/badge/license-MIT-536143)](LICENSE)
 
 OpenBHD is an independent 64-bit C++17 engine and 3D mission editor for *Delta Force: Black Hawk Down* and *Team Sabre*. It reads the maps, models, audio and scripts from your installed game. **You need your own copy of the game.** Install Team Sabre to play its missions.
