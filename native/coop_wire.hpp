@@ -8,6 +8,8 @@
 #include <ws2tcpip.h>
 #else
 #include <arpa/inet.h>
+#include <cerrno>
+#include <fcntl.h>
 #include <netinet/tcp.h>
 #include <sys/select.h>
 #include <sys/socket.h>
@@ -90,32 +92,76 @@ class Stream {
 #endif
     Handle fd = invalid;
     Packet partial;
+    using Clock = std::chrono::steady_clock;
     size_t read = 0;
+    Packet outgoing;
+    size_t sent = outgoing.bytes.size();
+    Clock::time_point sendDeadline{}, partialDeadline{};
+    static bool interrupted() {
+#ifdef _WIN32
+        return WSAGetLastError() == WSAEINTR;
+#else
+        return errno == EINTR;
+#endif
+    }
+    static bool wouldBlock() {
+#ifdef _WIN32
+        return WSAGetLastError() == WSAEWOULDBLOCK;
+#else
+        return errno == EWOULDBLOCK || errno == EAGAIN;
+#endif
+    }
+    void nonblocking() {
+#ifdef _WIN32
+        u_long on = 1;
+        require(ioctlsocket(fd, FIONBIO, &on) == 0, "Cannot configure LAN polling");
+#else
+        int flags = fcntl(fd, F_GETFL);
+        require(flags >= 0 && fcntl(fd, F_SETFL, flags | O_NONBLOCK) == 0,
+                "Cannot configure LAN polling");
+#endif
+    }
     void option(int level, int key, int value) {
         require(setsockopt(fd, level, key, reinterpret_cast<const char *>(&value), sizeof(value)) == 0,
                 "Cannot configure LAN socket");
     }
     void setup() {
         option(IPPROTO_TCP, TCP_NODELAY, 1);
-#ifdef _WIN32
-        option(SOL_SOCKET, SO_SNDTIMEO, 3000);
-#else
-        timeval timeout{3, 0};
-        require(setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout)) == 0,
-                "Cannot set LAN timeout");
-#endif
+        nonblocking();
     }
-    bool ready(int seconds = 0) const {
+    // Only handshakes wait. A signal or a partial read never renews the budget.
+    bool ready(Clock::time_point deadline) const {
 #ifndef _WIN32
         require(fd >= 0 && fd < FD_SETSIZE, "Too many open descriptors");
 #endif
-        fd_set reads;
-        FD_ZERO(&reads);
-        FD_SET(fd, &reads);
-        timeval timeout{seconds, 0};
-        int n = select(int(fd + 1), &reads, nullptr, nullptr, &timeout);
-        require(n >= 0, "LAN connection error");
-        return n != 0;
+        for (;;) {
+            auto left = std::chrono::duration_cast<std::chrono::microseconds>(deadline - Clock::now());
+            if (left.count() <= 0) return false;
+            fd_set reads;
+            FD_ZERO(&reads);
+            FD_SET(fd, &reads);
+            timeval timeout{long(left.count() / 1000000), long(left.count() % 1000000)};
+            int n = select(int(fd + 1), &reads, nullptr, nullptr, &timeout);
+            if (n < 0 && interrupted()) continue;
+            require(n >= 0, "LAN connection error");
+            return n != 0;
+        }
+    }
+    bool flush() {
+        while (sent < outgoing.bytes.size()) {
+            require(Clock::now() < sendDeadline, "Co-op peer stopped reading");
+            int flags = 0;
+#ifdef MSG_NOSIGNAL
+            flags = MSG_NOSIGNAL;
+#endif
+            int n = ::send(fd, reinterpret_cast<const char *>(outgoing.bytes.data() + sent),
+                           int(outgoing.bytes.size() - sent), flags);
+            if (n < 0 && interrupted()) continue;
+            if (n < 0 && wouldBlock()) return false;
+            require(n > 0, "Co-op peer disconnected while sending");
+            sent += n;
+        }
+        return true;
     }
   public:
     Stream() = default;
@@ -129,8 +175,11 @@ class Stream {
         ::close(fd);
 #endif
         fd = invalid;
+        read = 0;
+        sent = outgoing.bytes.size();
     }
     void open(const std::string &ip, uint16_t port, bool loopback = false, const std::string &bindIp = {}) {
+        close();
         fd = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
         require(fd != invalid, "Cannot create LAN socket");
         sockaddr_in addr{};
@@ -148,6 +197,7 @@ class Stream {
 #endif
             require(bind(fd, address, sizeof(addr)) == 0 && listen(fd, 4) == 0,
                     "Cannot host on this port");
+            nonblocking();
         } else {
             require(inet_pton(AF_INET, ip.c_str(), &addr.sin_addr) == 1, "Enter an IPv4 address");
             require(connect(fd, address, sizeof(addr)) == 0, "Cannot connect to co-op host");
@@ -155,7 +205,7 @@ class Stream {
         }
     }
     bool accept(Stream &peer, std::string *ip = nullptr) {
-        if (!ready()) return false;
+        require(peer.fd == invalid, "Co-op slot is already occupied");
         sockaddr_in remote{};
 #ifdef _WIN32
         int length = sizeof(remote);
@@ -163,6 +213,7 @@ class Stream {
         socklen_t length = sizeof(remote);
 #endif
         peer.fd = ::accept(fd, reinterpret_cast<sockaddr *>(&remote), &length);
+        if (peer.fd == invalid && (wouldBlock() || interrupted())) return false;
         require(peer.fd != invalid, "Cannot accept co-op connection");
         if (ip) {
             char address[INET_ADDRSTRLEN]{};
@@ -172,27 +223,32 @@ class Stream {
         peer.setup();
         return true;
     }
+    // Both endpoints poll receive between sends. Keep at most one frame
+    // queued so a stalled peer cannot block other slots or grow memory.
     void send(const Packet &p) {
-        size_t sent = 0;
-        while (sent < p.bytes.size()) {
-            int flags = 0;
-#ifdef MSG_NOSIGNAL
-            flags = MSG_NOSIGNAL;
-#endif
-            int n = ::send(fd, reinterpret_cast<const char *>(p.bytes.data() + sent),
-                           int(p.bytes.size() - sent), flags);
-            require(n > 0, "Co-op peer disconnected while sending");
-            sent += n;
-        }
+        require(flush(), "Previous co-op frame still pending");
+        outgoing = p;
+        sent = 0;
+        sendDeadline = Clock::now() + std::chrono::seconds(3);
+        flush();
     }
     bool receive(Packet &packet, int wait = 0) {
-        auto start = std::chrono::steady_clock::now();
-        while (ready(wait)) {
-            if (wait && std::chrono::steady_clock::now() - start > std::chrono::seconds(wait))
-                throw std::runtime_error("Co-op handshake timed out");
+        const auto deadline = Clock::now() + std::chrono::seconds(wait);
+        if (!flush()) return false;
+        for (;;) {
+            auto now = Clock::now();
+            if (wait > 0 && now >= deadline) return false;
+            require(!read || now < partialDeadline, "Incomplete co-op frame timed out");
             int n = recv(fd, reinterpret_cast<char *>(partial.bytes.data() + read),
                          int(partial.bytes.size() - read), 0);
+            if (n < 0 && interrupted()) continue;
+            if (n < 0 && wouldBlock()) {
+                if (wait <= 0) return false;
+                if (!ready(read ? std::min(deadline, partialDeadline) : deadline)) return false;
+                continue;
+            }
             require(n > 0, "Co-op peer disconnected");
+            if (!read) partialDeadline = now + std::chrono::seconds(15);
             read += n;
             if (read == partial.bytes.size()) {
                 packet = partial;
@@ -200,7 +256,6 @@ class Stream {
                 return true;
             }
         }
-        return false;
     }
 };
 } // namespace bhd::coop
