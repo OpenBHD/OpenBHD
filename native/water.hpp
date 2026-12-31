@@ -9,8 +9,10 @@ namespace bhd {
 // A mirrored eye sees the same horizontal rays as the main camera. Flip
 // its rows around the water horizon. Keep its depth separate from gameplay.
 class Water {
-    std::vector<float> surface, depth;
+    std::vector<float> surface, depth, underside;
     std::vector<uint32_t> color;
+    std::vector<WaterPixel> field;
+    static_assert(sizeof(WaterPixel) == 32, "The water shader reads two 16-byte texels");
     // Two moving fields of small wave slopes, sampled in world space.
     // A periodic table avoids per-pixel trigonometry and camera-locked noise.
     static double wave(double x, double y) {
@@ -66,9 +68,28 @@ class Water {
               const WacRuntime::Weather &weather, const Sky &skyMap, double time, Draw geometry) {
         if (surface.empty())
             return;
+        if (view.eye.z > t.water && std::none_of(surface.begin(), surface.end(), [](float z) { return z != 0; }))
+            return;
         if (view.eye.z <= t.water) {
             // Beer attenuation on the submerged part of each camera ray.
             auto fog = view.lighting ? view.lighting->shade(0x31676b, 3) : 0x31676bu;
+            if (view.pending && view.pending->onDevice()) {
+                // The 128-sample wave table repeats every 640 pixels at
+                // this scale. Evaluate the depth test on the device.
+                underside.resize(surface.size());
+                RenderPool::instance().split(view.h, 16, [&](int first, int last) {
+                    for (int y = first; y < last; ++y) {
+                        auto row = underside.data() + size_t(y) * view.w;
+                        for (int x = 0; x < std::min(640, view.w); ++x)
+                            row[x] = float(wave(x * .2 + time * 14, y * .3));
+                        for (int x = 640; x < view.w; ++x)
+                            row[x] = row[x - 640];
+                    }
+                });
+                view.pending->submerge(view, float(t.water - view.eye.z), fog, underside.data());
+                return;
+            }
+            view.resolve();
             RenderPool::instance().split(view.h, 16, [&](int first, int last) {
                 for (int y = first; y < last; y++) {
                     double slope = (view.horizon - y - .5) / view.focal;
@@ -94,11 +115,19 @@ class Water {
             });
             return;
         }
+        // On the GPU path view.depth still describes the initial terrain.
+        // Check visibility against the finished geometry in the fragment pass.
+        bool gpu = view.pending && view.pending->beginMirror();
         size_t start = 0;
-        while (start < surface.size() && (!surface[start] || surface[start] != view.depth[start]))
-            ++start;
-        if (start == surface.size())
-            return;
+        if (gpu) {
+            field.resize(surface.size());
+        } else {
+            view.resolve();
+            while (start < surface.size() && (!surface[start] || surface[start] != view.depth[start]))
+                ++start;
+            if (start == surface.size())
+                return;
+        }
         int w = (view.w + 1) / 2, h = (view.h + 1) / 2;
         color.resize(size_t(w) * h);
         depth.assign(color.size(), 0);
@@ -107,7 +136,7 @@ class Water {
         mirror.z = 2 * t.water - view.eye.z - mirror.eyeHeight();
         double horizon = (view.h - view.horizon) * .5, focal = view.focal * .5;
         groundFrame(t, mirror, w, h, color.data(), horizon, focal, depth.data(), weather, &skyMap,
-                    time, nullptr, true);
+                    time, nullptr, true, nullptr, false, gpu ? view.pending : nullptr);
         Raster reflection{w,
                           h,
                           focal,
@@ -119,12 +148,16 @@ class Water {
                           view.forward,
                           view.lighting};
         reflection.clipHeight = t.water;
+        if (gpu) reflection.pending = view.pending;
         geometry(reflection);
         RenderPool::instance().split(view.h, 16, [&](int first, int last) {
             for (size_t n = std::max(start, size_t(first) * view.w); n < size_t(last) * view.w;
                  ++n) {
-                if (!surface[n] || surface[n] != view.depth[n])
+                if (!(surface[n] > 0) || !std::isfinite(surface[n]) ||
+                    (!gpu && surface[n] != view.depth[n])) {
+                    if (gpu) field[n].z = 0;
                     continue;
+                }
                 int x = int(n % view.w), y = int(n / view.w);
                 double d = 1. / surface[n], side = (x + .5 - view.w * .5) / view.focal;
                 auto point = view.eye + (view.forward + view.right * side) * d;
@@ -137,21 +170,34 @@ class Water {
                 b += disturbance.dx * 4;
                 double ripple = (a + .6 * b) * fade;
                 double strength = focal * .014 * fade;
-                auto reflected = filtered(w, h, (x + .5) * .5 - .5 + strength * b * 1.65,
-                                          (view.h - y - .5) * .5 - .5 + strength * (a + .3 * b));
+                double rx = (x + .5) * .5 - .5 + strength * b * 1.65;
+                double ry = (view.h - y - .5) * .5 - .5 + strength * (a + .3 * b);
                 double grazing = 1 - incidence;
                 double fresnel = .52 + .38 * grazing * grazing * grazing * grazing;
                 double shallows = std::clamp((t.water - t.height(point.x, point.y)) * 1.8, 0., 1.);
-                auto base = view.pixels[n];
-                if (shallows < 1 && view.lighting)
-                    base = sky::mix(view.lighting->shade(t.color(point.x, point.y), d), base,
-                                    unsigned(shallows * 256));
-                auto channel = [&](int shift) {
-                    double under = (base >> shift) & 255, refl = (reflected >> shift) & 255;
-                    double v = under * .46 * (1 - fresnel) + refl * fresnel * (.85 + .18 * ripple);
-                    return uint32_t(std::clamp(v * (1 + .19 * ripple) + .5, 0., 255.)) << shift;
-                };
-                view.pixels[n] = channel(16) | channel(8) | channel(0);
+                uint32_t bed = 0, weight = 0;
+                if (shallows < 1 && view.lighting) {
+                    bed = view.lighting->shade(t.color(point.x, point.y), d) & 0xffffffu;
+                    weight = 256 - unsigned(shallows * 256);
+                }
+                if (gpu) {
+                    // Quantize before narrowing to float to retain the exact
+                    // fixed-point bilinear weights. Bit 16 of white carries
+                    // the ninth weight bit for completely exposed sand.
+                    auto texel = [](double v) { return float(std::floor(v * 256.) / 256.); };
+                    field[n] = {surface[n], texel(rx), texel(ry), float(ripple), float(fresnel),
+                                bed | (weight << 24), 0, (weight & 256u) << 8};
+                } else {
+                    auto reflected = filtered(w, h, rx, ry);
+                    auto base = view.pixels[n];
+                    if (weight) base = sky::mix(base, bed, weight);
+                    auto channel = [&](int shift) {
+                        double under = (base >> shift) & 255, refl = (reflected >> shift) & 255;
+                        double v = under * .46 * (1 - fresnel) + refl * fresnel * (.85 + .18 * ripple);
+                        return uint32_t(std::clamp(v * (1 + .19 * ripple) + .5, 0., 255.)) << shift;
+                    };
+                    view.pixels[n] = channel(16) | channel(8) | channel(0);
+                }
                 double aeration = 0;
                 disturbance.foam =
                     current.surfaceFoam(point.x, point.y, disturbance.foam, a + b, &aeration);
@@ -162,17 +208,24 @@ class Water {
                                                       0., 1.);
                     auto c = view.lighting ? view.lighting->shade(0xc3dcda, d) : 0xc3dcda;
                     c = sky::mix(c, 0xc7dfec, 44);
-                    view.pixels[n] = sky::mix(view.pixels[n], c, unsigned(218 * foam));
+                    if (gpu)
+                        field[n].foam = c | (unsigned(218 * foam) << 24);
+                    else
+                        view.pixels[n] = sky::mix(view.pixels[n], c, unsigned(218 * foam));
                 }
                 if (aeration > 0.) {
                     // Narrow moving crests break up the foam sheet. Fade detail with distance.
                     double eddy = wave(point.x * 14 + time * 4 + b, point.y * 14 - time * 6 + a);
                     double crest = std::max(0., 1. - std::abs(eddy + .25 * (a + b)) * 5.);
                     double white = aeration * (.08 + .83 * crest * crest) * std::min(1., fade * 2.);
-                    view.pixels[n] = sky::mix(view.pixels[n], 0xd7ebff, unsigned(256 * white));
+                    if (gpu)
+                        field[n].white |= unsigned(256 * white);
+                    else
+                        view.pixels[n] = sky::mix(view.pixels[n], 0xd7ebff, unsigned(256 * white));
                 }
             }
         });
+        if (gpu) view.pending->endMirror(reflection, field.data());
     }
 };
 } // namespace bhd

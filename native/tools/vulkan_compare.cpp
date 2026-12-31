@@ -20,7 +20,7 @@ using Frame = std::vector<uint32_t>;
 struct Options {
     int width = 960, height = 540, frames = 3;
     double zoom = 1, maxMae = 255;
-    bool enhanced = false;
+    bool enhanced = false, night = false, direct = false;
 };
 
 struct Error {
@@ -72,6 +72,7 @@ bool compare(SDL_GPUDevice *device, const fs::path &game, const fs::path &out, c
     Terrain terrain = loadTerrain(game, mission);
     Scene scene;
     scene.load(game, mission, terrain, opt.enhanced);
+    scene.nightVision = opt.night;
     Player player(mission.start);
     scene.move(player, terrain, .016, 0, 0, 0);
     player.heading = std::fmod(player.heading + 360., 360.);
@@ -80,10 +81,18 @@ bool compare(SDL_GPUDevice *device, const fs::path &game, const fs::path &out, c
 
     VulkanMeshes meshes(device);
     Frame cpu(size_t(opt.width) * opt.height), gpu(cpu.size());
+    uint64_t captures = 0;
     auto draw = [&](Frame &frame, MeshSink *sink) {
         auto start = std::chrono::steady_clock::now();
+        if (sink) meshes.begin(true);
         scene.draw(terrain, player, Scene::entryPitch, opt.zoom, opt.width, opt.height, frame.data(), 0,
                    false, nullptr, nullptr, true, sink);
+        // Count only transfers required by the scene. This final download
+        // exists solely to measure the output, including submitted GPU work.
+        if (sink && meshes.image()) {
+            ++captures;
+            meshes.resolve();
+        }
         return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start)
             .count();
     };
@@ -96,6 +105,7 @@ bool compare(SDL_GPUDevice *device, const fs::path &game, const fs::path &out, c
     }
     std::string mode = opt.enhanced ? "enhanced" : "classic";
     auto prefix = code + "-" + mode + "-" + std::to_string(opt.width) + "x" + std::to_string(opt.height);
+    if (opt.night) prefix += "-night";
     if (opt.zoom != 1) {
         std::ostringstream label;
         label << "-zoom-" << opt.zoom;
@@ -107,7 +117,12 @@ bool compare(SDL_GPUDevice *device, const fs::path &game, const fs::path &out, c
               << player.heading << ',' << opt.frames << ',' << software / opt.frames << ','
               << hardware / opt.frames << ',' << meshes.draws << ',' << meshes.triangles << ',' << mae
               << ',' << error.peak << ',' << error.changed << ',' << error.extreme << ','
-              << 100. * error.extreme / cpu.size() << std::endl;
+              << 100. * error.extreme / cpu.size() << ',' << meshes.uploads << ',' << meshes.readbacks - captures
+              << ',' << meshes.shaded << ',' << captures << std::endl;
+    if (opt.direct && (meshes.readbacks != captures || captures != uint64_t(opt.frames + 1))) {
+        std::cerr << code << ": scene required CPU readback or missed direct presentation\n";
+        return false;
+    }
     return meshes.draws && meshes.triangles && mae <= opt.maxMae;
 }
 
@@ -126,7 +141,9 @@ int main(int argc, char **argv) try {
     int i = 3;
     while (i < argc && argv[i][0] == '-') {
         std::string flag = argv[i++];
-        if (flag == "--enhanced")
+        if (flag == "--require-direct") opt.direct = true;
+        else if (flag == "--night") opt.night = true;
+        else if (flag == "--enhanced")
             opt.enhanced = true;
         else if (flag == "--classic")
             opt.enhanced = false;
@@ -161,7 +178,7 @@ int main(int argc, char **argv) try {
 #endif
     std::cout << std::fixed << std::setprecision(5)
               << "map,mode,width,height,zoom,yaw,frames,cpu_ms,gpu_ms,total_draws,total_triangles,"
-                 "rgb_mae,peak,changed,over64,over64_percent\n";
+                 "rgb_mae,peak,changed,over64,over64_percent,uploads,scene_readbacks,occlusion,direct_frames\n";
     bool ok = true;
     for (; i < argc; ++i)
         ok &= compare(device.get(), argv[1], argv[2], opt, argv[i]);

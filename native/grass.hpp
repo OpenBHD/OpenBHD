@@ -204,6 +204,11 @@ struct Patch {
             double l = screen(a, b), h = screen(b, a);
             int first = std::max(r.leftBound, int(std::ceil(std::min(l, h))));
             int last = std::min(r.rightBound, int(std::ceil(std::max(l, h))));
+            if (last <= first) continue;
+            if (r.sink && r.sink->foliage(r, texture, a, b, {card.a.u, scale * card.a.height, 0},
+                                         {card.b.u, scale * card.b.height, 0}, card.top,
+                                         card.bottom, low, high, ground, enhanced))
+                continue;
             // A vertical card has constant forward depth down each column.
             for (int i = first; i < last; ++i) {
                 double ray = (i - .5 * r.w) / r.focal;

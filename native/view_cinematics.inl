@@ -45,7 +45,7 @@ void filmCamera(int w, int h) {
     camera.carrier = -1;
     camera.z = shot.z - camera.eyeHeight();
     camera.heading = shot.yaw;
-    scene.draw(*terrain, camera, shot.pitch, 1., w, h, pixels.data(), 0., true);
+    scene.draw(*terrain, camera, shot.pitch, 1., w, h, pixels.data(), 0., true, nullptr, nullptr, true, meshes());
 }
 
 void filmText(HDC dc) const {

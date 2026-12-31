@@ -198,9 +198,12 @@ class Current {
                     int n = y * r.w + x;
                     double f =
                         1 - ((x - q.x) * (x - q.x) + (y - q.y) * (y - q.y)) / (radius * radius);
-                    if (f > 0 && q.z > r.depth[n]) {
+                    if (f > 0 && ((r.pending && r.pending->onDevice()) || q.z > r.depth[n])) {
                         auto c = r.lighting ? r.lighting->shade(0xd6ebea, 1 / q.z) : 0xd6ebea;
-                        r.pixels[n] = sky::mix(r.pixels[n], c, unsigned(190 * f));
+                        if (r.pending && r.pending->onDevice())
+                            r.spritePixel(x, y, q.z, c, float(unsigned(190 * f)) / 256);
+                        else
+                            r.pixels[n] = sky::mix(r.pixels[n], c, unsigned(190 * f));
                     }
                 }
         }

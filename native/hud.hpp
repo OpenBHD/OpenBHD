@@ -73,6 +73,7 @@ class Hud {
     Image satchelIcon, detonatorIcon;
     std::optional<Image> mountedSight;
     static constexpr uint32_t green = 0x00ff00;
+    inline static thread_local uint32_t *overlay = nullptr;
     struct Frame {
         uint32_t *pixels;
         int w, h;
@@ -82,7 +83,9 @@ class Hud {
                 return;
             auto &dst = pixels[y * w + x];
             unsigned inv = 256 - alpha;
-            dst = ((((color & 0xff00ff) * alpha + (dst & 0xff00ff) * inv) >> 8) & 0xff00ff) |
+            // A resident scene needs premultiplied RGB and accumulated coverage.
+            unsigned coverage = pixels == overlay ? std::min(255u, alpha + (((dst >> 24) * inv) >> 8)) : 0;
+            dst = (coverage << 24) | ((((color & 0xff00ff) * alpha + (dst & 0xff00ff) * inv) >> 8) & 0xff00ff) |
                   ((((color & 0xff00) * alpha + (dst & 0xff00) * inv) >> 8) & 0xff00);
         }
         void sprite(const Image &im, double x, double y, int opacity = 255,
@@ -133,6 +136,14 @@ class Hud {
                  bool reverseNorth = false) const;
 
   public:
+    class Overlay {
+        uint32_t *before = overlay;
+      public:
+        explicit Overlay(uint32_t *layer) { overlay = layer; }
+        ~Overlay() { overlay = before; }
+        Overlay(const Overlay &) = delete;
+        Overlay &operator=(const Overlay &) = delete;
+    };
     void caption(uint32_t *pixels, int w, int h, int row, const std::string &message) const {
         double scale = std::max(1., std::min(w / 1024., h / 768.));
         text({pixels, w, h, scale}, 16 * scale, (12 + row * 23) * scale, message, false, 0xffdf8b);

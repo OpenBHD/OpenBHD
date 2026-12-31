@@ -89,7 +89,8 @@ struct Game {
         saves =
             slots::write(quickSavePath().parent_path(), payload, saves, map.saveLimit, thumb, 320, 240);
     }
-    void render(uint32_t *pixels, int w, int h, bool mapView, bool filter, MeshSink *meshes) {
+    void render(uint32_t *pixels, int w, int h, bool mapView, bool filter, Display &display) {
+        auto meshes = display.meshes();
         auto &s = game.scene;
         auto &p = game.player;
         auto &gun = game.rifle;
@@ -113,7 +114,10 @@ struct Game {
         }
         s.draw(ground, p, gun.angle(game.pitch), gun.zoom(), w, h, pixels,
                gun.reload / Rifle::reloadTime, false, nullptr, nullptr, true, meshes);
-        if (filter)
+        Hud::Overlay overlay(display.resident() ? pixels : nullptr);
+        if (display.resident())
+            std::fill_n(pixels, size_t(w) * h, 0);
+        else if (filter)
             scenePixels.assign(pixels, pixels + size_t(w) * h);
         hud->draw(
             pixels, w, h, map, p, ground, gun, s.status, &s.positions(), s.waypoint(), s.world(),
@@ -321,7 +325,9 @@ int view(const fs::path &root, const std::vector<std::string> &codes, size_t ini
         h = std::max(1, int(h / ratio));
         pixels.resize(size_t(w) * h);
         bool filter = enhanced && !mapView;
-        state->render(pixels.data(), w, h, mapView, filter, display.meshes());
+        display.beginFrame();
+        state->render(pixels.data(), w, h, mapView, filter, display);
+        Hud::Overlay overlay(display.resident() ? pixels.data() : nullptr);
         if (lan)
             state->hud->caption(pixels.data(), w, h, 0, teamStatus(*lan));
         else if (s.ended())
@@ -331,7 +337,7 @@ int view(const fs::path &root, const std::vector<std::string> &codes, size_t ini
                                     : "Mission failed    F6  Restart");
         else if (SDL_GetTicks() < expires)
             state->hud->caption(pixels.data(), w, h, 0, notice);
-        if (filter) {
+        if (filter && !display.resident()) {
             for (size_t i = 0; i < pixels.size(); ++i) {
                 auto rgb = pixels[i] & 0xffffff;
                 pixels[i] = rgb | ((state->scenePixels[i] & 0xffffff) != rgb ? 0xff000000u : 0u);

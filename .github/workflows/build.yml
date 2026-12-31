@@ -20,32 +20,38 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: OpenBHD/OpenBHD-Renderer
+          ref: 703ad37d1758faeff8d990b8bdc63185b4e2aa40
+          path: renderer
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
       - run: "python -m pip install --only-binary=:all: --disable-pip-version-check --require-hashes -r .github/requirements.txt"
+      - run: python -B native/fetch_vulkan_msvc.py
       - name: Compile with MSVC
         shell: cmd
+        env:
+          OPENBHD_RENDERER: ${{ github.workspace }}\renderer
         run: |
           for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSROOT=%%i"
           if not defined VSROOT exit /b 1
           call "%VSROOT%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
           call build.cmd || exit /b 1
+          set "BHD_VULKAN=1"
+          call build.cmd || exit /b 1
+          dumpbin /dependents dist\native\BHD64.exe | findstr /i SDL3.dll || exit /b 1
+          set "BHD_VULKAN="
           call editor\build.cmd || exit /b 1
           call network\build.cmd || exit /b 1
       - run: python editor/package.py dist/release --platform windows
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         with:
-          name: client
-          path: dist/native/BHD64.exe
-          if-no-files-found: error
-          retention-days: 3
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-        with:
           name: package-windows
-          path: dist/release/*.zip
+          path: dist/release/BHD-Editor-Windows-x64.zip
           if-no-files-found: error
           retention-days: 3
 
@@ -72,6 +78,7 @@ jobs:
       - run: python -B .github/scripts/audit.py
       - run: sh network/test.sh
       - run: python -B editor/test_mcp.py
+      - run: python -B -m unittest editor.test_package_runtime
       - run: sh editor/build.sh
       - run: sh native/test.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -84,7 +91,11 @@ jobs:
 
   native-client:
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [linux, windows]
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
@@ -95,26 +106,40 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: OpenBHD/OpenBHD-Renderer
-          ref: 3d12dd74a5dcd605d7e00b9ceb2b305b88b46aa6
+          ref: 703ad37d1758faeff8d990b8bdc63185b4e2aa40
           path: renderer
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
       - run: "python -m pip install --only-binary=:all: --disable-pip-version-check --require-hashes -r .github/requirements.txt"
+      - name: Build and check the Windows x64 Vulkan client
+        if: matrix.target == 'windows'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends g++-mingw-w64-x86-64-posix glslang-tools
+          sh native/fetch_sdl_mingw.sh "$RUNNER_TEMP/sdl"
+          export SDL3_MINGW="$RUNNER_TEMP/sdl/x86_64-w64-mingw32" MINGW_CXX=x86_64-w64-mingw32-g++-posix
+          OPENBHD_RENDERER="$PWD/renderer" BHD_VULKAN=1 sh native/build.sh
+          file dist/native/BHD64.exe | grep 'PE32+.*x86-64'
+          x86_64-w64-mingw32-objdump -p dist/native/BHD64.exe | grep -i 'DLL Name: SDL3.dll'
+          cmp "$SDL3_MINGW/bin/SDL3.dll" dist/native/SDL3.dll
+          test -s dist/native/SDL3-LICENSE.txt
       - name: Install native dependencies
+        if: matrix.target == 'linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libsdl3-dev glslang-tools
           pkg-config --modversion sdl3
       - name: Build and check the Linux x64 client
+        if: matrix.target == 'linux'
         run: |
           OPENBHD_RENDERER="$PWD/renderer" BHD_VULKAN=1 sh native/build_linux.sh
           file dist/native/BHD64 | grep 'ELF 64-bit'
           ldd dist/native/BHD64 | grep 'libSDL3.so.0 => /'
           python -B -m unittest editor.test_playtest_client
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        if: matrix.target == 'linux' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         with:
           name: client-linux
           path: |
@@ -143,8 +168,8 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: client
-          path: dist/native
+          name: package-windows
+          path: windows
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: editor-linux
@@ -153,8 +178,11 @@ jobs:
         with:
           name: client-linux
           path: dist/native
-      - run: chmod +x dist/native/BHD64
-      - run: python3 editor/package.py dist/release --platform linux
+      - run: chmod +x dist/native/BHD64 dist/editor/{benchmark,preview,trace} dist/tools/mission_check
+      - name: Include the same Windows client for Wine
+        run: |
+          unzip -j windows/BHD-Editor-Windows-x64.zip BHD-Editor/dist/native/{BHD64.exe,SDL3.dll,SDL3-LICENSE.txt} -d dist/native
+          python3 editor/package.py dist/release --platform linux
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         with:

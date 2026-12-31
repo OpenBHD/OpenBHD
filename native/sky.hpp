@@ -101,9 +101,11 @@ struct Sky {
         *this = std::move(parsed);
     }
 
-    // Composite onto the existing fog gradient before drawing the ground.
-    void draw(uint32_t *dst, int w, int h, const Player &p, double horizon, double focal,
-              const WacRuntime::Weather &weather, double elapsed) const {
+    // The software rasterizer and Vulkan shader use identical per-row
+    // projection, fog and fixed-point sampling parameters.
+    template<class Emit>
+    void rows(int w, int h, const Player &p, double horizon, double focal,
+              const WacRuntime::Weather &weather, double elapsed, Emit emit) const {
         if ((high.empty() && low.empty()) || w <= 0 || h <= 0 || focal <= 0)
             return;
         double heading = std::remainder(p.heading, 360.) * .017453292519943295;
@@ -129,7 +131,6 @@ struct Sky {
         unsigned tint[3];
         for (int i = 0; i < 3; ++i)
             tint[i] = weather.cloud[i] < 0 ? 128 : unsigned(std::clamp(weather.cloud[i], 0., 255.));
-        bool neutral = tint[0] == 128 && tint[1] == 128 && tint[2] == 128;
         RenderPool::instance().split(h, 24, [&](int first, int last) {
             for (int y = first; y < last; ++y) {
                 double rise = horizon - y - .5;
@@ -153,7 +154,7 @@ struct Sky {
                     double edge = std::clamp(2 * fraction - 1, 0., 1.);
                     fog = sky::mix(band, haze, unsigned(256 * edge));
                     if (obscured == 256) {
-                        std::fill_n(dst + size_t(y) * w, w, fog);
+                        emit(y, sky::Layer::Row{}, sky::Layer::Row{}, 0, fog, obscured, tint);
                         continue;
                     }
                 }
@@ -170,30 +171,108 @@ struct Sky {
                                      step * east, step * north,
                                      std::max(step, step * focal / slope));
                 };
-                auto upper = project(high, drift);
-                auto lower = project(low, drift * 1.25);
-                auto line = dst + size_t(y) * w;
-                for (int x = 0; x < w; ++x) {
-                    auto c = high.empty() ? line[x] : upper.next();
-                    // ENV layers modulate each other with middle grey as unity.
-                    // Dawn5 uses a dark lower plane to attenuate its bright
-                    // upper texture. Apply the WAC tint before saturating.
-                    if (!low.empty() || !neutral) {
-                        auto d = low.empty() ? 0x808080u : lower.next();
-                        auto channel = [&](unsigned i) {
-                            int shift = 16 - 8 * i;
-                            int detail = int((d >> shift) & 255);
-                            int base = int((c >> shift) & 255);
-                            int value = (base * detail * int(tint[i])) / (128 * 128);
-                            return uint32_t(std::clamp(value, 0, 255)) << shift;
-                        };
-                        c = channel(0) | channel(1) | channel(2);
-                    }
-                    auto cloud = sky::mix(line[x], c, alpha);
-                    line[x] = obscured ? sky::mix(cloud, fog, obscured) : cloud;
+                emit(y, project(high, drift), project(low, drift * 1.25), alpha, fog, obscured, tint);
+            }
+        });
+    }
+
+    // Composite onto the existing fog gradient before drawing the ground.
+    void draw(uint32_t *dst, int w, int h, const Player &p, double horizon, double focal,
+              const WacRuntime::Weather &weather, double elapsed) const {
+        rows(w, h, p, horizon, focal, weather, elapsed,
+             [&](int y, sky::Layer::Row upper, sky::Layer::Row lower, unsigned alpha,
+                 uint32_t fog, unsigned obscured, const unsigned *tint) {
+            if (obscured == 256) {
+                std::fill_n(dst + size_t(y) * w, w, fog);
+                return;
+            }
+            bool neutral = tint[0] == 128 && tint[1] == 128 && tint[2] == 128;
+            auto line = dst + size_t(y) * w;
+            for (int x = 0; x < w; ++x) {
+                auto c = high.empty() ? line[x] : upper.next();
+                // ENV layers modulate each other with middle grey as unity.
+                // Dawn5 uses a dark lower plane to attenuate its bright
+                // upper texture. Apply the WAC tint before saturating.
+                if (!low.empty() || !neutral) {
+                    auto d = low.empty() ? 0x808080u : lower.next();
+                    auto channel = [&](unsigned i) {
+                        int shift = 16 - 8 * i;
+                        int detail = int((d >> shift) & 255);
+                        int base = int((c >> shift) & 255);
+                        int value = (base * detail * int(tint[i])) / (128 * 128);
+                        return uint32_t(std::clamp(value, 0, 255)) << shift;
+                    };
+                    c = channel(0) | channel(1) | channel(2);
                 }
+                auto cloud = sky::mix(line[x], c, alpha);
+                line[x] = obscured ? sky::mix(cloud, fog, obscured) : cloud;
             }
         });
     }
 };
+
+namespace sky {
+// Four uint4 records per scanline, followed by the two mip chains.
+// The renderer uploads only the rows when the cloud textures are unchanged.
+inline void prepare(std::vector<uint32_t> &words, const Sky *map, int w, int h, const Player &p,
+                    double horizon, double focal, const WacRuntime::Weather &weather, double elapsed) {
+    if (w < 1 || h < 1 || w > 16384 || h > 16384)
+        throw std::invalid_argument("Invalid sky dimensions");
+    auto color = [](const WacRuntime::Color &c, uint32_t fallback) {
+        if (c[0] < 0) return fallback;
+        return (uint32_t(c[0]) << 16) | (uint32_t(c[1]) << 8) | uint32_t(c[2]);
+    };
+    uint32_t haze = color(weather.fog, 0xe4d9c2), sky = color(weather.sky, 0x658aa5);
+    uint32_t band = color(weather.skyFog, haze);
+    size_t count = size_t(h) * 16;
+    words.assign(count, 0);
+    for (int y = 0; y < h; ++y) {
+        // landscape.cpp rounds each gradient channel, unlike sky::mix.
+        double f = std::clamp(1. - (horizon - y) / (h * .65), 0., 1.);
+        auto channel = [&](int shift) {
+            return uint32_t(((sky >> shift) & 255) * (1 - f) +
+                            ((band >> shift) & 255) * f + .5) << shift;
+        };
+        words[16 * y] = y + .5 >= horizon && weather.fogDistance > 0 && weather.fog[0] >= 0
+                            ? haze : channel(16) | channel(8) | channel(0);
+    }
+    if (!map) return;
+    auto pack = [&](const Layer &layer) {
+        uint32_t offset = uint32_t(words.size() - count);
+        if (!layer.empty()) {
+            unsigned size = 256;
+            for (const auto &mip : layer.mip) {
+                if (mip.size() != size * size) throw std::invalid_argument("Incomplete sky mip");
+                words.insert(words.end(), mip.begin(), mip.end());
+                size /= 2;
+            }
+        }
+        return offset;
+    };
+    auto upper = pack(map->high), lower = pack(map->low);
+    map->rows(w, h, p, horizon, focal, weather, elapsed,
+              [&](int y, Layer::Row a, Layer::Row b, unsigned alpha, uint32_t fog,
+                  unsigned obscured, const unsigned *tint) {
+        auto row = words.data() + y * 16;
+        row[1] = alpha;
+        row[2] = obscured;
+        row[3] = fog;
+        row[4] = (tint[0] << 16) | (tint[1] << 8) | tint[2];
+        if (!alpha) return;
+        row[5] = a.width;
+        // Sum of all larger levels of the square mip chain.
+        auto offset = (256u * 256u - a.width * a.width) * 4 / 3;
+        row[6] = a.pixels ? upper + offset + 1 : 0;
+        row[7] = b.pixels ? lower + offset + 1 : 0;
+        row[8] = a.u;
+        row[9] = a.v;
+        row[10] = a.du;
+        row[11] = a.dv;
+        row[12] = b.u;
+        row[13] = b.v;
+        row[14] = b.du;
+        row[15] = b.dv;
+    });
+}
+} // namespace sky
 } // namespace bhd

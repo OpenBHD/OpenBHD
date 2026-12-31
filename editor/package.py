@@ -54,6 +54,7 @@ SHARED = (
 START = """Install Python 3.10 or later. Keep this folder together.
 
 On Windows, open Editor.cmd or drag the installed game folder onto it.
+Keep SDL3.dll beside BHD64.exe when included. Vulkan builds need a current graphics driver.
 On Linux, run sh editor.sh "/path/to/game". Native playtests need SDL 3.2 or newer. Use Wine for BHD64.exe.
 If the folder picker is unavailable, pass the game folder on the command line.
 
@@ -83,8 +84,15 @@ def package(out, windows):
     check_labels()
     ext = ".exe" if windows else ""
     name = "BHD-Editor-" + ("Windows" if windows else "Linux") + "-x64.zip"
+    # Both archives carry the Windows client. Ignore stale DLLs in standalone builds.
+    windows_files = ()
+    if b"sdl3.dll\0" in (ROOT / "dist/native/BHD64.exe").read_bytes().lower():
+        windows_files = ("dist/native/SDL3.dll", "dist/native/SDL3-LICENSE.txt")
+        for path in windows_files:
+            if not (ROOT / path).is_file():
+                raise FileNotFoundError(f"Windows Vulkan build requires {path}")
     with ZipFile(out / name, "w", compression=ZIP_DEFLATED, compresslevel=9) as zipfile:
-        for path in (*SHARED, "dist/editor/preview"+ext, "dist/editor/trace"+ext, "dist/editor/benchmark"+ext, "dist/tools/mission_check"+ext):
+        for path in (*SHARED, *windows_files, "dist/editor/preview"+ext, "dist/editor/trace"+ext, "dist/editor/benchmark"+ext, "dist/tools/mission_check"+ext):
             zipfile.write(ROOT / path, "BHD-Editor/" + path)
         zipfile.writestr("BHD-Editor/Start.txt", START)
         if windows:
@@ -92,8 +100,8 @@ def package(out, windows):
                              '@echo off\r\npy -3 -B "%~dp0editor\\editor.py" %*\r\nif errorlevel 1 pause\r\n')
         else:
             if (ROOT / "dist/native/BHD64").is_file():
-                for name in ("BHD64", "finishes.bin"):
-                    zipfile.write(ROOT / "dist/native" / name, "BHD-Editor/dist/native/" + name)
+                for item in ("BHD64", "finishes.bin"):
+                    zipfile.write(ROOT / "dist/native" / item, "BHD-Editor/dist/native/" + item)
             zipfile.writestr("BHD-Editor/editor.sh",
                              '#!/bin/sh\nexec python3 -B "$(dirname "$0")/editor/editor.py" "$@"\n')
     print(out / name)

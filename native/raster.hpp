@@ -24,11 +24,52 @@ inline double intersect(Vertex o, Vertex d, const Triangle &t) {
 struct Raster;
 // A hardware pass consumes camera-space triangles before CPU clipping.
 // The destination is shared with terrain, water and the post effects.
+struct Sky;
+class TerrainDetail;
+struct GroundPixel {
+    uint32_t colorFlags;
+    float distance, footprint;
+    uint32_t slopeShadow;
+};
+struct WaterPixel {
+    float z, x, y, ripple, fresnel;
+    uint32_t bed, foam, white;
+};
+struct Billboard {
+    const uint32_t *pixels;
+    int width, height;
+    float x, y, z, cs, sn, size, opacity, softness;
+    uint32_t tint;
+    bool additive;
+};
 struct MeshSink {
     virtual ~MeshSink() = default;
     virtual void submit(const Raster &, const Triangle &, Vertex, Vertex, Vertex,
                         Vertex, Vertex, Vertex) = 0;
     virtual void flush(const Raster &) = 0;
+    // Software consumers explicitly request the last color and depth.
+    virtual void resolve() {}
+    virtual void foreground() {}
+    virtual bool shade(const Raster &) { return false; }
+    virtual bool onDevice() const { return false; }
+    virtual bool foliage(const Raster &, const std::vector<uint32_t> &, Vertex, Vertex, Vertex,
+                         Vertex, double, double, int, int, uint32_t, bool) { return false; }
+    virtual void sprite(const Billboard &) {}
+    virtual GroundPixel *landscape(const Sky *, int, int, const Player &, double, double,
+                                  const WacRuntime::Weather &, double) { return nullptr; }
+    virtual void terrain(const Lighting &, const Lighting &, double, double, double, double,
+                         double, double, const std::shared_ptr<const TerrainDetail> &) {}
+    virtual void submerge(const Raster &, float, uint32_t, const float *) {}
+    virtual void night(bool) {}
+    virtual void pushCamera() {}
+    virtual void roll(const Raster &, uint32_t *, float *, int, int, double) {}
+    virtual void rememberSight() {}
+    virtual void optic(const Raster *, int, int, float, float) {}
+    virtual bool beginMirror() { return false; }
+    virtual void endMirror(const Raster &, const WaterPixel *) {}
+    virtual void light(const Raster &, Vertex, double, double, double, double, uint32_t, Vertex) {}
+    virtual void finishEffects() {}
+    virtual bool direct() const { return false; }
 };
 
 struct Raster {
@@ -44,6 +85,13 @@ struct Raster {
     Vertex sun{};
     double sunlight = 0;
     MeshSink *sink = nullptr;
+    MeshSink *pending = nullptr;
+    float receiverGain = 1.f;
+    void spritePixel(int x, int y, double z, uint32_t rgb, float alpha = 1) const {
+        static constexpr uint32_t white = 0xffffffffu;
+        pending->sprite({&white, 1, 1, float(x), float(y), float(z), 1, 0, 1, alpha, 0, rgb, false});
+    }
+    void resolve() const { if (pending) pending->resolve(); }
     Vertex direction(Vertex n) const { return {dot(n, right), -n.z, dot(n, forward)}; }
     Vertex camera(Vertex v) const {
         auto r = v - eye;

@@ -1,6 +1,8 @@
 #pragma once
 #include "geometry.hpp"
 #include "raster.hpp"
+#include "scene_passes.hpp"
+#include "vulkan_landscape.hpp"
 #include <cstring>
 #include <limits>
 #include <stdexcept>
@@ -12,12 +14,66 @@ namespace bhd {
 // materials.
 class VulkanMeshes final : public MeshSink {
     obhd::Geometry pipeline;
+    VulkanLandscape landPass;
+    obhd::Sprites sprites;
+    obhd::Lights lights;
+    obhd::Bank bank;
+    obhd::Optic opticPass;
+    obhd::Water water;
+    obhd::Submerged submerged;
+    obhd::Night goggles;
+    bool nightActive = false;
+    std::vector<obhd::Light> sources;
+    float lightFocal = 0, lightHorizon = 0;
+    SDL_GPUTexture *sight = nullptr;
+    std::vector<obhd::Sprite> particles;
     std::vector<obhd::MeshVertex> vertices;
+    // Patch atlases belong to the scene. Map changes clear these offsets.
+    std::unordered_map<const uint32_t *, uint32_t> patches;
     std::vector<uint32_t> words{0};
     std::unordered_map<std::shared_ptr<const Surface>, uint32_t> materials;
     std::unordered_map<std::shared_ptr<const Bytes>, uint32_t> images;
     std::array<uint32_t, size_t(Finish::Count)> grains{};
     uint64_t revision = 1;
+    using Step = obhd::Geometry::Step;
+    Step next = Step::Start;
+    bool presentDirect = false;
+    uint32_t *color = nullptr;
+    float *depth = nullptr;
+    int width = 0, height = 0;
+    void clearCache() {
+        vertices.clear();
+        images.clear();
+        materials.clear();
+        patches.clear();
+        words.resize(1);
+        grains.fill(0);
+        ++revision;
+    }
+    struct CameraTarget {
+        uint32_t *pixels;
+        float *depth;
+        int width, height;
+        Step next;
+    };
+    std::vector<CameraTarget> cameras;
+    SDL_GPUTexture *restore(const Raster &r) {
+        finishEffects();
+        if (!color) {
+            // Terrain-only cameras still provide a valid source image.
+            pipeline.record(r.pixels, r.depth, r.w, r.h, {}, {}, words, revision, Step::Start);
+            ++uploads;
+        }
+        auto image = pipeline.popCamera();
+        auto parent = cameras.back();
+        cameras.pop_back();
+        color = parent.pixels;
+        depth = parent.depth;
+        width = parent.width;
+        height = parent.height;
+        next = parent.next;
+        return image;
+    }
     struct Full {};
     static constexpr size_t budget = obhd::Geometry::maxWords;
 
@@ -140,14 +196,170 @@ class VulkanMeshes final : public MeshSink {
 
   public:
     uint64_t draws = 0, triangles = 0;
-    explicit VulkanMeshes(SDL_GPUDevice *device) : pipeline(device) {}
+    explicit VulkanMeshes(SDL_GPUDevice *device)
+        : pipeline(device), landPass(device), sprites(device), lights(device), bank(device), opticPass(device),
+          water(device), submerged(device), goggles(device) {}
+    uint64_t readbacks = 0, uploads = 0, shaded = 0;
     void reset() {
+        clearCache();
+        begin(false);
+    }
+    void begin(bool directOutput) {
+        if (!cameras.empty())
+            throw std::logic_error("Unbalanced camera passes");
+        particles.clear();
+        sources.clear();
+        sight = nullptr;
+        presentDirect = directOutput;
+        next = Step::Start;
+        color = nullptr;
         vertices.clear();
-        images.clear();
-        materials.clear();
-        words.resize(1);
-        grains.fill(0);
-        ++revision;
+    }
+    bool direct() const override { return presentDirect; }
+    SDL_GPUTexture *image() const { return color ? pipeline.image() : nullptr; }
+    bool onDevice() const override { return color != nullptr; }
+    GroundPixel *landscape(const Sky *sky, int w, int h, const Player &p, double horizon,
+                           double focal, const WacRuntime::Weather &weather, double elapsed) override {
+        pipeline.prepare(w, h);
+        next = Step::Landscape;
+        return landPass.start(pipeline.image(), sky, w, h, p, horizon, focal, weather, elapsed);
+    }
+    void terrain(const Lighting &light, const Lighting &land, double repeat, double focal, double x,
+                 double y, double east, double north, const std::shared_ptr<const TerrainDetail> &m) override {
+        landPass.draw(pipeline.image(), light, land, repeat, focal, x, y, east, north, m);
+    }
+    void submerge(const Raster &r, float amount, uint32_t fog, const float *wave) override {
+        auto src = pipeline.image();
+        auto dst = pipeline.alternate();
+        submerged.draw(dst, src, pipeline.visibility(), width, height,
+                       float(r.horizon), float(r.focal), amount, fog, wave);
+    }
+    void night(bool start) override {
+        nightActive = start;
+        if (start) {
+            goggles.remember(pipeline.visibility(), width, height);
+        } else {
+            auto src = pipeline.image();
+            auto dst = pipeline.alternate();
+            goggles.draw(dst, src, pipeline.visibility(), width, height);
+        }
+    }
+    void pushCamera() override {
+        finishEffects();
+        cameras.push_back({color, depth, width, height, next});
+        pipeline.pushCamera();
+        color = nullptr;
+        next = Step::Start;
+    }
+    bool beginMirror() override {
+        if (!onDevice())
+            return false;
+        pushCamera();
+        return true;
+    }
+    void endMirror(const Raster &mirror, const WaterPixel *field) override {
+        auto reflection = restore(mirror);
+        auto src = pipeline.image();
+        auto dst = pipeline.alternate();
+        water.draw(dst, src, pipeline.visibility(), reflection, width, height, field);
+    }
+    void rememberSight() override { sight = pipeline.snapshot(); }
+    void optic(const Raster *lens, int x, int y, float radius, float dot) override {
+        if (lens && nightActive) goggles.lens(pipeline.visibility(), x, y, radius);
+        auto texture = lens ? restore(*lens) : sight;
+        opticPass.draw(pipeline.image(), texture, x, y, radius, dot);
+    }
+    void roll(const Raster &src, uint32_t *out, float *z, int w, int h, double angle) override {
+        auto srcDepth = pipeline.visibility();
+        auto srcColor = restore(src);
+        pipeline.prepare(w, h);
+        bank.draw(pipeline.image(), pipeline.visibility(), srcColor, srcDepth, w, h, angle);
+        color = out;
+        depth = z;
+        width = w;
+        height = h;
+        next = Step::Continue;
+    }
+    void light(const Raster &r, Vertex p, double radius, double power, double extent, double high,
+               uint32_t rgb, Vertex axis) override {
+        if (!particles.empty())
+            finishEffects();
+        lightFocal = float(r.focal);
+        lightHorizon = float(r.horizon);
+        sources.push_back({float(p.x), float(p.y), float(p.z), float(radius), float(power),
+                           float(extent), float(high), rgb, float(axis.x), float(axis.y),
+                           float(axis.z)});
+    }
+    void sprite(const Billboard &b) override {
+        particles.push_back({b.pixels, b.width, b.height, b.x, b.y, b.z, b.cs, b.sn, b.size, b.opacity,
+                             b.softness, b.tint, b.additive});
+        if (particles.size() == 4096)
+            finishEffects();
+    }
+    void finishEffects() override {
+        if (!sources.empty()) {
+            lights.draw(pipeline.image(), pipeline.visibility(), width, height, lightFocal, lightHorizon,
+                        sources);
+            sources.clear();
+        }
+        if (particles.empty())
+            return;
+        sprites.draw(pipeline.image(), pipeline.visibility(), width, height, particles);
+        particles.clear();
+    }
+    void resolve() override {
+        finishEffects();
+        if (!color)
+            return;
+        pipeline.read(color, depth, width, height);
+        ++readbacks;
+        color = nullptr;
+        next = Step::Start;
+    }
+    void foreground() override {
+        if (color)
+            next = Step::Foreground;
+    }
+    bool shade(const Raster &r) override {
+        if (!color || r.w < 4 || r.h < 4)
+            return false;
+        pipeline.shade(float(r.focal), float(r.horizon));
+        ++shaded;
+        return true;
+    }
+    bool foliage(const Raster &r, const std::vector<uint32_t> &texture, Vertex a, Vertex b,
+                 Vertex left, Vertex right, double top, double bottom, int low, int high,
+                 uint32_t ground, bool enhanced) override {
+        if (texture.size() != 256 * 512) throw std::invalid_argument("Invalid foliage atlas");
+        if (vertices.size() >= 3 * 262144) flush(r);
+        auto key = texture.data();
+        if (!patches.count(key)) {
+            if (budget - words.size() < texture.size()) {
+                flush(r);
+                clearCache();
+            }
+            auto offset = allocate(texture.size());
+            std::copy(texture.begin(), texture.end(), words.begin() + offset);
+            patches.emplace(key, offset);
+        }
+        // A blade card spans two vertical edges. Interpolate height in
+        // metres so the fragment stage can sink it near the camera.
+        uint32_t handle = patches.at(key) | 0x40000000u | (uint32_t(enhanced) << 31);
+        auto emit = [&](Vertex v, Vertex edge, bool upper) {
+            float y = upper ? float(edge.y) : -.115f;
+            uint32_t tint = (ground & 0xffffffu) | (uint32_t(low & 15) << 24) |
+                            (uint32_t(high & 15) << 28);
+            vertices.push_back({{float(v.x), float(v.y)-y, float(v.z)},
+                                {float(edge.x), y}, {float(edge.y), float(top), float(bottom)},
+                                tint, handle});
+        };
+        emit(a, left, true);
+        emit(a, left, false);
+        emit(b, right, false);
+        emit(a, left, true);
+        emit(b, right, false);
+        emit(b, right, true);
+        return true;
     }
     void submit(const Raster &r, const Triangle &tri, Vertex a, Vertex b, Vertex c, Vertex na, Vertex nb,
                 Vertex nc) override {
@@ -158,7 +370,7 @@ class VulkanMeshes final : public MeshSink {
             handle = material(tri);
         } catch (Full &) {
             flush(r);
-            reset();
+            clearCache();
             try {
                 handle = material(tri);
             } catch (Full &) {
@@ -167,11 +379,15 @@ class VulkanMeshes final : public MeshSink {
         }
         if (tri.cutout)
             handle |= 0x80000000u;
+        // The mounted .50 uses per-face light gain in Classic mode.
+        uint32_t tint = tri.color & 0xffffffu;
+        if (r.receiverGain != 1.f)
+            tint |= uint32_t(std::clamp(r.receiverGain * 160.f + .5f, 1.f, 255.f)) << 24;
         auto emit = [&](Vertex v, Vertex uv, Vertex n) {
             vertices.push_back({{float(v.x), float(v.y), float(v.z)},
                                 {float(uv.x), float(uv.y)},
                                 {float(n.x), float(n.y), float(n.z)},
-                                tri.color,
+                                tint,
                                 handle});
         };
         emit(a, tri.uv[0], na);
@@ -179,7 +395,7 @@ class VulkanMeshes final : public MeshSink {
         emit(c, tri.uv[2], nc);
     }
     void flush(const Raster &r) override {
-        if (vertices.empty())
+        if (vertices.empty() && color)
             return;
         obhd::Camera camera{{float(r.w), float(r.h), float(r.focal), float(r.horizon)},
                             {1, 1, 1, 0},
@@ -194,7 +410,16 @@ class VulkanMeshes final : public MeshSink {
         }
         if (r.clipHeight > r.eye.z)
             camera.haze[3] = float(r.clipHeight - r.eye.z);
-        pipeline.draw(r.pixels, r.depth, r.w, r.h, camera, vertices, words, revision);
+        if (color && (color != r.pixels || depth != r.depth || width != r.w || height != r.h))
+            throw std::logic_error("Unresolved secondary camera");
+        if (next == Step::Start || next == Step::Landscape)
+            ++uploads;
+        pipeline.record(r.pixels, r.depth, r.w, r.h, camera, vertices, words, revision, next);
+        next = Step::Continue;
+        color = r.pixels;
+        depth = r.depth;
+        width = r.w;
+        height = r.h;
         ++draws;
         triangles += vertices.size() / 3;
         vertices.clear();

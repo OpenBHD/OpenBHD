@@ -23,6 +23,7 @@
 #include <windowsx.h>
 
 #include <mmsystem.h>
+#include "windows_display.hpp"
 
 namespace bhd {
 
@@ -233,6 +234,22 @@ struct Viewer : Session {
     bool dragging = false, dirty = true, preview = false;
     Clock::time_point last = Clock::now();
     std::vector<uint32_t> pixels;
+#ifdef BHD_VULKAN
+    WindowsDisplay gpu;
+    uint32_t *frameBits = nullptr;
+#endif
+    MeshSink *meshes() {
+#ifdef BHD_VULKAN
+        return gpu.meshes();
+#else
+        return nullptr;
+#endif
+    }
+    void resetMeshes() {
+#ifdef BHD_VULKAN
+        gpu.reset();
+#endif
+    }
 
 #include "view_cinematics.inl"
 #include "view_display.inl"
@@ -423,6 +440,7 @@ struct Viewer : Session {
             saveMessages.clear();
             debrief.reset();
             endAge = 0;
+            resetMeshes();
             scene = Scene{};
             pitch = Scene::entryPitch;
             map = std::move(next);
@@ -576,6 +594,9 @@ struct Viewer : Session {
             return;
         }
         if (dirty) {
+#ifdef BHD_VULKAN
+            gpu.begin(false);
+#endif
             pixels.resize(size_t(w) * h);
             bool closing = preview && debrief &&
                            debrief->closing(scene, *terrain, map, endAge, w, h, pixels.data(), &player, pitch);
@@ -587,10 +608,21 @@ struct Viewer : Session {
             else if (preview && !closing) {
                 int side = ssaa::fits(w, h, options.sampleSide) ? options.sampleSide : 1;
                 if (side > 1) pixels.resize(size_t(w) * h * side * side);
+#ifdef BHD_VULKAN
+                gpu.begin(true);
+#endif
                 scene.draw(*terrain, player, rifle.angle(pitch), rifle.zoom(), w * side, h * side,
                            pixels.data(), rifle.reload / Rifle::reloadTime, false, nullptr, nullptr,
-                           options.magnifyNight);
-                if (side > 1) ssaa::resolve(pixels, w, h, side);
+                           options.magnifyNight, meshes());
+                if (side > 1) {
+#ifdef BHD_VULKAN
+                    if (gpu.resident()) {
+                        gpu.supersample(w, h, side);
+                        pixels.resize(size_t(w) * h);
+                    } else
+#endif
+                        ssaa::resolve(pixels, w, h, side);
+                }
             }
             else if (!preview)
                 for (int j = 0; j < h; j++)
@@ -605,6 +637,12 @@ struct Viewer : Session {
                         }
                         pixels[size_t(j) * w + i] = color;
                     }
+#ifdef BHD_VULKAN
+            Hud::Overlay overlay(gpu.resident() ? pixels.data() : nullptr);
+            if (gpu.resident()) std::fill_n(pixels.data(), size_t(w) * h, 0);
+            gpu.beforeHud(dc, frameBits, width, height, pixels.data(), w, h,
+                          enhanced && preview && !closing && !results && !playback.active);
+#endif
             if (preview && !playback.active && display && !closing && !results)
                 display->draw(pixels.data(), w, h, map, player, *terrain, rifle, scene.status,
                               &scene.positions(), scene.waypoint(), scene.world(),
@@ -614,6 +652,9 @@ struct Viewer : Session {
                               scene.slot() == Scene::Slot::Detonator, saveMessages);
             dirty = false;
         }
+#ifdef BHD_VULKAN
+        if (gpu.drawLayer(frameBits, width, height, pixels.data(), w, h)) return;
+#endif
         BITMAPINFO info{};
         auto &b = info.bmiHeader;
         b.biSize = sizeof(b);
@@ -631,6 +672,9 @@ struct Viewer : Session {
         SelectObject(dc, GetStockObject(DC_PEN));
         SelectObject(dc, GetStockObject(DC_BRUSH));
         if (saves) {
+#ifdef BHD_VULKAN
+            gpu.begin(false);
+#endif
             drawSaves(dc);
             return;
         }
@@ -1043,23 +1087,30 @@ struct Viewer : Session {
         case WM_ERASEBKGND:
             return 1;
         case WM_PAINT: {
-            PAINTSTRUCT ps;
-            HDC dc = BeginPaint(window, &ps);
+            PaintSurface frame(window);
             if (width > 0 && height > top + bottom) {
-                HDC buffer = CreateCompatibleDC(dc);
-                auto bmp = CreateCompatibleBitmap(dc, width, height);
-                auto old = SelectObject(buffer, bmp);
-                draw(buffer);
-                if (settings) drawOptions(buffer);
-                BitBlt(dc, 0, 0, width, height, buffer, 0, 0, SRCCOPY);
-                SelectObject(buffer, old);
-                DeleteObject(bmp);
-                DeleteDC(buffer);
+#ifdef BHD_VULKAN
+                frame.create(width, height, bool(gpu));
+                frameBits = frame.bits;
+#else
+                frame.create(width, height, false);
+#endif
+                draw(frame.buffer);
+                if (settings) drawOptions(frame.buffer);
+#ifdef BHD_VULKAN
+                frameBits = nullptr;
+                if (gpu)
+                    gpu.present(frame.bits, width, height, preview && !settings && !saves);
+                else
+#endif
+                    BitBlt(frame.dc, 0, 0, width, height, frame.buffer, 0, 0, SRCCOPY);
             }
-            EndPaint(window, &ps);
             return 0;
         }
         case WM_DESTROY:
+#ifdef BHD_VULKAN
+            gpu.close();
+#endif
             releaseMouse();
             KillTimer(window, 1);
             PostQuitMessage(0);
@@ -1109,6 +1160,10 @@ int view(const std::filesystem::path &root, const std::vector<std::string> &code
                              wc.hInstance, &v);
     if (!h)
         throw std::runtime_error("Cannot create native map window");
+#ifdef BHD_VULKAN
+    v.gpu.open(h);
+    v.refresh(true);
+#endif
     ShowWindow(h, SW_SHOW);
     if (v.options.borderless) v.placeWindow(true);
     MSG m{};

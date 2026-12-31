@@ -77,9 +77,11 @@ jobs:
           for target in Linux Windows; do
             zip="BHD-Editor-$target-x64.zip"
             unzip -tq "$zip"
-            exe=BHD64
-            if [[ "$target" == Windows ]]; then exe=BHD64.exe; fi
-            unzip -Z1 "$zip" | grep -Fx "BHD-Editor/dist/native/$exe"
+            files=(BHD64.exe SDL3.dll SDL3-LICENSE.txt)
+            if [[ "$target" == Linux ]]; then files+=(BHD64 finishes.bin); fi
+            for file in "${files[@]}"; do
+              unzip -Z1 "$zip" | grep -Fx "BHD-Editor/dist/native/$file"
+            done
           done
           mkdir "$RUNNER_TEMP/release"
           cp BHD-Editor-*-x64.zip "$RUNNER_TEMP/release/"

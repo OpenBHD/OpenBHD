@@ -14,9 +14,9 @@ The panel shows the actual pixel dimensions beside the selection. Resize the win
 
 The CPU renderer can be slow at native resolution. Lowering the render resolution also reduces the detail of the in-world HUD. The map and settings panel have independent drawing paths.
 
-## CPU supersampling
+## Supersampling
 
-Open **F10** and select **CPU supersampling**. The default is **Off**. The native software renderer draws the first-person world and weapon at two, three or four times the selected width and height. It averages each block in linear light and draws the HUD at the original render resolution. Maps, cinematics and score screens keep their ordinary rendering path.
+Open **F10** and select **Supersampling**. The default is **Off**. The client draws the first-person world and weapon at two, three or four times the selected width and height. It averages each block in linear light and draws the HUD at the original render resolution. Maps, cinematics and score screens keep their ordinary rendering path.
 
 | Setting | Samples per pixel | Largest 16:9 render size |
 | --- | ---: | ---: |
@@ -24,7 +24,7 @@ Open **F10** and select **CPU supersampling**. The default is **Off**. The nativ
 | 9x | 9 | 1280 by 720 |
 | 16x | 16 | 960 by 540 |
 
-Start with 4x at 720p. Higher settings can make the game run very slowly. SSAA works independently of the graphics card. The separate Vulkan renderer and hardware MSAA settings have no effect here.
+Start with 4x at 720p. Higher settings can make the game run very slowly. Vulkan resolves the scene on the GPU. The software fallback uses the same linear-light average on the CPU.
 
 The panel shows the dimensions before downsampling. **Inactive** means the requested size would exceed 8,294,400 samples, 7680 columns or 4320 rows. The client renders without SSAA until a smaller resolution or sample count fits. The sample budget limits the color buffer to about 32 MiB. Depth, effects and other renderer allocations use additional memory.
 
@@ -45,3 +45,15 @@ Preferences are saved when closing the panel or switching window mode with a sho
 ## Linux x64
 
 The native Linux launcher passes the selected client size as `BHD_WINDOW_SIZE` in pixels, for example `1920x1080`. The desktop setting starts fullscreen with `BHD_FULLSCREEN=1`. Press F11 to switch modes. The default window is 1280 by 720. Sizes must be between 640 by 360 and 7680 by 4320 with at most 16,777,216 pixels.
+
+
+## Renderer diagnostics
+
+Both x64 clients select Vulkan automatically when built with the shared renderer. Leave these variables unset for normal play.
+
+| Variable | Effect |
+| --- | --- |
+| `BHD_VIDEO=vulkan` | Require Vulkan and report initialization errors. |
+| `BHD_VIDEO=software` | Use the software renderer and platform display. |
+| `BHD_MESHES=cpu` | Draw the scene in software while retaining Vulkan presentation. |
+| `BHD_READBACK=1` | Download the scene before drawing the HUD. Use this to isolate composition issues. |

@@ -14,7 +14,7 @@ OpenBHD is an independent 64-bit C++17 engine and 3D mission editor for *Delta F
 
 All 28 maps load. An automated player has finished Mogadishu Mile. **0 of 27 campaign missions** have been verified against the original game from start to finish. Expect differences in AI, vehicles, scripting and saves.
 
-The client uses a CPU renderer. [LAN co-op](native/COOP.md) supports two to four players running matching OpenBHD builds. Original clients cannot join these sessions.
+The Windows and Linux clients share a Vulkan renderer. Software rendering is available on both platforms. [LAN co-op](native/COOP.md) supports two to four players running matching OpenBHD builds. Original clients cannot join these sessions.
 
 ## Companion projects
 
@@ -22,9 +22,9 @@ The client uses a CPU renderer. [LAN co-op](native/COOP.md) supports two to four
 | --- | --- |
 | [Launcher](https://github.com/OpenBHD/OpenBHD-Launcher) | Start the client, editor or dedicated server from one window. |
 | [Dedicated server](https://github.com/OpenBHD/OpenBHD-Server) | Host two to four remote players. Includes a desktop console, optional RCON and Docker Compose. |
-| [Vulkan renderer](https://github.com/OpenBHD/OpenBHD-Renderer) | Render native Linux meshes or run the original game with the Windows bridge. |
+| [Vulkan renderer](https://github.com/OpenBHD/OpenBHD-Renderer) | Render OpenBHD on Windows and Linux. Includes a separate bridge for the original game. |
 
-Keep these checkouts next to the OpenBHD folder for launcher discovery. The renderer supplies the native Linux Vulkan renderer and the optional Windows bridge for the original game.
+Keep these checkouts next to the OpenBHD folder for launcher discovery. Only the original 32-bit game uses the Windows bridge.
 
 ## Docker and nightly builds
 
@@ -40,13 +40,18 @@ Open **x64 Native Tools Command Prompt for VS 2022** and run
 
 ```bat
 git clone https://github.com/OpenBHD/OpenBHD.git
+git clone https://github.com/OpenBHD/OpenBHD-Renderer.git
 cd OpenBHD
 py -3 -m pip install Pillow
+py -3 native\fetch_vulkan_msvc.py
+set BHD_VULKAN=1
 build.cmd
 dist\native\BHD64.exe
 ```
 
 Select your installed `dfbhd.exe` when prompted. For enhanced graphics, run `dist\native\Enhanced.cmd`.
+
+Run the SDK download once. Keep `SDL3.dll` and `SDL3-LICENSE.txt` beside `BHD64.exe`. For a standalone software build, skip the renderer and SDK downloads and run `set BHD_VULKAN=0` before `build.cmd`.
 
 ## Build on Linux
 
@@ -63,7 +68,7 @@ dist/native/BHD64 --enhanced "$HOME/Games/Delta Force Black Hawk Down" BH13
 
 Replace the example path with your game folder. The x64 client runs directly on Wayland and X11. Use **F** for the map, **F5** to save, **F9** to load and **F11** for fullscreen. The Windows settings and save browser are still separate.
 
-The Linux client uses Vulkan for mesh rendering, depth testing, materials and display. Terrain, water composition and the HUD still run on the CPU. The native client runs without the Windows bridge.
+Both clients keep the scene on the GPU through lighting, reflections, particles, night vision and weapon optics. The CPU prepares visible geometry, terrain samples, wave data and HUD artwork. The native client runs without the Windows bridge.
 
 Set `BHD_MESHES=cpu` to compare software geometry with the same Vulkan display. Set `BHD_VIDEO=software` to bypass Vulkan entirely. For a software build, skip the renderer checkout and run `BHD_VULKAN=0 sh native/build_linux.sh`. Set `BHD_MUTE=1` to silence game audio.
 

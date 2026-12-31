@@ -124,7 +124,8 @@ BMS coverage measures the share of nonempty event rules accepted at load time. A
 
 - [ ] Compare scripted particle timing and opacity with retail. Check target effects through scopes, in water and behind scenery. Add oil slicks and burning debris.
 - [ ] Keep the CPU renderer as a reference. Profile terrain, characters, transparent effects, water and the second scope camera separately.
-- [ ] Connect the native engine to Vulkan. Define ownership of scene geometry, materials, depth, lighting and presentation. The existing 32-bit DXVK bridge cannot consume native scene data directly.
+- [x] Connect Windows and Linux to the shared Vulkan renderer. Keep scene color and depth on the GPU through the foreground and HUD passes.
+- [ ] Move terrain visibility, shadow casting, wave field generation and mesh transforms off the CPU. Measure upload bandwidth on large maps and lower memory use at 4K.
 - [ ] Compare GPU and CPU output before enabling optional filtering, SMAA, HDR lighting, ambient occlusion, bloom and physically based materials.
 - [ ] Review higher resolution models and textures by asset family. Preserve original dimensions, collision, bone weights, attachment points and animation timing.
 

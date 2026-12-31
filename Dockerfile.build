@@ -9,20 +9,22 @@ WORKDIR /build
 COPY --chown=1000:1000 . .
 USER 1000:1000
 
+RUN curl -fsSL --retry 3 https://codeload.github.com/OpenBHD/OpenBHD-Renderer/tar.gz/703ad37d1758faeff8d990b8bdc63185b4e2aa40 -o renderer.tar.gz \
+    && echo '9425ba3892489e5e302759f4f8a1126609c83a3e453c59de151b248dedab4faa  renderer.tar.gz' | sha256sum -c - \
+    && mkdir renderer && tar -xzf renderer.tar.gz --strip-components=1 -C renderer
+ENV OPENBHD_RENDERER=/build/renderer
+
 FROM tools AS client
-RUN MINGW_CXX=x86_64-w64-mingw32-g++-posix sh native/build.sh
+RUN sh native/fetch_sdl_mingw.sh /build/sdl
+RUN MINGW_CXX=x86_64-w64-mingw32-g++-posix SDL3_MINGW=/build/sdl/x86_64-w64-mingw32 BHD_VULKAN=1 sh native/build.sh
 
 FROM client AS win-build
 RUN CXX=x86_64-w64-mingw32-g++-posix sh editor/build.sh \
     && python3 -B editor/package.py release --platform windows
 
 FROM tools AS linux-build
-RUN curl -fsSL --retry 3 https://codeload.github.com/OpenBHD/OpenBHD-Renderer/tar.gz/3d12dd74a5dcd605d7e00b9ceb2b305b88b46aa6 -o renderer.tar.gz \
-    && echo '1fed549e51da9313eb14d4dc146c8881f348ebfd3a61af1b398b91a909b8dca0  renderer.tar.gz' | sha256sum -c - \
-    && mkdir renderer && tar -xzf renderer.tar.gz --strip-components=1 -C renderer
-RUN export OPENBHD_RENDERER="$PWD/renderer" \
-    && BHD_VULKAN=1 sh native/build_linux.sh && sh editor/build.sh
-COPY --from=client --chown=1000:1000 /build/dist/native/BHD64.exe /build/dist/native/
+RUN BHD_VULKAN=1 sh native/build_linux.sh && sh editor/build.sh
+COPY --from=client --chown=1000:1000 /build/dist/native/BHD64.exe /build/dist/native/SDL3.dll /build/dist/native/SDL3-LICENSE.txt /build/dist/native/
 RUN python3 -B editor/package.py release --platform linux
 
 FROM scratch AS linux

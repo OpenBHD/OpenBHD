@@ -61,6 +61,18 @@ class Display {
         return nullptr;
 #endif
     }
+    bool resident() const {
+#ifdef BHD_VULKAN
+        return geometry && geometry->image();
+#else
+        return false;
+#endif
+    }
+    void beginFrame() {
+#ifdef BHD_VULKAN
+        if (geometry) geometry->begin(!option("BHD_READBACK"));
+#endif
+    }
     void resetMeshes() {
 #ifdef BHD_VULKAN
         if (geometry) geometry->reset();
@@ -96,7 +108,7 @@ class Display {
     void present(uint32_t *pixels, int w, int h, bool enhanced) {
 #ifdef BHD_VULKAN
         if (gpu)
-            return gpu->draw(pixels, w, h, enhanced);
+            return gpu->draw(pixels, w, h, enhanced, geometry ? geometry->image() : nullptr);
 #else
         (void)enhanced;
 #endif

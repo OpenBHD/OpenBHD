@@ -25,4 +25,4 @@ Report vulnerabilities [privately](SECURITY.md).
 
 ## Releases
 
-A maintainer can push a version tag such as `v0.1.0` on a tested commit from `master`. Check the commit before creating the tag. Tags cannot be moved or deleted. The release workflow builds both editor packages with the Windows client, generates SHA-256 checksums and publishes through GitHub Actions. Linux uses Wine for the client. Corrections require a new version.
+A maintainer can push a version tag such as `v0.1.0` on a tested commit from `master`. Check the commit before creating the tag. Tags cannot be moved or deleted. The release workflow builds both editor packages with the Windows client, generates SHA-256 checksums and publishes through GitHub Actions. The Linux package includes the native Linux executable and the Windows client for Wine. Corrections require a new version.

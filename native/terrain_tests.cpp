@@ -162,6 +162,13 @@ static void relief() {
     auto shaded = render(true, &shadows);
     assert(shaded != enhanced && depth == enhancedDepth);
     assert(shaded[90 * w + 80] < enhanced[90 * w + 80]);
+    p.setPosture(Posture::Prone);
+    for (int i = 0; i < 4; ++i) p.step(.2, 0, 0, 0);
+    render(true);
+    for (int y = h - 12; y < h; ++y)
+        assert(std::abs(depth[y * w + 80] - (y + .5 - 40.) / (85 * .32)) < 1e-6);
+    p.setPosture(Posture::Standing);
+    for (int i = 0; i < 4; ++i) p.step(.2, 0, 0, 0);
     t.water = 1;
     assert(render(true) == render(false));
 }

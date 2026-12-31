@@ -63,7 +63,7 @@ This reads the original file and checks mission actions against the installed ga
 
 ## Windows
 
-Follow the [Windows build instructions](../README.md#build-on-windows) to compile the game. The executable and Windows startup script are written to `dist/native`. You can also copy the executable and `Enhanced.cmd` to another folder. Keep the original game installed.
+Follow the [Windows build instructions](../README.md#build-on-windows) to compile the game. The executable and Windows startup script are written to `dist/native`. When moving a Vulkan build, copy `BHD64.exe`, `Enhanced.cmd`, `SDL3.dll` and `SDL3-LICENSE.txt` together. Keep the original game installed.
 
 To check the installation or skip the file picker, open PowerShell beside `BHD64.exe` and adjust the game folder below.
 

@@ -146,6 +146,18 @@ class Lamps {
             auto g = r.lighting->gain;
             power = std::clamp(2.25 - (g[0] + g[1] + g[2]), 0., 1.);
         }
+        if (r.pending && r.pending->onDevice()) {
+            for (const auto &light : sources) {
+                auto p = r.camera(light.center);
+                if (p.z <= -light.reach || p.z >= 250 || light.center.z < r.clipHeight) continue;
+                auto attenuated = power;
+                if (r.lighting) attenuated *= 1 - std::clamp(p.z * r.lighting->density, 0., 1.);
+                if (attenuated > 0)
+                    r.pending->light(r, p, light.reach, attenuated, light.width, light.height,
+                                     light.rgb, r.direction(light.axis));
+            }
+            return;
+        }
         if (power > 0 && !sources.empty())
             RenderPool::instance().split(r.h, 24, [&](int first, int last) {
                 for (const auto &light : sources)

@@ -196,6 +196,11 @@ class MissionFx {
             return;
         std::stable_sort(puffs.begin(), puffs.end(),
                          [](auto &a, auto &b) { return a.camera.z > b.camera.z; });
+        if (r.pending && r.pending->onDevice()) {
+            for (const auto &p : puffs)
+                p.sprite->draw(r, p.camera, p.size, p.angle, p.alpha, p.color, p.additive, .3);
+            return;
+        }
         RenderPool::instance().split(r.h, 32, [&](int first, int last) {
             Raster strip = r;
             strip.horizon -= first;

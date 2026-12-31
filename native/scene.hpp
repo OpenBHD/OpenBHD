@@ -61,5 +61,5 @@ class Scene {
 void groundFrame(const Terrain &, const Player &, int, int, uint32_t *, double, double, float *,
                  const WacRuntime::Weather &weather = {}, const Sky *skyMap = nullptr,
                  double elapsed = 0, float *surface = nullptr, bool reflection = false,
-                 const Shadows *shadows = nullptr, bool enhanced = false);
+                 const Shadows *shadows = nullptr, bool enhanced = false, MeshSink *meshes = nullptr);
 } // namespace bhd

@@ -107,6 +107,7 @@ class TerrainDetail {
     double contrast(double u, double v, double footprint) const {
         return empty() ? 0 : filtered(u, v, footprint);
     }
+    const auto &mips() const { return levels; }
     bool empty() const { return levels.empty(); }
     uint32_t shade(uint32_t base, double x, double y, double footprint, double distance) const {
         if (empty() || distance >= 90)

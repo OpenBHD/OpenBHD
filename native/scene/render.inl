@@ -103,10 +103,11 @@ void Scene::draw(const Terrain &t, const Player &p, double pitch, double zoom, i
         mark(&DrawTimes::setup);
         auto wet = d.water.begin(t.water, width, height);
         groundFrame(t, camera, width, height, out, horizon, focal, depth, d.wac.weather, &d.sky,
-                    d.elapsed, wet, false, &d.shadows, d.enhanced);
+                    d.elapsed, wet, false, &d.shadows, d.enhanced, meshes);
         mark(&DrawTimes::ground);
         Raster raster{width, height, focal, horizon, out, depth, eye(camera, t), {f.y, -f.x, 0}, f};
         raster.lighting = &light;
+        raster.pending = meshes;
         raster.sun = raster.direction(unitNormal({d.evening ? -1.12 : .65, -.42, 1}));
         auto &weather = d.wac.weather;
         raster.sunlight =
@@ -206,12 +207,15 @@ void Scene::draw(const Terrain &t, const Player &p, double pitch, double zoom, i
             } else {
                 RenderPool::instance().split(target.w, std::max(64, (target.w + 11) / 12), submitWorld);
             }
+            if (meshes && target.pixels != out && !target.pending) meshes->resolve();
             d.lamps.draw(target, d.events.groupZeroOn);
+            if (meshes) meshes->finishEffects();
         };
         geometry(raster);
         mark(&DrawTimes::geometry);
         if (d.enhanced) {
-            ambientOcclusion(raster);
+            if (!meshes || !meshes->shade(raster))
+                ambientOcclusion(raster);
             mark(&DrawTimes::occlusion);
         }
         d.water.draw(t, camera, raster, d.wac.weather, d.sky, d.elapsed, geometry);
@@ -221,12 +225,19 @@ void Scene::draw(const Terrain &t, const Player &p, double pitch, double zoom, i
         d.fires.draw(raster, d.elapsed, d.events.life);
         d.missionFx.draw(raster, d.elapsed);
         d.effects.draw(raster, d.elapsed);
+        if (meshes) meshes->finishEffects();
         mark(&DrawTimes::effects);
+
         return raster;
     };
     auto render = [&](int width, int height, double lens, uint32_t *out, float *depth) {
-        return d.bank.render(width, height, lens, out, depth, observer ? 0. : d.bankAngle(),
-                             upright);
+        double angle = observer ? 0. : d.bankAngle();
+        if (meshes && std::abs(angle) >= 1.e-6) {
+            meshes->pushCamera();
+            return d.bank.render(width, height, lens, out, depth, angle, upright,
+                [meshes](auto &... args) { meshes->roll(args...); });
+        }
+        return d.bank.render(width, height, lens, out, depth, angle, upright);
     };
     // Match the neutral horizontal span measured at BH00 and TS02.
     // Widescreen adds side coverage. Keep observer and optic lenses
@@ -238,6 +249,7 @@ void Scene::draw(const Terrain &t, const Player &p, double pitch, double zoom, i
     bool gogglesOn = nightVision && !observer;
     auto r = render(w, h, focal * zoom * (gogglesOn && magnifyNight ? NightVision::magnification : 1.), pixels,
                     d.depth.data());
+    if (meshes && skyMask) meshes->resolve();
     if (d.teamDeathmatch && !observer) {
         // A visible squadmate gets a green diamond above the helmet. Test
         // the world depth before the weapon pass clears it.
@@ -253,11 +265,15 @@ void Scene::draw(const Terrain &t, const Player &p, double pitch, double zoom, i
             for (int y = -radius; y <= radius; ++y)
                 for (int x = std::abs(y) - radius; x <= radius - std::abs(y); ++x) {
                     size_t n = size_t(int(center.y) + y) * w + int(center.x) + x;
-                    if (center.z >= d.depth[n])
-                        pixels[n] = std::abs(x) + std::abs(y) == radius ? 0x183016 : 0x76ed54;
+                    uint32_t rgb = std::abs(x) + std::abs(y) == radius ? 0x183016 : 0x76ed54;
+                    if (meshes && meshes->onDevice())
+                        r.spritePixel(int(center.x) + x, int(center.y) + y, center.z, rgb);
+                    else if (center.z >= d.depth[n])
+                        pixels[n] = rgb;
                 }
         }
     }
+    if (meshes) meshes->finishEffects();
     profile = nullptr; // Keep secondary optics in the remaining foreground time.
     // Save world visibility before the weapon pass reuses the depth buffer.
     // Overlays and particles can still cover pixels in this diagnostic mask.
@@ -266,198 +282,222 @@ void Scene::draw(const Terrain &t, const Player &p, double pitch, double zoom, i
         std::transform(d.depth.begin(), d.depth.end(), skyMask->begin(),
                        [](float depth) -> uint8_t { return depth == 0 ? 255 : 0; });
     }
-    if (gogglesOn)
-        d.night.remember(d.depth, w, h);
-    // Finish after the weapon and optic passes, before the caller composites the HUD.
-    struct Intensifier {
-        uint32_t *frame;
-        Data &data;
-        ~Intensifier() {
-            if (frame)
-                data.night.finish(frame, data.depth);
-        }
-    } goggles{gogglesOn ? pixels : nullptr, d};
-    if (observer)
+    if (observer) {
+        if (meshes && !meshes->direct()) meshes->resolve();
         return;
-    // In the paired goggles captures the near rig retains highlights
-    // lost when dark weapon texels are rounded to whole scene values.
-    Lighting nearLight = light;
-    if (gogglesOn) {
-        for (auto &gain : nearLight.gain)
-            gain = std::max(gain, .075);
-        r.lighting = &nearLight;
     }
-    auto held = [&](const HandPose &hands, const std::vector<Triangle> &model, auto project,
-                    bool mountedFifty = false) {
-        // Inverse transpose of the arm and receiver transforms. ADS can
-        // scale the lens plane without scaling the barrel axis.
-        auto basis = [](auto project) {
-            auto origin = project(Vertex{});
-            auto x = project(Vertex{1, 0, 0}) - origin, y = project(Vertex{0, 1, 0}) - origin,
-                 z = project(Vertex{0, 0, 1}) - origin;
-            double det = dot(x, cross(y, z));
-            double scale = std::abs(det) > 1e-10 ? 1 / det : 0.;
-            return std::array<Vertex, 3>{cross(y, z) * scale, cross(z, x) * scale,
-                                         cross(x, y) * scale};
-        };
-        auto arms = basis(project);
-        std::vector<std::array<Vertex, 3>> bones;
-        if (d.enhanced)
-            for (size_t i = 0; i < hands.bones.size(); ++i)
-                bones.push_back(basis([&](Vertex v) { return project(hands.project(v, i)); }));
-        // Classic mounted lighting changes gain for each triangle.
-        auto hardware = mountedFifty && !d.enhanced ? nullptr : meshes;
-        auto submitHeld = [&](int first, int last) {
-            Raster pass = r;
-            pass.sink = hardware;
-            pass.leftBound = first;
-            pass.rightBound = last;
-            // The .50 uses the arm skeleton for recoil. The standard rifle
-            // sleeves cross the camera behind its spade grips and are absent
-            // from the retail mounted view.
-            if (!mountedFifty)
-                for (const auto &tri : hands.mesh)
-                    pass.triangle(project(tri.a), project(tri.b), project(tri.c), tri, &arms);
-            Lighting receiver = *r.lighting;
-            for (const auto &tri : model) {
-                // The mounted receiver gets more skylight on its top planes
-                // than on the vertical sight guards. Enhanced materials
-                // already evaluate directional light in the rasterizer.
-                if (mountedFifty && !d.enhanced) {
-                    auto n = unitNormal(tri.normals[0] + tri.normals[1] + tri.normals[2]);
-                    double diffuse = .62 + .82 * std::max(0., n.y);
-                    for (int i = 0; i < 3; ++i)
-                        receiver.gain[i] = r.lighting->gain[i] * diffuse;
-                    pass.lighting = &receiver;
-                }
-                auto gun = [&](Vertex v) { return project(hands.project(v, tri.object)); };
-                pass.triangle(gun(tri.a), gun(tri.b), gun(tri.c), tri,
-                              d.enhanced ? &bones.at(tri.object) : nullptr);
-            }
-        };
-        if (hardware) {
-            submitHeld(0, w);
-            hardware->flush(r);
-        } else {
-            RenderPool::instance().split(w, std::max(48, (w + 23) / 24), submitHeld);
+    bool gpuNight = gogglesOn && !skyMask && meshes && meshes->onDevice();
+    if (gpuNight) meshes->night(true);
+    else if (gogglesOn) d.night.remember(d.depth, w, h);
+    auto foreground = [&] {
+        // In the paired goggles captures the near rig retains highlights
+        // lost when dark weapon texels are rounded to whole scene values.
+        Lighting nearLight = light;
+        if (gogglesOn) {
+            for (auto &gain : nearLight.gain)
+                gain = std::max(gain, .075);
+            r.lighting = &nearLight;
         }
-        d.effects.local(r, d.elapsed, [&](Vertex v) { return project(hands.project(v)); });
-    };
-    if (d.ride.armed()) {
-        r.focal = h * (2. / 3.) * zoom;
-        if (d.fifty) {
-            auto hands = d.mounted.sample(d.elapsed, 0, d.elapsed - d.fired);
-            auto project = [&](Vertex v) {
-                auto at = hands.local(v);
-                constexpr double pitch = .012;
-                double y = .608 - at.y, z = at.z - .27;
-                return Vertex{at.x, y * std::cos(pitch) + z * std::sin(pitch),
-                              z * std::cos(pitch) - y * std::sin(pitch)};
+        bool cpuSight = false;
+        auto held = [&](const HandPose &hands, const std::vector<Triangle> &model, auto project,
+                        bool mountedFifty = false) {
+            // Inverse transpose of the arm and receiver transforms. ADS can
+            // scale the lens plane without scaling the barrel axis.
+            auto basis = [](auto project) {
+                auto origin = project(Vertex{});
+                auto x = project(Vertex{1, 0, 0}) - origin, y = project(Vertex{0, 1, 0}) - origin,
+                     z = project(Vertex{0, 0, 1}) - origin;
+                double det = dot(x, cross(y, z));
+                double scale = std::abs(det) > 1e-10 ? 1 / det : 0.;
+                return std::array<Vertex, 3>{cross(y, z) * scale, cross(z, x) * scale,
+                                             cross(x, y) * scale};
             };
-            std::fill(d.depth.begin(), d.depth.end(), 0.f);
+            auto arms = basis(project);
+            std::vector<std::array<Vertex, 3>> bones;
+            if (d.enhanced)
+                for (size_t i = 0; i < hands.bones.size(); ++i)
+                    bones.push_back(basis([&](Vertex v) { return project(hands.project(v, i)); }));
+            auto hardware = meshes;
+            auto submitHeld = [&](int first, int last) {
+                Raster pass = r;
+                pass.sink = hardware;
+                pass.leftBound = first;
+                pass.rightBound = last;
+                // The .50 uses the arm skeleton for recoil. The standard rifle
+                // sleeves cross the camera behind its spade grips and are absent
+                // from the retail mounted view.
+                if (!mountedFifty)
+                    for (const auto &tri : hands.mesh)
+                        pass.triangle(project(tri.a), project(tri.b), project(tri.c), tri, &arms);
+                Lighting receiver = *r.lighting;
+                for (const auto &tri : model) {
+                    // The mounted receiver gets more skylight on its top planes
+                    // than on the vertical sight guards. Enhanced materials
+                    // already evaluate directional light in the rasterizer.
+                    if (mountedFifty && !d.enhanced) {
+                        auto n = unitNormal(tri.normals[0] + tri.normals[1] + tri.normals[2]);
+                        double diffuse = .62 + .82 * std::max(0., n.y);
+                        for (int i = 0; i < 3; ++i)
+                            receiver.gain[i] = r.lighting->gain[i] * diffuse;
+                        if (hardware) pass.receiverGain = float(diffuse);
+                        else pass.lighting = &receiver;
+                    }
+                    auto gun = [&](Vertex v) { return project(hands.project(v, tri.object)); };
+                    pass.triangle(gun(tri.a), gun(tri.b), gun(tri.c), tri,
+                                  d.enhanced ? &bones.at(tri.object) : nullptr);
+                }
+            };
+            if (hardware) {
+                submitHeld(0, w);
+                hardware->flush(r);
+            } else {
+                RenderPool::instance().split(w, std::max(48, (w + 23) / 24), submitHeld);
+            }
+            if (meshes && (cpuSight || skyMask)) meshes->resolve();
+            d.effects.local(r, d.elapsed, [&](Vertex v) { return project(hands.project(v)); });
+            if (meshes) meshes->finishEffects();
+        };
+        if (d.ride.armed()) {
+            r.focal = h * (2. / 3.) * zoom;
+            if (d.fifty) {
+                auto hands = d.mounted.sample(d.elapsed, 0, d.elapsed - d.fired);
+                auto project = [&](Vertex v) {
+                    auto at = hands.local(v);
+                    constexpr double pitch = .012;
+                    double y = .608 - at.y, z = at.z - .27;
+                    return Vertex{at.x, y * std::cos(pitch) + z * std::sin(pitch),
+                                  z * std::cos(pitch) - y * std::sin(pitch)};
+                };
+                if (meshes) meshes->foreground();
+                std::fill(d.depth.begin(), d.depth.end(), 0.f);
+                r.horizon = h * .5;
+                // Fit the receiver screws, charging handle and sight posts
+                // in the 1024 x 768 Besieged reference. Keep world FOV separate.
+                r.focal = h * (600. / 768.) * zoom;
+                held(hands, d.gun, project, true);
+                return;
+            }
+            auto project = [&](Vertex v) {
+                v = v - d.ride.camera;
+                return Vertex{v.x, -v.y, v.z};
+            };
             r.horizon = h * .5;
-            // Fit the receiver screws, charging handle and sight posts
-            // in the 1024 x 768 Besieged reference. Keep world FOV separate.
-            r.focal = h * (600. / 768.) * zoom;
-            held(hands, d.gun, project, true);
+            auto mounted = r;
+            mounted.sink = meshes;
+            for (const auto &tri : d.gun)
+                mounted.triangle(project(tri.a), project(tri.b), project(tri.c), tri);
+            if (meshes)
+                meshes->flush(mounted);
+            if (meshes && skyMask) meshes->resolve();
+            d.effects.local(r, d.elapsed, project);
+            if (meshes) meshes->finishEffects();
             return;
         }
-        auto project = [&](Vertex v) {
-            v = v - d.ride.camera;
-            return Vertex{v.x, -v.y, v.z};
-        };
+        // First-person geometry has a separate depth buffer and fixed lens.
+        if (meshes) meshes->foreground();
+        std::fill(d.depth.begin(), d.depth.end(), 0.f);
         r.horizon = h * .5;
-        auto mounted = r;
-        mounted.sink = meshes;
-        for (const auto &tri : d.gun)
-            mounted.triangle(project(tri.a), project(tri.b), project(tri.c), tri);
-        if (meshes)
-            meshes->flush(mounted);
-        d.effects.local(r, d.elapsed, project);
-        return;
-    }
-    // First-person geometry has a separate depth buffer and fixed lens.
-    std::fill(d.depth.begin(), d.depth.end(), 0.f);
-    r.horizon = h * .5;
-    r.focal = h * .83;
-    if (d.selected != Slot::Primary) {
-        bool pack = d.selected == Slot::Charge;
-        auto hands =
-            (pack ? d.chargeHands : d.triggerHands).sample(d.elapsed, 0, d.elapsed - d.used);
-        auto project = [&](Vertex v) {
-            return Vertex{v.x + (pack ? .145 : .035), (pack ? 1.85 : 1.84) - v.y, v.z};
-        };
-        held(hands, pack ? d.charge : d.trigger, project);
-        return;
-    }
-    auto center = r.project(pose.center);
-    double radius = r.focal * pose.radius * .94;
-    int extent = int(std::ceil(radius)), size = 2 * extent + 1;
-    if (pose.power == 1 && aim >= .7) {
-        // The reflex sight transmits the original view at unity scale.
-        d.lens.resize(size_t(size) * size);
+        r.focal = h * .83;
+        if (d.selected != Slot::Primary) {
+            bool pack = d.selected == Slot::Charge;
+            auto hands =
+                (pack ? d.chargeHands : d.triggerHands).sample(d.elapsed, 0, d.elapsed - d.used);
+            auto project = [&](Vertex v) {
+                return Vertex{v.x + (pack ? .145 : .035), (pack ? 1.85 : 1.84) - v.y, v.z};
+            };
+            held(hands, pack ? d.charge : d.trigger, project);
+            return;
+        }
+        auto center = r.project(pose.center);
+        double radius = r.focal * pose.radius * .94;
+        int extent = int(std::ceil(radius)), size = 2 * extent + 1;
+        bool deviceSight = meshes && meshes->onDevice() && aim >= .7 && pose.power >= 1;
+        cpuSight = !deviceSight && aim >= .7 && pose.power >= 1;
+        if (deviceSight && pose.power == 1)
+            meshes->rememberSight();
+        if (cpuSight && pose.power == 1) {
+            // The reflex sight transmits the original view at unity scale.
+            d.lens.resize(size_t(size) * size);
+            for (int j = -extent; j <= extent; ++j)
+                for (int i = -extent; i <= extent; ++i) {
+                    int x = int(center.x) + i, y = int(center.y) + j;
+                    if (x >= 0 && x < w && y >= 0 && y < h)
+                        d.lens[(j + extent) * size + i + extent] = pixels[y * w + x];
+                }
+        }
+        auto hands = d.hands.sample(d.elapsed, reload, d.elapsed - d.fired);
+        // Lock the optical axis to the animated receiver during ADS. Apply
+        // the same inverse to arms, sights, magazine, belt and gun sockets.
+        if (aim > 0 && !reload)
+            hands.idle = hands.bones[37];
+        Vertex frame{};
+        if (reload > 0) {
+            // Keep the magazine well in frame as the off hand leaves the
+            // handguard. Preserve all relative motion of the wrist and gun.
+            auto receiver = pose.project(hands.local(hands.project(hands.bind[37].pivot)));
+            double blend = std::clamp(6 * std::min(reload, 1 - reload), 0., 1.);
+            frame = (Vertex{.068, .076, .425} - receiver) * (blend * blend * (3 - 2 * blend));
+            // Keep the camera behind the shoulder on the G3 charging stroke.
+            frame.x = std::min(0., frame.x);
+            frame.y = std::max(-.055, frame.y);
+        }
+        if (!p.carrier && t.water > 0 && p.z < t.water - 1.) {
+            double swimming = std::clamp((t.water - p.z - 1.) / .35, 0., 1.) * (1 - aim);
+            frame.y += swimming * (.062 + .009 * std::sin(d.elapsed * 4.));
+        }
+        auto project = [&](Vertex v) { return pose.project(hands.local(v)) + frame; };
+        held(hands, d.weapon, project);
+        if (t.water > 0 && eye(camera, t).z <= t.water) {
+            // The near weapon remains visible through a short column of water.
+            auto fog = light.shade(0x31676b, 3);
+            if (meshes && meshes->onDevice()) {
+                meshes->submerge(r, 0, fog, nullptr);
+                return;
+            }
+            for (size_t i = 0; i < d.depth.size(); ++i)
+                if (d.depth[i] > 0)
+                    pixels[i] = sky::mix(pixels[i], fog, 94);
+            return;
+        }
+        if (pose.power < 1 || aim < .7)
+            return;
+        if (pose.power > 1) {
+            d.lens.resize(size_t(size) * size);
+            d.lensDepth.assign(d.lens.size(), 0);
+            if (deviceSight) meshes->pushCamera();
+            auto lens = render(size, size, focal * pose.power, d.lens.data(), d.lensDepth.data());
+            if (deviceSight) {
+                meshes->optic(&lens, int(center.x), int(center.y), float(radius), 0);
+                return;
+            }
+            lens.resolve();
+        } else if (deviceSight) {
+            meshes->optic(nullptr, int(center.x), int(center.y), float(radius), float(std::max(2., h * .003)));
+            return;
+        }
+        // The sight housing remains part of the weapon pass. The interior uses
+        // the forward camera, with a second projection only on magnified optics.
         for (int j = -extent; j <= extent; ++j)
             for (int i = -extent; i <= extent; ++i) {
                 int x = int(center.x) + i, y = int(center.y) + j;
-                if (x >= 0 && x < w && y >= 0 && y < h)
-                    d.lens[(j + extent) * size + i + extent] = pixels[y * w + x];
+                if (x < 0 || x >= w || y < 0 || y >= h || i * i + j * j > radius * radius)
+                    continue;
+                auto &pixel = pixels[y * w + x];
+                pixel = d.lens[(j + extent) * size + i + extent];
+                if (pose.power > 1) {
+                    if (gogglesOn) {
+                        d.night.sky[y * w + x] = d.lensDepth[(j + extent) * size + i + extent] == 0;
+                        d.depth[y * w + x] = 0;
+                    }
+                    if (i == 0 || j == 0)
+                        pixel = 0x191a18;
+                } else if (i * i + j * j <= std::max(2., h * .003) * std::max(2., h * .003))
+                    pixel = 0xf42213;
             }
-    }
-    auto hands = d.hands.sample(d.elapsed, reload, d.elapsed - d.fired);
-    // Lock the optical axis to the animated receiver during ADS. Apply
-    // the same inverse to arms, sights, magazine, belt and gun sockets.
-    if (aim > 0 && !reload)
-        hands.idle = hands.bones[37];
-    Vertex frame{};
-    if (reload > 0) {
-        // Keep the magazine well in frame as the off hand leaves the
-        // handguard. Preserve all relative motion of the wrist and gun.
-        auto receiver = pose.project(hands.local(hands.project(hands.bind[37].pivot)));
-        double blend = std::clamp(6 * std::min(reload, 1 - reload), 0., 1.);
-        frame = (Vertex{.068, .076, .425} - receiver) * (blend * blend * (3 - 2 * blend));
-        // Keep the camera behind the shoulder on the G3 charging stroke.
-        frame.x = std::min(0., frame.x);
-        frame.y = std::max(-.055, frame.y);
-    }
-    if (!p.carrier && t.water > 0 && p.z < t.water - 1.) {
-        double swimming = std::clamp((t.water - p.z - 1.) / .35, 0., 1.) * (1 - aim);
-        frame.y += swimming * (.062 + .009 * std::sin(d.elapsed * 4.));
-    }
-    auto project = [&](Vertex v) { return pose.project(hands.local(v)) + frame; };
-    held(hands, d.weapon, project);
-    if (t.water > 0 && eye(camera, t).z <= t.water) {
-        // The near weapon remains visible through a short column of water.
-        auto fog = light.shade(0x31676b, 3);
-        for (size_t i = 0; i < d.depth.size(); ++i)
-            if (d.depth[i] > 0)
-                pixels[i] = sky::mix(pixels[i], fog, 94);
-        return;
-    }
-    if (pose.power < 1 || aim < .7)
-        return;
-    if (pose.power > 1) {
-        d.lens.resize(size_t(size) * size);
-        d.lensDepth.assign(d.lens.size(), 0);
-        render(size, size, focal * pose.power, d.lens.data(), d.lensDepth.data());
-    }
-    // The sight housing remains part of the weapon pass. The interior uses
-    // the forward camera, with a second projection only on magnified optics.
-    for (int j = -extent; j <= extent; ++j)
-        for (int i = -extent; i <= extent; ++i) {
-            int x = int(center.x) + i, y = int(center.y) + j;
-            if (x < 0 || x >= w || y < 0 || y >= h || i * i + j * j > radius * radius)
-                continue;
-            auto &pixel = pixels[y * w + x];
-            pixel = d.lens[(j + extent) * size + i + extent];
-            if (pose.power > 1) {
-                if (gogglesOn) {
-                    d.night.sky[y * w + x] = d.lensDepth[(j + extent) * size + i + extent] == 0;
-                    d.depth[y * w + x] = 0;
-                }
-                if (i == 0 || j == 0)
-                    pixel = 0x191a18;
-            } else if (i * i + j * j <= std::max(2., h * .003) * std::max(2., h * .003))
-                pixel = 0xf42213;
-        }
+    };
+    foreground();
+    if (gpuNight) meshes->night(false);
+    else if (gogglesOn) d.night.finish(pixels, d.depth);
+    if (meshes && !meshes->direct()) meshes->resolve();
 }
 } // namespace bhd

@@ -18,7 +18,7 @@ uint32_t mix(uint32_t a, uint32_t b, double f) {
 void groundFrame(const Terrain &t, const Player &p, int w, int h, uint32_t *dst, double horizon,
                  double focal, float *depth, const WacRuntime::Weather &weather, const Sky *skyMap,
                  double elapsed, float *surface, bool reflection, const Shadows *shadows,
-                 bool enhanced) {
+                 bool enhanced, MeshSink *meshes) {
     auto color = [](const WacRuntime::Color &rgb, uint32_t fallback) {
         if (rgb[0] < 0)
             return fallback;
@@ -53,19 +53,26 @@ void groundFrame(const Terrain &t, const Player &p, int w, int h, uint32_t *dst,
     bool underwater = !reflection && t.water > 0 && eye <= t.water;
     const double rad = p.heading * 0.017453292519943295;
     const double east = std::sin(rad), north = std::cos(rad);
-    for (int y = 0; y < h; ++y)
-        std::fill_n(dst + y * w, w,
-                    y + .5 >= horizon && weather.fogDistance > 0 && weather.fog[0] >= 0
-                        ? haze
-                        : mix(sky, band, std::clamp(1. - (horizon - y) / (h * .65), 0., 1.)));
-    if (skyMap)
-        skyMap->draw(dst, w, h, p, horizon, focal, weather, elapsed);
+    GroundPixel *field = meshes ? meshes->landscape(skyMap, w, h, p, horizon, focal, weather, elapsed)
+                                : nullptr;
+    if (!field) {
+        for (int y = 0; y < h; ++y)
+            std::fill_n(dst + y * w, w,
+                        y + .5 >= horizon && weather.fogDistance > 0 && weather.fog[0] >= 0
+                            ? haze
+                            : mix(sky, band, std::clamp(1. - (horizon - y) / (h * .65), 0., 1.)));
+        if (skyMap)
+            skyMap->draw(dst, w, h, p, horizon, focal, weather, elapsed);
+    }
+    // A prone camera can see ground closer than the first 65 cm step.
+    // Anchor that interval to the ground directly under the eye.
+    double origin = underwater ? t.height(p.x, p.y) : t.surface(p.x, p.y);
     RenderPool::instance().split(w, 32, [&](int first, int last) {
         for (int i = first; i < last; ++i) {
             const double side = (i + .5 - w * .5) / focal;
             const double dx = east + side * north, dy = north - side * east;
             int ceiling = h;
-            double previousHeight = eye, previousDistance = 0;
+            double previousHeight = origin, previousDistance = 0;
             for (double d = .65; d < 1250 && ceiling > 0; d += .18 + d * .014) {
                 double x = p.x + dx * d, y = p.y + dy * d;
                 double z = underwater ? t.height(x, y) : t.surface(x, y);
@@ -87,7 +94,9 @@ void groundFrame(const Terrain &t, const Player &p, int w, int h, uint32_t *dst,
                 double slope = t.height(x - .7, y + .7) - z;
                 double shadow = std::clamp(.055 + slope * .42, 0., .52);
                 uint32_t rgb = 0;
-                if (!relief) {
+                if (field && !relief)
+                    rgb = wet ? water : t.color(x, y);
+                else if (!relief) {
                     auto base = mix(wet ? water : t.color(x, y), 0x1d2631, shadow);
                     // The close-ground fit overexposes distant valleys in
                     // airborne views. Ease back to the existing far shading.
@@ -103,53 +112,64 @@ void groundFrame(const Terrain &t, const Player &p, int w, int h, uint32_t *dst,
                 uint32_t previous = 0;
                 while (ceiling > top) {
                     int pos = (--ceiling) * w + i;
-                    dst[pos] = rgb;
+                    if (!field) dst[pos] = rgb;
                     double at = d, angle = 0;
-                    if ((continuous || relief) && d > .65) {
+                    if (continuous || relief) {
                         // Intersect the pixel ray with this height interval. Using a
                         // single sample for the entire span smears near road edges.
                         double incline = rise / step;
                         angle = (ceiling + .5 - horizon) / focal + incline;
                         at = angle > 1.e-6
-                                 ? std::clamp((eye - z + d * incline) / angle, d - step, d)
+                                 ? std::clamp((eye - z + d * incline) / angle, std::max(.035, d - step), d)
                                  : d;
                     }
+                    double footprint = 0;
                     if (relief) {
                         double u = p.x + dx * at, v = p.y + dy * at;
                         // Estimate the ground footprint from the depth derivative.
-                        double footprint = at / (focal * std::clamp(angle, .001, 1.));
+                        footprint = at / (focal * std::clamp(angle, .001, 1.));
                         // Keep color samples closer than a quarter of a road texel.
                         // Reuse the underlying tint for sub-centimetre pixel spans.
                         if (at - lastAt >= .035) {
                             previous = t.color(u, v);
                             lastAt = at;
                         }
-                        uint32_t base;
-                        if (enhanced)
-                            base = material->shade(previous, u, v, footprint, at);
-                        else {
-                            double repeat = t.detailRepeat;
-                            double contrast =
-                                material->contrast(u / repeat, -v / repeat, footprint / repeat);
-                            double gain = 1. + contrast * std::clamp((45. - at) / 15., 0., 1.);
-                            auto channel = [&](int shift) {
-                                return uint32_t(std::clamp(((previous >> shift) & 255) * gain + .5,
-                                                           0., 255.))
-                                       << shift;
-                            };
-                            base = channel(16) | channel(8) | channel(0);
+                        if (!field) {
+                            uint32_t base;
+                            if (enhanced)
+                                base = material->shade(previous, u, v, footprint, at);
+                            else {
+                                double repeat = t.detailRepeat;
+                                double contrast =
+                                    material->contrast(u / repeat, -v / repeat, footprint / repeat);
+                                double gain = 1. + contrast * std::clamp((45. - at) / 15., 0., 1.);
+                                auto channel = [&](int shift) {
+                                    return uint32_t(std::clamp(((previous >> shift) & 255) * gain + .5,
+                                                               0., 255.))
+                                           << shift;
+                                };
+                                base = channel(16) | channel(8) | channel(0);
+                            }
+                            dst[pos] = land.shade(mix(base, 0x1d2631, shadow), at);
                         }
-                        dst[pos] = land.shade(mix(base, 0x1d2631, shadow), at);
                     }
+                    double shade = 0;
                     if (shadows && !wet && d < 80) {
                         double shadowAt = at;
                         if (!continuous && ceiling > horizon && eye > z)
                             shadowAt = std::clamp((eye - z) * focal / (ceiling + .5 - horizon),
                                                   d - .18 - d * .014, d);
-                        double shade =
+                        shade =
                             shadows->shade({p.x + dx * shadowAt, p.y + dy * shadowAt, z});
-                        if (shade > 0)
+                        if (!field && shade > 0)
                             dst[pos] = mix(dst[pos], 0x060a12, shade);
+                    }
+                    if (field) {
+                        uint32_t flags = 16u | unsigned(wet) | (unsigned(relief) << 1) |
+                                         (unsigned(enhanced) << 2) | (unsigned(classic) << 3);
+                        field[pos] = {((relief ? previous : rgb) & 0xffffffu) | (flags << 24),
+                                      float(relief ? at : d), float(footprint),
+                                      uint32_t(shadow * 65535 + .5) | (uint32_t(shade * 65535 + .5) << 16)};
                     }
                     // Keep continuous terrain depth for screen-space normals.
                     double inverse = 1. / (continuous ? at : d);
@@ -164,6 +184,9 @@ void groundFrame(const Terrain &t, const Player &p, int w, int h, uint32_t *dst,
             }
         }
     });
+    if (field)
+        meshes->terrain(light, land, enhanced ? 24. : t.detailRepeat, focal,
+                        p.x, p.y, east, north, material);
 }
 void landscape(const Terrain &t, const Player &p, int w, int h, uint32_t *dst) {
     groundFrame(t, p, w, h, dst, h * .41, h * .84, nullptr);

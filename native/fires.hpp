@@ -84,6 +84,10 @@ class Fires {
     void draw(const Raster &r, double elapsed, const Lifecycle &life) const {
         if (barrels.empty())
             return;
+        if (r.pending && r.pending->onDevice()) {
+            drawRows(r, r.h, elapsed, life);
+            return;
+        }
         RenderPool::instance().split(r.h, 32, [&](int first, int last) {
             // Shift the projection along with the row bases. The scope and
             // main pass use identical world positions and particle ages.
@@ -116,7 +120,11 @@ class Fires {
             double time = elapsed + b.id * .731;
             double flicker = 1 + .10 * std::sin(17 * time) + .06 * std::sin(29 * time);
             // The light is above the open rim, at local height 1.709 m.
-            pool(r, p - Vertex{0, 1.709, 0}, b, flicker * alpha);
+            auto center = p - Vertex{0, 1.709, 0};
+            if (r.pending && r.pending->onDevice())
+                r.pending->light(r, center, b.radius, flicker * alpha, 0, 0, b.color, {});
+            else
+                pool(r, center, b, flicker * alpha);
             double scale = b.large ? 1. : .63;
             auto particle = [&](const Impact::Sprite &tex, Vertex v, double size, double angle,
                                 double opacity, bool additive) {

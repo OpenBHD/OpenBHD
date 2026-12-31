@@ -49,6 +49,7 @@
         map = std::move(next);
         info = std::move(details);
         terrain = std::move(groundData);
+        resetMeshes();
         static_cast<Session &>(*this) = std::move(session);
         history = std::move(restored);
         usedSaves = slot.number;

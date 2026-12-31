@@ -45,6 +45,12 @@ class Impact {
             double radius = .71 * size;
             if (c.x + radius < 0 || c.x - radius >= r.w || c.y + radius < 0 || c.y - radius >= r.h)
                 return;
+            if (r.pending && r.pending->onDevice()) {
+                r.pending->sprite({rgba.data(), w, h, float(c.x), float(c.y), float(c.z),
+                                   float(cs), float(sn), float(size), float(opacity),
+                                   float(softness), tint, add});
+                return;
+            }
             int right = int(std::min(double(r.w - 1), c.x + radius));
             int bottom = int(std::min(double(r.h - 1), c.y + radius));
             for (int y = int(std::max(0., c.y - radius)); y <= bottom; ++y) {

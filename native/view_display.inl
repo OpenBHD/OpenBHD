@@ -118,7 +118,7 @@
                            to_string(options.sensitivity) + "%",
                            options.magnifyNight ? "Classic   1.764x" : "Normal view   1x", sampling, ""};
         const char *names[] = {"Window mode", "Render resolution", "Mouse input", "Sensitivity",
-                               "Night vision", "CPU supersampling", "Return to game"};
+                               "Night vision", "Supersampling", "Return to game"};
         for (int i = 0; i < 7; ++i) {
             int row = y + 48 + 36 * i;
             fill(dc, {x + 16, row, x + 468, row + 34}, i == settingRow ? edge : RGB(44, 48, 37));
