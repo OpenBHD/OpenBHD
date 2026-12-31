@@ -1,6 +1,7 @@
 #pragma once
 #include "runtime.hpp"
 #include <climits>
+#include <charconv>
 #include <algorithm>
 #include <SDL3/SDL.h>
 #ifdef BHD_VULKAN
@@ -31,7 +32,20 @@ class Display {
     std::unique_ptr<obhd::Presenter> gpu;
 #endif
     void open(SDL_WindowFlags flags) {
-        handle.reset(SDL_CreateWindow("OpenBHD", 1280, 720, flags | SDL_WINDOW_RESIZABLE));
+        int width = 1280, height = 720;
+        if (const char *size = SDL_getenv("BHD_WINDOW_SIZE")) {
+            const char *end = size + std::char_traits<char>::length(size);
+            auto x = std::from_chars(size, end, width);
+            if (x.ec != std::errc{} || x.ptr == end || *x.ptr != 'x')
+                throw std::runtime_error("Expected BHD_WINDOW_SIZE in WIDTHxHEIGHT format");
+            auto y = std::from_chars(x.ptr + 1, end, height);
+            if (y.ec != std::errc{} || y.ptr != end || width < 640 || width > 7680 || height < 360 ||
+                height > 4320 || width * height > 16777216)
+                throw std::runtime_error("Invalid BHD_WINDOW_SIZE");
+        }
+        if (option("BHD_FULLSCREEN"))
+            flags |= SDL_WINDOW_FULLSCREEN;
+        handle.reset(SDL_CreateWindow("OpenBHD", width, height, flags | SDL_WINDOW_RESIZABLE));
         if (!handle)
             throw std::runtime_error(SDL_GetError());
         SDL_SetWindowMinimumSize(handle.get(), 640, 360);

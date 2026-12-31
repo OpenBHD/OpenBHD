@@ -41,3 +41,7 @@ Press **N** to toggle goggles. **Classic** retains the 1.764x world magnificatio
 ## Reset
 
 Preferences are saved when closing the panel or switching window mode with a shortcut. To restore defaults, close the game and remove `%LOCALAPPDATA%\OpenBHD-display.ini` from the current Windows profile or Wine prefix. The client uses its defaults if this file is missing.
+
+## Linux x64
+
+The native Linux launcher passes the selected client size as `BHD_WINDOW_SIZE` in pixels, for example `1920x1080`. The desktop setting starts fullscreen with `BHD_FULLSCREEN=1`. Press F11 to switch modes. The default window is 1280 by 720. Sizes must be between 640 by 360 and 7680 by 4320 with at most 16,777,216 pixels.

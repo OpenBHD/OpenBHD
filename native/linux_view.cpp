@@ -160,7 +160,7 @@ int view(const fs::path &root, const std::vector<std::string> &codes, size_t ini
     std::vector<uint32_t> pixels;
     std::string notice;
     Uint64 expires = 0, last = 0;
-    bool full = false, mapView = false, held = false, pressed = false, sight = false;
+    bool full = option("BHD_FULLSCREEN"), mapView = false, held = false, pressed = false, sight = false;
     auto capture = [&] {
         SDL_SetWindowRelativeMouseMode(window, !mapView && SDL_GetKeyboardFocus() == window);
     };
