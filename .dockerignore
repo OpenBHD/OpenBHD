@@ -5,6 +5,7 @@ editor/**
 !editor/*.py
 !editor/*.cpp
 !editor/*.hpp
+!editor/*.inl
 !editor/*.md
 !editor/web/
 editor/web/**
