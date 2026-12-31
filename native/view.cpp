@@ -6,6 +6,7 @@
 #include "dialogue.hpp"
 #include "gunfire.hpp"
 #include "hud.hpp"
+#include "display_options.hpp"
 #include "debrief.hpp"
 #include "runtime.hpp"
 #include "playtest.hpp"
@@ -233,6 +234,7 @@ struct Viewer : Session {
     std::vector<uint32_t> pixels;
 
 #include "view_cinematics.inl"
+#include "view_display.inl"
 
     Viewer(const std::filesystem::path &dir, const std::vector<string> &names, size_t i,
            const Playtest *source, coop::Match *network)
@@ -297,24 +299,36 @@ struct Viewer : Session {
             rifle.release();
     }
     void captureMouse() {
-        if (preview && GetFocus() == window && !IsIconic(window))
+        if (!hasFocus() || watching) return;
+        if (preview)
             narration.pause(false);
-        if (playback.active || saves || !preview || !player.alive || scene.missionEvents().result != EventRuntime::Result::Running || GetFocus() != window || IsIconic(window) || !width || !height)
+        if (playback.active || saves || !preview || !player.alive || scene.missionEvents().result != EventRuntime::Result::Running || !width || !height)
             return;
         RECT r{};
         GetClientRect(window, &r);
         MapWindowPoints(window, nullptr, reinterpret_cast<POINT *>(&r), 2);
-        if (!captured)
+        if (!ClipCursor(&r)) {
+            captured = false;
+            return;
+        }
+        if (!captured && cursorMode())
             SetCursorPos(r.left + width / 2, r.top + height / 2);
         dialogue.pause(false);
         captured = true;
-        ClipCursor(&r);
+
         SetCursor(nullptr);
+    }
+    bool cursorMode() const { return !raw || !options.rawInput || absoluteMouse; }
+    void cursorLook() {
+        if (!captured || !hasFocus() || !cursorMode()) return;
+        POINT c{width / 2, height / 2}, p{};
+        if (!ClientToScreen(window, &c) || !GetCursorPos(&p)) return;
+        if (SetCursorPos(c.x, c.y)) look(p.x - c.x, p.y - c.y);
     }
     void look(int x, int y) {
         if (!player.alive || (preview && scene.missionEvents().result != EventRuntime::Result::Running))
             return;
-        double speed = .115 / rifle.zoom();
+        double speed = .115 * (options.sensitivity / 100.) / rifle.zoom();
         player.heading = std::fmod(player.heading + speed * x, 360.);
         if (player.heading < 0)
             player.heading += 360.;
@@ -460,7 +474,7 @@ struct Viewer : Session {
             teamTick(dt);
             return;
         }
-        if (saves || GetFocus() != window || dragging)
+        if (saves || !hasFocus() || dragging)
             return;
         auto down = [](int key) { return (GetAsyncKeyState(key) & 0x8000) != 0; };
         int f = down('W') - down('S'), s = down('D') - down('A'),
@@ -497,13 +511,7 @@ struct Viewer : Session {
         }
         if (!captured)
             captureMouse();
-        if (!raw && captured) {
-            POINT c{width / 2, height / 2}, p{};
-            ClientToScreen(window, &c);
-            GetCursorPos(&p);
-            look(p.x - c.x, p.y - c.y);
-            SetCursorPos(c.x, c.y);
-        }
+        cursorLook();
         bool fired = command(Action::Frame, dt, f, s, turn, down('E') - down('Q'));
         if (!player.alive || scene.missionEvents().result != EventRuntime::Result::Running) {
             releaseMouse();
@@ -559,9 +567,9 @@ struct Viewer : Session {
     }
 
     void ground(HDC dc) {
-        int scale = preview && width <= 1920 ? 1 : 2;
-        int w = (width + scale - 1) / scale,
-            h = ((preview ? height : height - top - bottom) + scale - 1) / scale;
+        auto size = options.renderSize(width, height);
+        int w = preview ? size.w : (width + 1) / 2;
+        int h = preview ? size.h : (height - top - bottom + 1) / 2;
         if (!terrain || (!terrain->hasColor && !terrain->hasHeight)) {
             fill(dc, {0, top, width, height - bottom}, RGB(42, 49, 36));
             return;
@@ -577,7 +585,7 @@ struct Viewer : Session {
                 debrief->draw(pixels.data(), w, h, MissionScore(map, info, scene.missionEvents(), usedSaves), endAge);
             else if (preview && !closing)
                 scene.draw(*terrain, player, rifle.angle(pitch), rifle.zoom(), w, h, pixels.data(),
-                           rifle.reload / Rifle::reloadTime);
+                           rifle.reload / Rifle::reloadTime, false, nullptr, nullptr, options.magnifyNight);
             else if (!preview)
                 for (int j = 0; j < h; j++)
                     for (int i = 0; i < w; i++) {
@@ -607,7 +615,7 @@ struct Viewer : Session {
         b.biHeight = -h;
         b.biPlanes = 1;
         b.biBitCount = 32;
-        StretchDIBits(dc, 0, preview ? 0 : top, scale * w, scale * h, 0, 0, w, h, pixels.data(),
+        StretchDIBits(dc, 0, preview ? 0 : top, preview ? width : 2 * w, preview ? height : 2 * h, 0, 0, w, h, pixels.data(),
                       &info, DIB_RGB_COLORS, SRCCOPY);
     }
 
@@ -759,7 +767,7 @@ struct Viewer : Session {
               terrain && (terrain->hasColor || terrain->hasHeight) ? map.terrain
                                                                    : "Object map only",
               muted, DT_RIGHT);
-        string controls = "Drag  Pan    Wheel  Zoom    Home  Center    Space  Fit    B  Briefing";
+        string controls = "Drag  Pan    Wheel  Zoom    Home  Center    Space  Fit    B  Briefing    F10  Options";
         if (terrain && terrain->hasHeight)
             controls += "    F  Play";
         controls += test ? "    F6  Reload files    Esc  Exit"
@@ -768,6 +776,7 @@ struct Viewer : Session {
     }
 
     LRESULT handle(UINT msg, WPARAM key, LPARAM value) {
+        if (!saves && optionMessage(msg, key, value)) return 0;
         if (saves) {
             if (msg == WM_KEYDOWN) {
                 if (!(value & (1L << 30)))
@@ -788,9 +797,17 @@ struct Viewer : Session {
         case WM_GETMINMAXINFO:
             reinterpret_cast<MINMAXINFO *>(value)->ptMinTrackSize = {860, 540};
             return 0;
+        case WM_DISPLAYCHANGE:
+            if (options.borderless && !switching) placeWindow(true);
+            return 0;
+        case WM_MOVE:
+            if (captured) captureMouse();
+            return 0;
         case WM_SIZE:
+            if (key == SIZE_MINIMIZED) releaseMouse();
             width = LOWORD(value);
             height = HIWORD(value);
+            if (captured) captureMouse();
             MoveWindow(picker, width - 340, 21, 320, 420, TRUE);
             refresh(true);
             return 0;
@@ -802,11 +819,18 @@ struct Viewer : Session {
             last = Clock::now();
             captureMouse();
             return 0;
-        case WM_KILLFOCUS:
+        case WM_ACTIVATEAPP:
+            if (!key) releaseMouse();
+            return 0;
         case WM_ENTERSIZEMOVE:
+            resizing = true;
+            releaseMouse();
+            return 0;
+        case WM_KILLFOCUS:
             releaseMouse();
             return 0;
         case WM_EXITSIZEMOVE:
+            resizing = false;
             captureMouse();
             return 0;
         case WM_SETCURSOR:
@@ -816,14 +840,24 @@ struct Viewer : Session {
             }
             break;
         case WM_INPUT:
-            if (captured && preview && GetFocus() == window) {
+            if (captured && preview && raw && options.rawInput && hasFocus()) {
                 RAWINPUT data{};
                 UINT n = sizeof(data);
                 if (GetRawInputData(HRAWINPUT(value), RID_INPUT, &data, &n,
                                     sizeof(RAWINPUTHEADER)) == sizeof(data) &&
-                    data.header.dwType == RIM_TYPEMOUSE &&
-                    !(data.data.mouse.usFlags & MOUSE_MOVE_ABSOLUTE))
-                    look(data.data.mouse.lLastX, data.data.mouse.lLastY);
+                    data.header.dwType == RIM_TYPEMOUSE) {
+                    const auto &mouse = data.data.mouse;
+                    if (mouse.usFlags & MOUSE_MOVE_ABSOLUTE) {
+                        if (!absoluteMouse) {
+                            absoluteMouse = true;
+                            POINT c{width / 2, height / 2};
+                            if (ClientToScreen(window, &c)) SetCursorPos(c.x, c.y);
+                        }
+                    } else if (mouse.lLastX || mouse.lLastY) {
+                        absoluteMouse = false;
+                        look(mouse.lLastX, mouse.lLastY);
+                    }
+                }
             }
             break;
         case WM_RBUTTONDOWN:
@@ -1010,6 +1044,7 @@ struct Viewer : Session {
                 auto bmp = CreateCompatibleBitmap(dc, width, height);
                 auto old = SelectObject(buffer, bmp);
                 draw(buffer);
+                if (settings) drawOptions(buffer);
                 BitBlt(dc, 0, 0, width, height, buffer, 0, 0, SRCCOPY);
                 SelectObject(buffer, old);
                 DeleteObject(bmp);
@@ -1050,7 +1085,9 @@ LRESULT CALLBACK dispatch(HWND h, UINT msg, WPARAM key, LPARAM value) {
 
 int view(const std::filesystem::path &root, const std::vector<std::string> &codes, size_t initial,
          bool enhanced, const Playtest *test, coop::Match *lan) {
+    SetProcessDPIAware();
     Viewer v(root, codes, initial, test, lan);
+    v.loadOptions();
     v.enhanced = enhanced;
     WNDCLASSW wc{};
     wc.hInstance = GetModuleHandleW(nullptr);
@@ -1067,8 +1104,12 @@ int view(const std::filesystem::path &root, const std::vector<std::string> &code
     if (!h)
         throw std::runtime_error("Cannot create native map window");
     ShowWindow(h, SW_SHOW);
+    if (v.options.borderless) v.placeWindow(true);
     MSG m{};
     while (GetMessageW(&m, nullptr, 0, 0) > 0) {
+        if (m.hwnd == v.picker && (m.message == WM_KEYDOWN || m.message == WM_SYSKEYDOWN) &&
+            v.optionMessage(m.message, m.wParam, m.lParam))
+            continue;
         TranslateMessage(&m);
         DispatchMessageW(&m);
     }

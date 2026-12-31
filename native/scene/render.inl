@@ -26,7 +26,7 @@ inline void Scene::Data::shake(Player &camera, double &pitch) const {
 
 void Scene::draw(const Terrain &t, const Player &p, double pitch, double zoom, int w, int h,
                  uint32_t *pixels, double reload, bool observer, std::vector<uint8_t> *skyMask,
-                 DrawTimes *profile) {
+                 DrawTimes *profile, bool magnifyNight) {
     if (!data || w <= 0 || h <= 0)
         return;
     using Clock = std::chrono::steady_clock;
@@ -181,7 +181,7 @@ void Scene::draw(const Terrain &t, const Player &p, double pitch, double zoom, i
     double neutral = p.carrier ? worldLens : .448;
     const double focal = h * (observer ? 2. / 3. : neutral * (1. - aim) + (2. / 3.) * aim);
     bool gogglesOn = nightVision && !observer;
-    auto r = render(w, h, focal * zoom * (gogglesOn ? NightVision::magnification : 1.), pixels,
+    auto r = render(w, h, focal * zoom * (gogglesOn && magnifyNight ? NightVision::magnification : 1.), pixels,
                     d.depth.data());
     profile = nullptr; // Keep secondary optics in the remaining foreground time.
     // Save world visibility before the weapon pass reuses the depth buffer.

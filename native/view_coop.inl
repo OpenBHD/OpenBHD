@@ -22,17 +22,11 @@
     }
 
     void teamTick(double dt) {
-        bool focused = GetFocus() == window && !IsIconic(window);
+        bool focused = hasFocus();
         auto down = [&](int key) { return focused && (GetAsyncKeyState(key) & 0x8000); };
         if (focused && !captured && !watching)
             captureMouse();
-        if (!raw && captured) {
-            POINT center{width / 2, height / 2}, pos{};
-            ClientToScreen(window, &center);
-            GetCursorPos(&pos);
-            look(pos.x - center.x, pos.y - center.y);
-            SetCursorPos(center.x, center.y);
-        }
+        if (focused) cursorLook();
         coop::Input input{player.heading, pitch, down('W') - down('S'), down('D') - down('A'),
                           down(VK_RIGHT) - down(VK_LEFT), down('E') - down('Q'),
                           focused && rifle.held, focused && rifle.pressed, focused && rifle.sight, down('H') && !watching};
