@@ -5,6 +5,7 @@
 
 namespace bhd {
 struct Rifle;
+struct MeshSink;
 struct Sky;
 class Shadows;
 struct World;
@@ -54,7 +55,7 @@ class Scene {
     void draw(const Terrain &terrain, const Player &player, double pitch, double zoom, int width,
               int height, uint32_t *pixels, double reload = 0, bool observer = false,
               std::vector<uint8_t> *skyMask = nullptr, DrawTimes *profile = nullptr,
-              bool magnifyNight = true);
+              bool magnifyNight = true, MeshSink *meshes = nullptr);
     bool fire(const Terrain &terrain, const Player &player, double pitch);
 };
 void groundFrame(const Terrain &, const Player &, int, int, uint32_t *, double, double, float *,

@@ -22,9 +22,9 @@ The client uses a CPU renderer. [LAN co-op](native/COOP.md) supports two to four
 | --- | --- |
 | [Launcher](https://github.com/OpenBHD/OpenBHD-Launcher) | Start the client, editor or dedicated server from one window. |
 | [Dedicated server](https://github.com/OpenBHD/OpenBHD-Server) | Host two to four remote players. Includes a desktop console, optional RCON and Docker Compose. |
-| [Vulkan renderer](https://github.com/OpenBHD/OpenBHD-Renderer) | Present native Linux frames or run the original game with the Windows bridge. |
+| [Vulkan renderer](https://github.com/OpenBHD/OpenBHD-Renderer) | Render native Linux meshes or run the original game with the Windows bridge. |
 
-Keep these checkouts next to the OpenBHD folder for launcher discovery. The renderer supplies the native Linux Vulkan presenter and the optional Windows bridge for the original game.
+Keep these checkouts next to the OpenBHD folder for launcher discovery. The renderer supplies the native Linux Vulkan renderer and the optional Windows bridge for the original game.
 
 ## Docker and nightly builds
 
@@ -63,7 +63,9 @@ dist/native/BHD64 --enhanced "$HOME/Games/Delta Force Black Hawk Down" BH13
 
 Replace the example path with your game folder. The x64 client runs directly on Wayland and X11. Use **F** for the map, **F5** to save, **F9** to load and **F11** for fullscreen. The Windows settings and save browser are still separate.
 
-The CPU draws the scene. Vulkan handles presentation and image filtering. For a software build, skip the renderer checkout and run `BHD_VULKAN=0 sh native/build_linux.sh`. Set `BHD_MUTE=1` to silence game audio.
+The Linux client uses Vulkan for mesh rendering, depth testing, materials and display. Terrain, water composition and the HUD still run on the CPU. The native client runs without the Windows bridge.
+
+Set `BHD_MESHES=cpu` to compare software geometry with the same Vulkan display. Set `BHD_VIDEO=software` to bypass Vulkan entirely. For a software build, skip the renderer checkout and run `BHD_VULKAN=0 sh native/build_linux.sh`. Set `BHD_MUTE=1` to silence game audio.
 
 ## Mission editor
 

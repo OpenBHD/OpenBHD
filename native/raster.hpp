@@ -21,6 +21,16 @@ inline double intersect(Vertex o, Vertex d, const Triangle &t) {
     double z = dot(v, q) / det;
     return z > .0001 ? z : INFINITY;
 }
+struct Raster;
+// A hardware pass consumes camera-space triangles before CPU clipping.
+// The destination is shared with terrain, water and the post effects.
+struct MeshSink {
+    virtual ~MeshSink() = default;
+    virtual void submit(const Raster &, const Triangle &, Vertex, Vertex, Vertex,
+                        Vertex, Vertex, Vertex) = 0;
+    virtual void flush(const Raster &) = 0;
+};
+
 struct Raster {
     int w, h;
     double focal, horizon;
@@ -33,6 +43,7 @@ struct Raster {
     const Instance *instance = nullptr;
     Vertex sun{};
     double sunlight = 0;
+    MeshSink *sink = nullptr;
     Vertex direction(Vertex n) const { return {dot(n, right), -n.z, dot(n, forward)}; }
     Vertex camera(Vertex v) const {
         auto r = v - eye;
@@ -113,6 +124,10 @@ struct Raster {
             return instance && tri.surface ? direction(instance->normal(tri.normals[i], tri))
                                            : Vertex{};
         };
+        if (sink) {
+            sink->submit(*this, tri, a, b, c, normal(0), normal(1), normal(2));
+            return;
+        }
         Vertex normals[4], previous = normal(2);
         int count = 0, k = 0;
         for (auto next : {a, b, c}) {

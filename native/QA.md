@@ -838,3 +838,17 @@ Before the terrain fixes, six Team Sabre maps failed on missing terrain overlays
 ### Blue Players without AI
 
 Use `probe_recipients.py --blue` for both generation and save inspection. In the disposable Weapons Range South mission the original set all 31 flags at tick 317. Native replay of the same map and save matched all 31 event states. The position difference was 0.868 metres. The four extra orders come from TS01 events 26 and 28. TS01 transfers soldiers into group 1 at event 4, so this empty-group observation cannot establish those soldiers' behaviour.
+
+## Linux mesh comparison
+
+Build the Vulkan client and run the same camera through both rasterizers on a machine with a Vulkan driver. The output directory must be separate from the game data.
+
+```sh
+BHD_VULKAN=1 sh native/build_linux.sh
+sh native/tools/vulkan_compare.sh "$GAME" /tmp/openbhd-check --enhanced --frames 3 --max-mae 1 BH00 BH06 TS10
+sh native/tools/vulkan_compare.sh "$GAME" /tmp/openbhd-check --classic --size 2560 1080 --zoom 1.6 BH13 TS07
+```
+
+The harness advances the opening for four seconds and freezes the simulation. It warms each renderer once, times repeated scene draws and writes CSV to standard output. Each PPM pair shows software on the left and Vulkan on the right. Inspect the difference images for displaced edges and lost detail even when the mean absolute RGB error passes. The threshold uses channel values from 0 to 255.
+
+This test excludes HUD drawing, swapchain presentation and live input. It compares two OpenBHD paths. Retail reference captures and multiplayer tests are separate checks.

@@ -6,6 +6,7 @@
 #include <SDL3/SDL.h>
 #ifdef BHD_VULKAN
 #include "presenter.hpp"
+#include "vulkan_meshes.hpp"
 #endif
 #include <iostream>
 #include <memory>
@@ -30,6 +31,7 @@ class Display {
     std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)> handle{nullptr, SDL_DestroyWindow};
 #ifdef BHD_VULKAN
     std::unique_ptr<obhd::Presenter> gpu;
+    std::unique_ptr<VulkanMeshes> geometry;
 #endif
     void open(SDL_WindowFlags flags) {
         int width = 1280, height = 720;
@@ -52,6 +54,18 @@ class Display {
     }
 
   public:
+    MeshSink *meshes() const {
+#ifdef BHD_VULKAN
+        return geometry.get();
+#else
+        return nullptr;
+#endif
+    }
+    void resetMeshes() {
+#ifdef BHD_VULKAN
+        if (geometry) geometry->reset();
+#endif
+    }
     SDL_Window *window() const { return handle.get(); }
     Display() {
 #ifdef BHD_VULKAN
@@ -59,11 +73,16 @@ class Display {
             try {
                 open(SDL_WINDOW_VULKAN);
                 gpu = std::make_unique<obhd::Presenter>(window());
-                std::cout << SDL_GetCurrentVideoDriver() << " Vulkan" << std::endl;
+                if (!option("BHD_MESHES", "cpu"))
+                    geometry = std::make_unique<VulkanMeshes>(gpu->device());
+                std::cout << SDL_GetCurrentVideoDriver()
+                          << (geometry ? " Vulkan geometry" : " Vulkan presentation") << std::endl;
                 return;
             } catch (const std::exception &e) {
                 if (option("BHD_VIDEO", "vulkan"))
                     throw;
+                geometry.reset();
+                gpu.reset();
                 std::cerr << "Vulkan unavailable: " << e.what() << '\n';
             }
         }

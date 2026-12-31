@@ -14,11 +14,11 @@ make -s -r -j "${JOBS:-4}" -f check.mk out="$obj" CXX="$cxx" CXXFLAGS="$flags" \
     "$obj/scene.o" "$obj/runtime.o" "$obj/events.o" "$obj/wac.o" \
     "$obj/routes.o" "$obj/world.o" "$obj/landscape.o"
 set -- -DBHD_SDL3
-if [ -f "$renderer/src/native/presenter.cpp" ] && [ "${BHD_VULKAN:-auto}" != 0 ];then
+if [ -f "$renderer/src/native/geometry.cpp" ] && [ "${BHD_VULKAN:-auto}" != 0 ];then
     sh "$renderer/tools/native_shaders.sh" "$obj"
-    set -- "$@" -DBHD_VULKAN -I"$obj" -I"$renderer/src/native" "$renderer/src/native/presenter.cpp"
+    set -- "$@" -DBHD_VULKAN -I"$obj" -I"$renderer/src/native" "$renderer/src/native/presenter.cpp" "$renderer/src/native/geometry.cpp"
 elif [ "${BHD_VULKAN:-auto}" = 1 ];then
-    echo 'Set OPENBHD_RENDERER to the OpenBHD-Renderer checkout.' >&2
+    echo 'Update OpenBHD-Renderer and set OPENBHD_RENDERER to its checkout containing src/native/geometry.cpp.' >&2
     exit 1
 fi
 # shellcheck disable=SC2046,SC2086

@@ -26,7 +26,7 @@ inline void Scene::Data::shake(Player &camera, double &pitch) const {
 
 void Scene::draw(const Terrain &t, const Player &p, double pitch, double zoom, int w, int h,
                  uint32_t *pixels, double reload, bool observer, std::vector<uint8_t> *skyMask,
-                 DrawTimes *profile, bool magnifyNight) {
+                 DrawTimes *profile, bool magnifyNight, MeshSink *meshes) {
     if (!data || w <= 0 || h <= 0)
         return;
     using Clock = std::chrono::steady_clock;
@@ -114,87 +114,98 @@ void Scene::draw(const Terrain &t, const Player &p, double pitch, double zoom, i
                            (weather.sunIntensity < 0 ? 1. : weather.sunIntensity * .01),
                        0., 1.);
         auto geometry = [&](Raster &target) {
-            RenderPool::instance().split(
-                target.w, std::max(64, (target.w + 11) / 12), [&](int first, int last) {
-                    auto pass = target;
-                    pass.sun = raster.sun;
-                    pass.sunlight = raster.sunlight;
-                    pass.leftBound = first;
-                    pass.rightBound = last;
-                    double left = (first - pass.w * .5) / pass.focal,
-                           right = (last - pass.w * .5) / pass.focal;
-                    double nl = std::hypot(1., left), nr = std::hypot(1., right);
+            auto submitWorld = [&](int first, int last) {
+                auto pass = target;
+                pass.sink = meshes;
+                pass.sun = raster.sun;
+                pass.sunlight = raster.sunlight;
+                pass.leftBound = first;
+                pass.rightBound = last;
+                double left = (first - pass.w * .5) / pass.focal,
+                       right = (last - pass.w * .5) / pass.focal;
+                double nl = std::hypot(1., left), nr = std::hypot(1., right);
 
-                    for (const auto &obj : d.world.objects) {
-                        if (!obj.visible)
-                            continue;
-                        Vertex c = pass.camera(obj.position);
-                        double radius = obj.visual ? obj.visualRadius : obj.radius;
-                        if (c.z + radius < .035 || c.z - radius > 1250 ||
-                            c.x - left * c.z < -radius * nl || c.x - right * c.z > radius * nr ||
-                            obj.position.z + radius < pass.clipHeight ||
-                            std::abs(c.x) > radius + (c.z + radius) * pass.w * .5 / pass.focal)
-                            continue;
-                        if (((obj.type == 6207 || obj.type == 6284) &&
-                             !(obj.object == d.routes.carrier && d.ride.hasMinigun())) ||
-                            (armedHumvee(obj.type) &&
-                             (observer || obj.object != d.routes.carrier || !d.ride.armed()))) {
-                            double heading =
-                                d.routes.objects[obj.object].heading + (obj.type == 6284 ? 90 : 0);
-                            for (auto [i, seat] : d.gunners)
-                                if (&d.world.objects[seat] == &obj)
-                                    heading = d.routes.objects[i].heading;
-                            d.emplacements.draw(pass, obj, heading);
-                        }
-                        if (obj.object == d.routes.carrier && d.ride.hasMinigun())
-                            d.ride.externalMinigun(obj, pass, d.gun);
-                        if ((obj.type == 6214 || obj.type == 6324) &&
-                            (observer || obj.object != d.routes.carrier || !d.ride.armed())) {
-                            auto point = [&](Vertex v) {
-                                return pass.camera(obj.point(d.socket + v));
-                            };
-                            for (const auto &tri : d.bow)
-                                pass.triangle(point(tri.a), point(tri.b), point(tri.c), tri);
-                        }
-                        pass.instance = &obj;
-                        const auto &mesh =
-                            obj.visual ? *obj.visual : obj.curvature
-                                ? d.smooth.mesh(obj)
-                                : d.rigid.mesh(obj,
-                                               d.enhanced && c.z < 28 ? std::sqrt(dot(c, c)) : 29.);
-                        for (const auto &tri : mesh) {
-                            if (tri.vehicleGlass && !observer && obj.object == d.routes.carrier)
-                                continue;
-                            pass.triangle(pass.camera(obj.point(tri.a, tri)),
-                                          pass.camera(obj.point(tri.b, tri)),
-                                          pass.camera(obj.point(tri.c, tri)), tri);
-                        }
-                        pass.instance = nullptr;
+                for (const auto &obj : d.world.objects) {
+                    if (!obj.visible)
+                        continue;
+                    Vertex c = pass.camera(obj.position);
+                    double radius = obj.visual ? obj.visualRadius : obj.radius;
+                    if (c.z + radius < .035 || c.z - radius > 1250 ||
+                        c.x - left * c.z < -radius * nl || c.x - right * c.z > radius * nr ||
+                        obj.position.z + radius < pass.clipHeight ||
+                        std::abs(c.x) > radius + (c.z + radius) * pass.w * .5 / pass.focal)
+                        continue;
+                    if (((obj.type == 6207 || obj.type == 6284) &&
+                         !(obj.object == d.routes.carrier && d.ride.hasMinigun())) ||
+                        (armedHumvee(obj.type) &&
+                         (observer || obj.object != d.routes.carrier || !d.ride.armed()))) {
+                        double heading =
+                            d.routes.objects[obj.object].heading + (obj.type == 6284 ? 90 : 0);
+                        for (auto [i, seat] : d.gunners)
+                            if (&d.world.objects[seat] == &obj)
+                                heading = d.routes.objects[i].heading;
+                        d.emplacements.draw(pass, obj, heading);
                     }
-                    for (size_t i = 0; i < d.team.size(); ++i) {
-                        const auto &obj = d.team[i].body;
-                        if (i == d.current || !obj.visible || !obj.mesh)
-                            continue;
-                        pass.instance = &obj;
-                        for (const auto &tri : *obj.mesh)
-                            pass.triangle(pass.camera(obj.point(tri.a)), pass.camera(obj.point(tri.b)),
-                                          pass.camera(obj.point(tri.c)), tri);
-                        pass.instance = nullptr;
-                    }
-                    for (auto at : d.planted) {
-                        auto pos = [&](Vertex v) {
-                            return pass.camera(at + Vertex{v.x, v.y - .11, v.z});
+                    if (obj.object == d.routes.carrier && d.ride.hasMinigun())
+                        d.ride.externalMinigun(obj, pass, d.gun);
+                    if ((obj.type == 6214 || obj.type == 6324) &&
+                        (observer || obj.object != d.routes.carrier || !d.ride.armed())) {
+                        auto point = [&](Vertex v) {
+                            return pass.camera(obj.point(d.socket + v));
                         };
-                        for (const auto &tri : d.pack)
-                            pass.triangle(pos(tri.a), pos(tri.b), pos(tri.c), tri);
+                        for (const auto &tri : d.bow)
+                            pass.triangle(point(tri.a), point(tri.b), point(tri.c), tri);
                     }
-                    for (const auto &[id, line] : d.lines)
-                        if (line.fraction > 0)
-                            d.cable.draw(pass, FastRope::anchor(d.world.objects[line.instance]),
-                                         line.top - Vertex{0, 0, line.drop * line.fraction},
-                                         d.elapsed);
-                    d.grass.draw(t, pass, d.enhanced);
-                });
+                    pass.instance = &obj;
+                    const auto &mesh =
+                        obj.visual ? *obj.visual : obj.curvature
+                            ? d.smooth.mesh(obj)
+                            : d.rigid.mesh(obj,
+                                           d.enhanced && c.z < 28 ? std::sqrt(dot(c, c)) : 29.);
+                    for (const auto &tri : mesh) {
+                        if (tri.vehicleGlass && !observer && obj.object == d.routes.carrier)
+                            continue;
+                        pass.triangle(pass.camera(obj.point(tri.a, tri)),
+                                      pass.camera(obj.point(tri.b, tri)),
+                                      pass.camera(obj.point(tri.c, tri)), tri);
+                    }
+                    pass.instance = nullptr;
+                }
+                for (size_t i = 0; i < d.team.size(); ++i) {
+                    const auto &obj = d.team[i].body;
+                    if (i == d.current || !obj.visible || !obj.mesh)
+                        continue;
+                    pass.instance = &obj;
+                    for (const auto &tri : *obj.mesh)
+                        pass.triangle(pass.camera(obj.point(tri.a)), pass.camera(obj.point(tri.b)),
+                                      pass.camera(obj.point(tri.c)), tri);
+                    pass.instance = nullptr;
+                }
+                for (auto at : d.planted) {
+                    auto pos = [&](Vertex v) {
+                        return pass.camera(at + Vertex{v.x, v.y - .11, v.z});
+                    };
+                    for (const auto &tri : d.pack)
+                        pass.triangle(pos(tri.a), pos(tri.b), pos(tri.c), tri);
+                }
+                for (const auto &[id, line] : d.lines)
+                    if (line.fraction > 0)
+                        d.cable.draw(pass, FastRope::anchor(d.world.objects[line.instance]),
+                                     line.top - Vertex{0, 0, line.drop * line.fraction},
+                                     d.elapsed);
+                d.grass.draw(t, pass, d.enhanced);
+            };
+            if (meshes) {
+                // Submit once per camera. Replaying each CPU strip would
+                // duplicate triangles along every strip boundary.
+                submitWorld(0, target.w);
+                auto frame = target;
+                frame.sun = raster.sun;
+                frame.sunlight = raster.sunlight;
+                meshes->flush(frame);
+            } else {
+                RenderPool::instance().split(target.w, std::max(64, (target.w + 11) / 12), submitWorld);
+            }
             d.lamps.draw(target, d.events.groupZeroOn);
         };
         geometry(raster);
@@ -294,8 +305,11 @@ void Scene::draw(const Terrain &t, const Player &p, double pitch, double zoom, i
         if (d.enhanced)
             for (size_t i = 0; i < hands.bones.size(); ++i)
                 bones.push_back(basis([&](Vertex v) { return project(hands.project(v, i)); }));
-        RenderPool::instance().split(w, std::max(48, (w + 23) / 24), [&](int first, int last) {
+        // Classic mounted lighting changes gain for each triangle.
+        auto hardware = mountedFifty && !d.enhanced ? nullptr : meshes;
+        auto submitHeld = [&](int first, int last) {
             Raster pass = r;
+            pass.sink = hardware;
             pass.leftBound = first;
             pass.rightBound = last;
             // The .50 uses the arm skeleton for recoil. The standard rifle
@@ -320,7 +334,13 @@ void Scene::draw(const Terrain &t, const Player &p, double pitch, double zoom, i
                 pass.triangle(gun(tri.a), gun(tri.b), gun(tri.c), tri,
                               d.enhanced ? &bones.at(tri.object) : nullptr);
             }
-        });
+        };
+        if (hardware) {
+            submitHeld(0, w);
+            hardware->flush(r);
+        } else {
+            RenderPool::instance().split(w, std::max(48, (w + 23) / 24), submitHeld);
+        }
         d.effects.local(r, d.elapsed, [&](Vertex v) { return project(hands.project(v)); });
     };
     if (d.ride.armed()) {
@@ -347,8 +367,12 @@ void Scene::draw(const Terrain &t, const Player &p, double pitch, double zoom, i
             return Vertex{v.x, -v.y, v.z};
         };
         r.horizon = h * .5;
+        auto mounted = r;
+        mounted.sink = meshes;
         for (const auto &tri : d.gun)
-            r.triangle(project(tri.a), project(tri.b), project(tri.c), tri);
+            mounted.triangle(project(tri.a), project(tri.b), project(tri.c), tri);
+        if (meshes)
+            meshes->flush(mounted);
         d.effects.local(r, d.elapsed, project);
         return;
     }

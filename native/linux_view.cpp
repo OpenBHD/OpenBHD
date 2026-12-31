@@ -89,7 +89,7 @@ struct Game {
         saves =
             slots::write(quickSavePath().parent_path(), payload, saves, map.saveLimit, thumb, 320, 240);
     }
-    void render(uint32_t *pixels, int w, int h, bool mapView, bool filter) {
+    void render(uint32_t *pixels, int w, int h, bool mapView, bool filter, MeshSink *meshes) {
         auto &s = game.scene;
         auto &p = game.player;
         auto &gun = game.rifle;
@@ -112,7 +112,7 @@ struct Game {
             return;
         }
         s.draw(ground, p, gun.angle(game.pitch), gun.zoom(), w, h, pixels,
-               gun.reload / Rifle::reloadTime);
+               gun.reload / Rifle::reloadTime, false, nullptr, nullptr, true, meshes);
         if (filter)
             scenePixels.assign(pixels, pixels + size_t(w) * h);
         hud->draw(
@@ -168,6 +168,7 @@ int view(const fs::path &root, const std::vector<std::string> &codes, size_t ini
         auto next = std::make_unique<Game>();
         next->start(root, codes.at(index), enhanced, test, lan, slot);
         state = std::move(next);
+        display.resetMeshes();
         current = index;
         mapView = held = pressed = sight = false;
         SDL_SetWindowTitle(window, ("OpenBHD   " + state->map.code + "   " + state->map.title).c_str());
@@ -320,7 +321,7 @@ int view(const fs::path &root, const std::vector<std::string> &codes, size_t ini
         h = std::max(1, int(h / ratio));
         pixels.resize(size_t(w) * h);
         bool filter = enhanced && !mapView;
-        state->render(pixels.data(), w, h, mapView, filter);
+        state->render(pixels.data(), w, h, mapView, filter, display.meshes());
         if (lan)
             state->hud->caption(pixels.data(), w, h, 0, teamStatus(*lan));
         else if (s.ended())

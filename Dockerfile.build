@@ -17,8 +17,8 @@ RUN CXX=x86_64-w64-mingw32-g++-posix sh editor/build.sh \
     && python3 -B editor/package.py release --platform windows
 
 FROM tools AS linux-build
-RUN curl -fsSL --retry 3 https://codeload.github.com/OpenBHD/OpenBHD-Renderer/tar.gz/f753d5d373488e4de3b290a66dee9eaefa107a63 -o renderer.tar.gz \
-    && echo 'beb3bf05e505933dd5fcf8fe110c662f29eac251cfb37f43ca32cc18b4b675a4  renderer.tar.gz' | sha256sum -c - \
+RUN curl -fsSL --retry 3 https://codeload.github.com/OpenBHD/OpenBHD-Renderer/tar.gz/3d12dd74a5dcd605d7e00b9ceb2b305b88b46aa6 -o renderer.tar.gz \
+    && echo '1fed549e51da9313eb14d4dc146c8881f348ebfd3a61af1b398b91a909b8dca0  renderer.tar.gz' | sha256sum -c - \
     && mkdir renderer && tar -xzf renderer.tar.gz --strip-components=1 -C renderer
 RUN export OPENBHD_RENDERER="$PWD/renderer" \
     && BHD_VULKAN=1 sh native/build_linux.sh && sh editor/build.sh

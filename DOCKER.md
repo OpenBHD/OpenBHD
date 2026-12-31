@@ -13,7 +13,7 @@ The build exports two archives directly to your computer.
 | `BHD-Editor-Linux-x64.zip` | Linux client with Vulkan presentation, editor and native tools. Includes the Windows client for Wine compatibility. |
 | `BHD-Editor-Windows-x64.zip` | Windows client and editor tools cross-compiled with MinGW-w64. |
 
-Add `--target linux` or `--target windows` before the final dot to export one archive. Linux builds compile the Windows client as well. The Windows target skips the Vulkan presenter build.
+Add `--target linux` or `--target windows` before the final dot to export one archive. Linux builds compile the Windows client as well. The Windows target skips the native Vulkan build.
 
 The Ubuntu 26.04 builder requires an x86-64 Linux container environment or AMD64 emulation. It downloads packages from Ubuntu and checks the Linux renderer source against a pinned SHA-256 digest. No graphics device or installed game is needed to compile.
 
