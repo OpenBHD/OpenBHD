@@ -7,6 +7,7 @@
 #include "gunfire.hpp"
 #include "hud.hpp"
 #include "display_options.hpp"
+#include "supersample.hpp"
 #include "debrief.hpp"
 #include "runtime.hpp"
 #include "playtest.hpp"
@@ -583,9 +584,14 @@ struct Viewer : Session {
                 filmCamera(w, h);
             else if (results)
                 debrief->draw(pixels.data(), w, h, MissionScore(map, info, scene.missionEvents(), usedSaves), endAge);
-            else if (preview && !closing)
-                scene.draw(*terrain, player, rifle.angle(pitch), rifle.zoom(), w, h, pixels.data(),
-                           rifle.reload / Rifle::reloadTime, false, nullptr, nullptr, options.magnifyNight);
+            else if (preview && !closing) {
+                int side = ssaa::fits(w, h, options.sampleSide) ? options.sampleSide : 1;
+                if (side > 1) pixels.resize(size_t(w) * h * side * side);
+                scene.draw(*terrain, player, rifle.angle(pitch), rifle.zoom(), w * side, h * side,
+                           pixels.data(), rifle.reload / Rifle::reloadTime, false, nullptr, nullptr,
+                           options.magnifyNight);
+                if (side > 1) ssaa::resolve(pixels, w, h, side);
+            }
             else if (!preview)
                 for (int j = 0; j < h; j++)
                     for (int i = 0; i < w; i++) {

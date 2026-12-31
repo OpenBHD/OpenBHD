@@ -14,6 +14,20 @@ The panel shows the actual pixel dimensions beside the selection. Resize the win
 
 The CPU renderer can be slow at native resolution. Lowering the render resolution also reduces the detail of the in-world HUD. The map and settings panel have independent drawing paths.
 
+## CPU supersampling
+
+Open **F10** and select **CPU supersampling**. The default is **Off**. The native software renderer draws the first-person world and weapon at two, three or four times the selected width and height. It averages each block in linear light and draws the HUD at the original render resolution. Maps, cinematics and score screens keep their ordinary rendering path.
+
+| Setting | Samples per pixel | Largest 16:9 render size |
+| --- | ---: | ---: |
+| 4x | 4 | 1920 by 1080 |
+| 9x | 9 | 1280 by 720 |
+| 16x | 16 | 960 by 540 |
+
+Start with 4x at 720p. Higher settings can make the game run very slowly. SSAA works independently of the graphics card. The separate Vulkan renderer and hardware MSAA settings have no effect here.
+
+The panel shows the dimensions before downsampling. **Inactive** means the requested size would exceed 8,294,400 samples, 7680 columns or 4320 rows. The client renders without SSAA until a smaller resolution or sample count fits. The sample budget limits the color buffer to about 32 MiB. Depth, effects and other renderer allocations use additional memory.
+
 ## Mouse
 
 **Raw** uses relative mouse input. If registration fails or a device reports absolute positions, the client falls back to tracking the system cursor. Select **Cursor** for the legacy center-and-read method. Sensitivity ranges from 10% to 300%. The selected method applies to solo and LAN play.

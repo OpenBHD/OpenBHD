@@ -20,6 +20,7 @@
         options.borderless = get(L"Borderless", 0) != 0;
         options.rawInput = get(L"RawInput", 1) != 0;
         options.magnifyNight = get(L"NightMagnification", 1) != 0;
+        options.sampleSide = std::clamp(get(L"SampleSide", 1), 1, 4);
         options.sensitivity = std::clamp(get(L"Sensitivity", 100), 10, 300);
     }
     void storeOptions() const {
@@ -31,6 +32,7 @@
         put(L"Borderless", options.borderless);
         put(L"RawInput", options.rawInput);
         put(L"NightMagnification", options.magnifyNight);
+        put(L"SampleSide", options.sampleSide);
         put(L"Sensitivity", options.sensitivity);
     }
     void placeWindow(bool borderless) {
@@ -89,14 +91,15 @@
         case 2: options.rawInput = !options.rawInput; absoluteMouse = false; break;
         case 3: options.sensitivity = std::clamp(options.sensitivity + 10 * direction, 10, 300); break;
         case 4: options.magnifyNight = !options.magnifyNight; break;
-        case 5: openSettings(false); return;
+        case 5: options.sampleSide = 1 + (options.sampleSide + 3 + direction) % 4; break;
+        case 6: openSettings(false); return;
         }
         refresh(true);
     }
     void drawOptions(HDC dc) {
-        int x = width / 2 - 242, y = height / 2 - 180;
-        fill(dc, {x - 2, y - 2, x + 486, y + 362}, edge);
-        fill(dc, {x, y, x + 484, y + 360}, panel);
+        int x = width / 2 - 242, y = height / 2 - 198;
+        fill(dc, {x - 2, y - 2, x + 486, y + 398}, edge);
+        fill(dc, {x, y, x + 484, y + 396}, panel);
         SetBkMode(dc, TRANSPARENT);
         SelectObject(dc, bold);
         label(dc, x + 20, y + 12, 430, "DISPLAY AND MOUSE", amber);
@@ -104,21 +107,28 @@
         auto size = options.renderSize(width, height);
         int limit = options.lines[options.preset];
         string preset = !limit ? "Auto" : limit < 0 ? "Native" : to_string(limit) + "p";
+        int side = options.sampleSide;
+        bool limited = side > 1 && !ssaa::fits(size.w, size.h, side);
+        string sampling = side == 1 ? "Off" : to_string(side * side) + "x";
+        if (limited) sampling += "   Inactive";
+        else if (side > 1) sampling += "   " + to_string(size.w * side) + " x " + to_string(size.h * side);
         string values[] = {options.borderless ? "Borderless" : "Windowed",
                            preset + "   " + to_string(size.w) + " x " + to_string(size.h),
                            !options.rawInput ? "Cursor" : !raw || absoluteMouse ? "Cursor fallback" : "Raw",
                            to_string(options.sensitivity) + "%",
-                           options.magnifyNight ? "Classic   1.764x" : "Normal view   1x", ""};
+                           options.magnifyNight ? "Classic   1.764x" : "Normal view   1x", sampling, ""};
         const char *names[] = {"Window mode", "Render resolution", "Mouse input", "Sensitivity",
-                               "Night vision", "Return to game"};
-        for (int i = 0; i < 6; ++i) {
+                               "Night vision", "CPU supersampling", "Return to game"};
+        for (int i = 0; i < 7; ++i) {
             int row = y + 48 + 36 * i;
             fill(dc, {x + 16, row, x + 468, row + 34}, i == settingRow ? edge : RGB(44, 48, 37));
             label(dc, x + 26, row + 5, 188, names[i], paper);
-            label(dc, x + 224, row + 5, 230, values[i], paper, DT_RIGHT);
+            label(dc, x + 224, row + 5, 230, values[i] + " ", paper, DT_RIGHT);
         }
-        label(dc, x + 20, y + 275, 444, "Click or use the arrow keys. Esc closes this panel.", muted);
-        label(dc, x + 20, y + 307, 444, lan ? "Online play continues while this panel is open."
+        label(dc, x + 20, y + 311, 444, limited ? "Lower render resolution to stay within 8.29 million samples."
+              : side > 1 || settingRow == 5 ? "SSAA increases CPU load. Start with 4x at 720p."
+              : "Click or use the arrow keys. Esc closes this panel.", muted);
+        label(dc, x + 20, y + 343, 444, lan ? "Online play continues while this panel is open."
               : "F10   Options        F11   Toggle borderless", amber);
     }
     bool optionMessage(UINT msg, WPARAM key, LPARAM value) {
@@ -138,16 +148,16 @@
         if (msg == WM_KEYDOWN) {
             if (key == VK_ESCAPE) openSettings(false);
             else if (key == VK_UP || key == VK_DOWN)
-                settingRow = (settingRow + (key == VK_UP ? 5 : 1)) % 6;
+                settingRow = (settingRow + (key == VK_UP ? 6 : 1)) % 7;
             else if (key == VK_RETURN && !(value & (1L << 30))) changeOption(1);
-            else if ((key == VK_LEFT || key == VK_RIGHT) && settingRow != 5)
+            else if ((key == VK_LEFT || key == VK_RIGHT) && settingRow != 6)
                 changeOption(key == VK_LEFT ? -1 : 1);
             refresh();
             return true;
         }
         if (msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN || msg == WM_MOUSEMOVE) {
-            int x = GET_X_LPARAM(value) - width / 2, y = GET_Y_LPARAM(value) - height / 2 + 132;
-            if (x >= -226 && x < 226 && y >= 0 && y < 216) {
+            int x = GET_X_LPARAM(value) - width / 2, y = GET_Y_LPARAM(value) - height / 2 + 150;
+            if (x >= -226 && x < 226 && y >= 0 && y < 252) {
                 settingRow = y / 36;
                 if (msg != WM_MOUSEMOVE) changeOption(msg == WM_RBUTTONDOWN ? -1 : 1);
                 refresh();

@@ -12,6 +12,7 @@ struct DisplayOptions {
     bool rawInput = true;
     bool magnifyNight = true;
     int sensitivity = 100;
+    int sampleSide = 1;
 
     struct Size { int w, h; };
     Size renderSize(int w, int h) const {
