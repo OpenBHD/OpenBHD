@@ -307,7 +307,10 @@ def main():
     parser.add_argument("game", type=Path, nargs="?")
     parser.add_argument("--mission", default="BH01")
     parser.add_argument("--workspace", type=Path, default=Path.home() / "BHD Missions")
-    parser.add_argument("--client", type=Path, default=DIST / "native/BHD64.exe")
+    client = DIST / "native/BHD64"
+    if os.name == "nt" or not client.is_file() or not os.access(client, os.X_OK):
+        client = client.with_suffix(".exe")
+    parser.add_argument("--client", type=Path, default=client)
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--mcp", action="store_true")
     a = parser.parse_args()

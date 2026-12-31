@@ -133,6 +133,10 @@ class Hud {
                  bool reverseNorth = false) const;
 
   public:
+    void caption(uint32_t *pixels, int w, int h, int row, const std::string &message) const {
+        double scale = std::max(1., std::min(w / 1024., h / 768.));
+        text({pixels, w, h, scale}, 16 * scale, (12 + row * 23) * scale, message, false, 0xffdf8b);
+    }
     // Retail's numeric readout uses a fast planar distance estimate.
     // Keep true distance for radar placement, clipping and navigation.
     static int displayMetres(double dx, double dy) {

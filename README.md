@@ -44,17 +44,19 @@ Select your installed `dfbhd.exe` when prompted. For enhanced graphics, run `dis
 
 ## Build on Linux
 
-The client runs under Wine. The editor and test tools run natively. On Ubuntu 24.04 with Wine configured, run
+Install Git, a C++17 compiler, Make, pkg-config, Python 3 with Pillow, SDL 3.2 or newer with development headers, glslangValidator and a Vulkan driver. Clone both repositories into the same directory.
 
 ```sh
-sudo apt install git g++ make g++-mingw-w64-x86-64-posix python3-pil python3-tk wine wine64
 git clone https://github.com/OpenBHD/OpenBHD.git
+git clone https://github.com/OpenBHD/OpenBHD-Renderer.git
 cd OpenBHD
-MINGW_CXX=x86_64-w64-mingw32-g++-posix sh native/build.sh
-wine dist/native/BHD64.exe
+BHD_VULKAN=1 sh native/build_linux.sh
+dist/native/BHD64 --enhanced "$HOME/Games/Delta Force Black Hawk Down" BH13
 ```
 
-Select your installed `dfbhd.exe`. Press **F** to switch between the map and first person. **F5** saves, **F8** opens saved missions and **F9** loads the latest save. Use **F10** for [display and mouse settings](native/DISPLAY.md) and **F11** for borderless mode. See [client controls](native/README.md) for more.
+Replace the example path with your game folder. The x64 client runs directly on Wayland and X11. Use **F** for the map, **F5** to save, **F9** to load and **F11** for fullscreen. The Windows settings and save browser are still separate.
+
+The CPU draws the scene. Vulkan handles presentation and image filtering. For a software build, skip the renderer checkout and run `BHD_VULKAN=0 sh native/build_linux.sh`. Set `BHD_MUTE=1` to silence game audio.
 
 ## Mission editor
 

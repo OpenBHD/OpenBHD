@@ -419,7 +419,7 @@ class Project:
         self.write(bms)
         paths = [self.root, bms]
         prefix = []
-        if os.name != "nt":
+        if os.name != "nt" and self.client.suffix.lower() == ".exe":
             prefix = ["wine"]
             paths = [subprocess.check_output(["winepath", "-w", str(p)], timeout=30,
                                              stdin=subprocess.DEVNULL).decode().strip() for p in paths]

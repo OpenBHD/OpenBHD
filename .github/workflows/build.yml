@@ -82,8 +82,57 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  native-client:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: OpenBHD/OpenBHD-Renderer
+          ref: c9f6b941399b2e2a838ac0ff37d0ab93e1ae1b6d
+          path: renderer
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - run: python -m pip install --only-binary=:all: --disable-pip-version-check --require-hashes -r .github/requirements.txt
+      - name: Build SDL 3.2.20
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y glslang-tools ninja-build libx11-dev libxext-dev libxrandr-dev libxfixes-dev libxcursor-dev libxi-dev libxss-dev libwayland-dev libxkbcommon-dev libegl-dev libgl-dev libasound2-dev
+          curl -fsSL --retry 3 https://codeload.github.com/libsdl-org/SDL/tar.gz/refs/tags/release-3.2.20 -o "$RUNNER_TEMP/sdl.tar.gz"
+          echo "f0d9ea12f9e41a17995fec29cfb8dbfe28df75282493b489d3a2a91f30e74fa7  $RUNNER_TEMP/sdl.tar.gz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/sdl"
+          tar -xzf "$RUNNER_TEMP/sdl.tar.gz" --strip-components=1 -C "$RUNNER_TEMP/sdl"
+          cmake -S "$RUNNER_TEMP/sdl" -B "$RUNNER_TEMP/build" -G Ninja -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/prefix" -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_BUILD_TYPE=Release -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF
+          cmake --build "$RUNNER_TEMP/build" -j 4
+          cmake --install "$RUNNER_TEMP/build"
+      - name: Build and check the Linux x64 client
+        run: |
+          export PKG_CONFIG_PATH="$RUNNER_TEMP/prefix/lib/pkgconfig"
+          export LD_LIBRARY_PATH="$RUNNER_TEMP/prefix/lib"
+          OPENBHD_RENDERER="$PWD/renderer" BHD_VULKAN=1 sh native/build_linux.sh
+          file dist/native/BHD64 | grep 'ELF 64-bit'
+          ldd dist/native/BHD64 | grep 'libSDL3.so.0 => /'
+          python -B -m unittest editor.test_playtest_client
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: client-linux
+          path: |
+            dist/native/BHD64
+            dist/native/finishes.bin
+          if-no-files-found: error
+          retention-days: 3
+
   package:
-    needs: [windows, linux]
+    needs: [windows, linux, native-client]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -108,6 +157,11 @@ jobs:
         with:
           name: editor-linux
           path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: client-linux
+          path: dist/native
+      - run: chmod +x dist/native/BHD64
       - run: python3 editor/package.py dist/release --platform linux
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')

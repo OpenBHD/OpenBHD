@@ -2,6 +2,9 @@
 #include "playtest.hpp"
 #include "retail_save.hpp"
 #include <iostream>
+#ifdef BHD_SDL3
+#include "coop.hpp"
+#endif
 #ifdef _WIN32
 #include "coop.hpp"
 #include <windows.h>
@@ -64,7 +67,7 @@ int main(int argc, char **argv) {
     bool playtest = argc > 1 && fs::path(argv[1]) == "--playtest";
     bool check = retail || coop || (argc > 1 && fs::path(argv[1]) == "--verify");
     try {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(BHD_SDL3)
         if (argc > 1 && (fs::path(argv[1]) == "--host" || fs::path(argv[1]) == "--join")) {
             if (argc < 4)
                 throw std::runtime_error("Use --host GAME CODE PLAYERS or --join GAME IPv4");
@@ -87,7 +90,7 @@ int main(int argc, char **argv) {
             if (std::find(codes.begin(), codes.end(), test.base) == codes.end())
                 throw std::runtime_error("Base mission is not installed");
             if (!test.validate) {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(BHD_SDL3)
                 return view(root, {test.base}, 0, test.enhanced, &test);
 #else
                 throw std::runtime_error("Interactive playtesting requires the Windows client");
@@ -98,7 +101,7 @@ int main(int argc, char **argv) {
             auto terrain = loadTerrain(root, map);
             if (!terrain.hasHeight || !terrain.hasColor)
                 throw std::runtime_error("Incomplete playtest terrain");
-#ifdef _WIN32
+#if defined(_WIN32) || defined(BHD_SDL3)
             Session session;
             session.begin(root, map, terrain, test.enhanced);
 #endif
@@ -133,7 +136,7 @@ int main(int argc, char **argv) {
             return 0;
         }
         auto codes = catalog(root);
-#ifdef _WIN32
+#if defined(_WIN32) || defined(BHD_SDL3)
         if (!check) {
             auto it = codes.begin();
             if (argc > arg + 1)

@@ -54,7 +54,7 @@ SHARED = (
 START = """Install Python 3.10 or later. Keep this folder together.
 
 On Windows, open Editor.cmd or drag the installed game folder onto it.
-On Linux, run sh editor.sh "/path/to/game". Playtests need Wine.
+On Linux, run sh editor.sh "/path/to/game". Native playtests need SDL 3.2 or newer. Use Wine for BHD64.exe.
 If the folder picker is unavailable, pass the game folder on the command line.
 
 The editor opens in your browser. Keep its terminal open. Ctrl+C stops it.
@@ -91,6 +91,9 @@ def package(out, windows):
             zipfile.writestr("BHD-Editor/Editor.cmd",
                              '@echo off\r\npy -3 -B "%~dp0editor\\editor.py" %*\r\nif errorlevel 1 pause\r\n')
         else:
+            if (ROOT / "dist/native/BHD64").is_file():
+                for name in ("BHD64", "finishes.bin"):
+                    zipfile.write(ROOT / "dist/native" / name, "BHD-Editor/dist/native/" + name)
             zipfile.writestr("BHD-Editor/editor.sh",
                              '#!/bin/sh\nexec python3 -B "$(dirname "$0")/editor/editor.py" "$@"\n')
     print(out / name)
