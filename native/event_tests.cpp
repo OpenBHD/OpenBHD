@@ -266,6 +266,8 @@ static void vacantRecipients() {
     Record show{0, 35, 0, 1, 1, -1, -1, 0};
     const Record redirect{0, 19, 0, 4207, 22, -1, -1, 0};
     for (const auto &a : std::vector<Record>{
+             {0, 3, 28, 1, 5, -1, -1, 0}, {0, 3, 28, 1, 1, -1, -1, 0},
+             {0, 3, 41, 1, 100, -1, -1, 0}, {0, 3, 42, 1, 10, 10, -1, 0},
              redirect, {0, 19, 0, 4207, 22, 0, -1, 0}, {0, 19, 0, 4207, 127, -1, -1, 0},
              {0, 19, 0, 4207, 126, -1, -1, 0}, {0, 1, 0, 58, 22, 0, -1, 0},
              {0, 1, 0, 58, 22, -1, -1, 0}, {0, 2, 0, 58, -1, -1, -1, 0},
@@ -298,6 +300,10 @@ static void vacantRecipients() {
         bad.step(.05, p);
         assert(!bad.fired && bad.unsupported == 2 && bad.variables.empty());
     };
+    reject({0, 3, 28, 1, 99, -1, -1, 0});
+    m.objects[0].group = 1;
+    reject({0, 3, 28, 1, 1, -1, -1, 0});
+    m.objects[0].group = 8;
     reject({0, 19, 0, 659, 22, 0, -1, 0});
     reject({0, 19, 0, 4207, 23, 0, -1, 0});
     reject({0, 19, 0, 4207, 22, 1, -1, 0});

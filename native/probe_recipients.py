@@ -13,9 +13,14 @@ ORDERS = (
     (2, 0, 58, -1, -1), (20, 0, 4207, -1, -1), (22, 0, 4207, -1, -1),
     (21, 30, 4207, 30, -1), (21, 29, 4207, 30, -1),
 )
+# Isolate the orders from TS01 before its squad transfer. Keep the
+# original 23-flag fixture reproducible for existing retail saves.
+BLUE_ORDERS = (
+    (3, 28, 1, 5, -1), (3, 28, 1, 1, -1), (3, 41, 1, 100, -1), (3, 42, 1, 10, 10),
+)
 
 
-def events(conditions):
+def events(conditions, blue=False):
     marker = [[0, 35, 0, 1, 1, -1, -1, 0]]
     rows = [mission.Event(actions=marker)]
     if conditions:
@@ -29,7 +34,7 @@ def events(conditions):
                                   actions=[[0, 20, 0, 2297, -1, -1, -1, 0]]))
         rows.append(mission.Event(triggers=[[0, 3, 0, 25, -1, -1, -1, 0]], actions=marker))
     else:
-        for i, order in enumerate(ORDERS, 1):
+        for i, order in enumerate(ORDERS + (BLUE_ORDERS if blue else ()), 1):
             before = [0, 5, 1, i, 1, -1, -1, 0]
             after = [0, 5, 1, i, 2, -1, -1, 0]
             rows.append(mission.Event(actions=[before, [0, *order, -1, 0], after]))
@@ -39,7 +44,7 @@ def events(conditions):
     return rows
 
 
-def build(root, conditions):
+def build(root, conditions, blue=False):
     doc = mission.load(root, "BH00").new("Order recipients")
     doc.save_limit = 4
     wp, = [o for o in mission.load(root, "BH01").objects if o.id == 659]
@@ -47,15 +52,15 @@ def build(root, conditions):
         raise ValueError("Expected the original BH01 marker")
     doc.objects.append(wp.edited(x=1255, y=165, z=31))
     doc.objects.sort(key=lambda o: o.partition)
-    doc.events = events(conditions)
+    doc.events = events(conditions, blue)
     return doc
 
 
-def inspect(path, conditions):
+def inspect(path, conditions, blue=False):
     data = path.read_bytes()
     if len(data) < 1064 or data[4:20].lower() != b"701bspbhd_00.bms":
         raise ValueError("Expected a Weapons Range South save")
-    rows = events(conditions)
+    rows = events(conditions, blue)
     start, count, stride = struct.unpack_from("<III", data, 520)
     if (count, stride) != (len(rows), 24) or start + count*stride > len(data):
         raise ValueError("Invalid event table")
@@ -76,11 +81,13 @@ def inspect(path, conditions):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, help="Game directory or original F5 save")
-    parser.add_argument("--conditions", action="store_true")
+    variant = parser.add_mutually_exclusive_group()
+    variant.add_argument("--conditions", action="store_true")
+    variant.add_argument("--blue", action="store_true", help="Include AI settings for Blue Players")
     parser.add_argument("--write", type=Path, help="New map directory")
     args = parser.parse_args()
     if args.write:
         root = args.source.resolve()
-        write_map(root, args.write, build(root, args.conditions))
+        write_map(root, args.write, build(root, args.conditions, args.blue))
     else:
-        inspect(args.source, args.conditions)
+        inspect(args.source, args.conditions, args.blue)

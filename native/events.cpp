@@ -365,6 +365,17 @@ EventRuntime::EventRuntime(const Mission &mission)
                        std::all_of(dest.begin(), dest.end(), known);
             }
             const bool groupSpeed = a[1] == 3 && (a[2] == 29 || a[2] == 30);
+            // In the range probe, AI orders to Blue Players with no AI
+            // recipients still let later actions and dependent events run.
+            // Include possible transfers when checking for AI recipients.
+            if (mission.recipientRules() && !targets.count({1, 1}) &&
+                (a == Record{0, 3, 28, 1, 5, -1, -1, 0} ||
+                 a == Record{0, 3, 28, 1, 1, -1, -1, 0} ||
+                 a == Record{0, 3, 41, 1, 100, -1, -1, 0} ||
+                 a == Record{0, 3, 42, 1, 10, 10, -1, 0})) {
+                hasVacantOrders = true;
+                return true;
+            }
             if ((!groupSpeed && supported(a)) || life.supports(a))
                 return true;
             if (a[1] == 34)
