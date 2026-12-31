@@ -156,6 +156,16 @@ In TS06 the ramp starts opening at 47.8 seconds. Three soldiers cross the deck a
 
 The Breath gauge drains in about 45 seconds based on short retail clips. The five second recovery and ten health lost per second after depletion are estimates. The aircraft speed, stopping distance, hover clearance and boarding reach are approximate. Emplaced gun assignment covers nearby VBL and MH-53 sockets only.
 
+## Scripted grenades
+
+The BH15 and BH17 scripts from the combined 1.4.0.20 installation previously lost three blocks at load time. Run `sh native/test.sh "$game"` to repeat these checks.
+
+- In BH15 the test supplies target numbers through variables 1 and 2. The first flashbang fires at second zero. Each valid request clears its variable. A missing marker leaves the request pending.
+- In BH17 the test places the player in area 12 at second zero. Smoke starts at target 15 at second six and does not repeat while the player stays there.
+- In a modified BH18 scene, flash and smoke at the player leave health unchanged. A large mine at the same marker kills the player.
+
+Linux x64 and Windows x64 under Wine produced matching WAC counts and verification rows across 28 maps. Both rendered the grenade sprites and checked expiry offscreen. The flash duration and smoke drift are estimates. Player vision, AI reactions and sound still need a 32-bit comparison.
+
 ## Scripted artillery
 
 The opening trace in BH18 records impacts at 2, 4, 7, 12 and 19 seconds in areas 40 and 41. In BH14 the mortar blocks also set variable 3, which releases event 137. Across the 28 opening traces these two missions gained 54 blast reports. The other 26 traces matched the previous build.

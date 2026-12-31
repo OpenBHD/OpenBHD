@@ -148,7 +148,15 @@ class MissionFx {
         }
     }
 
+    void emit(double now, Target target) {
+        if (active.size() == 64)
+            active.erase(active.begin());
+        active.push_back({target, now, ++sequence});
+    }
+
   public:
+    void flashbang(double now, Vertex point) { emit(now, {point, Flash}); }
+    void smokeGrenade(double now, Vertex point) { emit(now, {point, Smoke}); }
     void load(const std::filesystem::path &root, const Mission &m) {
         active.clear();
         sequence = 0;
@@ -160,7 +168,8 @@ class MissionFx {
             targets[o.waypoint] = seen[o.waypoint] ? Target{} : identify(o);
             seen[o.waypoint] = true;
         }
-        if (std::none_of(targets.begin(), targets.end(), [](auto &t) { return t.kind != None; }))
+        // WAC ammunition can use unlabelled targets, including every marker in BH15.
+        if (std::none_of(seen.begin(), seen.end(), [](bool present) { return present; }))
             return;
         dirt.load(root, "dirtpuf.tga");
         splash.load(root, "splash.tga");
@@ -179,9 +188,7 @@ class MissionFx {
             auto target = targets[id];
             if (target.kind == Fuel)
                 impact.blast(now, target.at, true);
-            if (active.size() == 64)
-                active.erase(active.begin());
-            active.push_back({target, now, ++sequence});
+            emit(now, target);
         }
     }
     size_t size() const { return active.size(); }

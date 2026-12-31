@@ -816,6 +816,46 @@ static void artilleryScripts(const Mission &m) {
     }
 }
 
+static void grenadeScripts(const Mission &m) {
+    using Strike = WacRuntime::Strike;
+    Player p(m.start);
+    EventRuntime e(m);
+    WacRuntime w(m);
+    auto check = [&](int id, Strike::Kind kind, int time) {
+        assert(w.strikes.size() == 1);
+        const auto &s = w.strikes.front();
+        assert(s.kind == kind && s.target == id && s.time == time);
+        assert(std::any_of(m.objects.begin(), m.objects.end(), [&](const Object &o) {
+            return o.type == 6088 && o.waypoint == id && s.x == o.x && s.y == o.y && s.z == o.z;
+        }));
+    };
+    if (m.code == "BH15") {
+        e.variables[1] = 99; // Missing target must leave the request intact.
+        for (int id = 1; id <= 3; ++id) {
+            e.variables[2] = id;
+            w.step(id == 1 ? 0 : 1, p, e);
+            check(id, Strike::Flashbang, id - 1);
+            assert(e.variables.at(2) == 0 && e.variables.at(1) == 99);
+        }
+        e.variables[1] = 4;
+        w.step(1, p, e);
+        check(4, Strike::Flashbang, 3);
+        assert(e.variables.at(1) == 0);
+    } else {
+        for (const auto &a : m.areas)
+            if (a[0] == 12) {
+                p.x = (double(a[1]) + a[2]) / 131072;
+                p.y = (double(a[3]) + a[4]) / 131072;
+            }
+        w.step(5, p, e);
+        assert(w.strikes.empty());
+        w.step(1, p, e);
+        check(15, Strike::Smoke, 6);
+    }
+    w.step(10, p, e);
+    assert(w.strikes.empty());
+}
+
 static void radioFollowup(const std::filesystem::path &root, const Mission &m) {
     Player p(m.start);
     EventRuntime e(m);
@@ -844,6 +884,8 @@ static void retail(const std::filesystem::path &root) {
         auto mission = load(root, code);
         if (code == "BH14" || code == "BH17" || code == "BH18" || code == "BH19")
             artilleryScripts(mission);
+        if (code == "BH15" || code == "BH17")
+            grenadeScripts(mission);
         if (code == "BH03")
             movementTests(mission);
         if (code == "BH01" || code == "BH02" || code == "BH11" || code == "TS09")

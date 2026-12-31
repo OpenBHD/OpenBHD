@@ -180,9 +180,11 @@ bool decode(Call &call, const Words &w, size_t i, size_t end, bool test) {
         call.args.insert(call.args.begin(), op == "nearwave" ? "0" : "10000");
         return true;
     }
-    if (op == "ammoarea" || op == "ammo2tgt")
-        return count == 2 &&
-               call.args[0] == (op == "ammoarea" ? "ammo_ai_mortar" : "ammo_largelandmine");
+    if (op == "ammoarea")
+        return count == 2 && call.args[0] == "ammo_ai_mortar";
+    if (op == "ammo2tgt")
+        return count == 2 && (call.args[0] == "ammo_largelandmine" ||
+                              call.args[0] == "ammo_grenadefb" || call.args[0] == "ammo_grenadesm");
     if (op == "ssntowp" || op == "telessn")
         return count == 2;
     if (op == "ssnanim")
@@ -609,7 +611,10 @@ struct WacRuntime::Program {
                 auto [x, y, z] = it->second;
                 if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z))
                     return false;
-                w.strikes.push_back({Strike::LargeMine, *id, clock, x, y, z});
+                auto kind = a[0] == "ammo_grenadefb" ? Strike::Flashbang
+                          : a[0] == "ammo_grenadesm" ? Strike::Smoke
+                                                      : Strike::LargeMine;
+                w.strikes.push_back({kind, *id, clock, x, y, z});
             }
             return true;
         }

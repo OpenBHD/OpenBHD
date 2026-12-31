@@ -8,6 +8,25 @@ int main(int argc, char **argv) {
         return 0;
     MissionFx fx;
     Impact impact;
+    // BH15 has no named particle effects. The ammo supplies the sprite.
+    fx.load(argv[1], load(argv[1], "BH15"));
+    constexpr int width = 320, height = 180;
+    std::vector<uint32_t> frame(width * height, 0x181818);
+    std::vector<float> z(width * height);
+    Raster camera{width, height, 150, height * .5, frame.data(), z.data(),
+                  {0, -12, 1}, {1, 0, 0}, {0, 1, 0}};
+    const auto blankFrame = frame;
+    fx.flashbang(0, {0, 0, 1});
+    fx.draw(camera, .05);
+    assert(frame != blankFrame);
+    fx.step(.25, {}, impact);
+    assert(!fx.size());
+    frame = blankFrame;
+    fx.smokeGrenade(1, {0, 0, 0});
+    fx.draw(camera, 3);
+    assert(frame != blankFrame);
+    fx.step(30, {}, impact);
+    assert(!fx.size());
     auto test = [&](const std::string &code, int id, const std::string &name) {
         auto m = load(argv[1], code);
         auto it = std::find_if(m.objects.begin(), m.objects.end(), [&](const Object &o) {

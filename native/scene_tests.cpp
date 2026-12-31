@@ -698,6 +698,14 @@ static void mortarOpening(const std::filesystem::path &root, const Mission &m, c
     marker->x = p.x;
     marker->y = p.y;
     marker->z = p.z + 1;
+    direct.script = "if never then\nammo2tgt(ammo_grenadefb,58)\n"
+                    "ammo2tgt(ammo_grenadesm,58)\nendif";
+    int health = p.health;
+    scene.load(root, direct, t);
+    scene.move(p, t, .05, 0, 0, 0);
+    assert(p.alive && p.health == health);
+    for (const auto &shot : scene.shots())
+        assert(shot.type != -1);
     direct.script = "if never then\nammo2tgt(ammo_largelandmine,58)\nendif";
     scene.load(root, direct, t);
     scene.move(p, t, .05, 0, 0, 0);

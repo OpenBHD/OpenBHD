@@ -37,7 +37,7 @@ class WacRuntime {
     // Pairs of mission object index and the new hit points or heading.
     std::vector<std::pair<size_t, int>> healthOrders, turnOrders, idleOrders;
     struct Strike {
-        enum Kind { Mortar, LargeMine } kind;
+        enum Kind { Mortar, LargeMine, Flashbang, Smoke } kind;
         int target;
         double time, x, y, z;
     };

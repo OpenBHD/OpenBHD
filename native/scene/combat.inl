@@ -118,6 +118,10 @@ inline void Scene::Data::burst(Player &p, const Terrain &t, Vertex center, int s
 
 inline void Scene::Data::artillery(Player &p, const Terrain &t, const WacRuntime::Strike &order) {
     Vertex point{order.x, order.y, order.z}, down{0, 0, -1};
+    if (order.kind == WacRuntime::Strike::Flashbang)
+        return missionFx.flashbang(elapsed, point);
+    if (order.kind == WacRuntime::Strike::Smoke)
+        return missionFx.smokeGrenade(elapsed, point);
     int hit = -1;
     if (order.kind == WacRuntime::Strike::Mortar) {
         // A vertical strike stops at the first roof, deck or ground.
