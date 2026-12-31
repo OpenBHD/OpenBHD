@@ -59,7 +59,7 @@ struct Pair {
 int main() {
     [[maybe_unused]] Sockets sockets;
     Packet frame(Packet::Frame, 5), next(Packet::Frame, 6), result;
-    for (size_t i = 12; i < frame.bytes.size(); ++i)
+    for (size_t i = 12; i < frame.length; ++i)
         frame.bytes[i] = uint8_t(i);
     Stream listener, peer, guest;
     // Use a non-privileged loopback port and tolerate parallel runners.
@@ -82,6 +82,22 @@ int main() {
     assert(guest.receive(result, 2) && result.bytes == next.bytes);
     guest.send(frame);
     assert(peer.receive(result, 2) && result.bytes == frame.bytes);
+    assert(frame.length == 320 && Packet::frameBytes(4) == 320);
+    bool rejected = false;
+    try { Packet::frameBytes(maxPlayers + 1); }
+    catch (const std::runtime_error &) { rejected = true; }
+    assert(rejected);
+    Pair large;
+    for (unsigned size = 5; size <= maxPlayers; ++size) {
+        Packet extended(Packet::Frame, 7, size);
+        assert(extended.length == 24 + 72 * size);
+        extended.bytes[extended.length - 1] = uint8_t(size);
+        large.write(extended, 0, 320);
+        assert(!large.client.receive(result, 0, size));
+        large.write(extended, 320, int(extended.length - 320));
+        assert(large.client.receive(result, 2, size));
+        assert(result.length == extended.length && result.bytes == extended.bytes);
+    }
     Pair stalled, active;
     stalled.write(frame, 0, 1);
     assert(!stalled.client.receive(result));

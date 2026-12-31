@@ -65,9 +65,9 @@ class Match {
     using Clock = std::chrono::steady_clock;
     Sockets sockets;
     Stream listener;
-    std::array<Stream, 4> peers;
-    std::array<Input, 4> inputs{};
-    std::array<bool, 4> ready{};
+    std::array<Stream, maxPlayers> peers;
+    std::array<Input, maxPlayers> inputs{};
+    std::array<bool, maxPlayers> ready{};
     bool submitted = false;
     uint32_t fingerprint = 0;
     double elapsed = 0;
@@ -257,7 +257,7 @@ class Match {
     std::optional<cine::Film> film;
     double introRemaining = 0, frameSeconds = 0;
     bool introFrame = false;
-    std::array<Session, 4> players;
+    std::array<Session, maxPlayers> players;
     unsigned count = 0, local = 0, connected = 1;
     uint32_t tick = 0, actions = 0;
     uint16_t port = 17480;
@@ -267,7 +267,7 @@ class Match {
         unsigned target = 0; // HUD slot, one-based. Zero means no casualty in reach.
         double time = 0;
     };
-    std::array<Aid, 4> aid{};
+    std::array<Aid, maxPlayers> aid{};
 
     unsigned camera() const {
         if (arena.enabled()) return local;
@@ -318,7 +318,7 @@ class Match {
         std::string code;
         uint32_t expected = 0;
         if (host) {
-            count = number(args[1].string(), 2, 4);
+            count = number(args[1].string(), 2, arena.enabled() ? maxPlayers : 4);
             require(!policy || policy->bots < count, "Reserve at least one slot for a human");
             networkSlots = count - (policy ? policy->bots : 0u);
             code = args[0].string();
@@ -350,7 +350,8 @@ class Match {
             require(options <= 15 && ((options & 2) || options < 2), "Invalid co-op rules");
             cadence = options >> 2;
             revive = (options & 1) != 0;
-            require(count >= 2 && count <= 4 && (local || (options & 2)) && local < count, "Invalid team assignment");
+            require(count >= 2 && count <= (arena.enabled() ? maxPlayers : 4) &&
+                    (local || (options & 2)) && local < count, "Invalid team assignment");
             for (int k = 0; k < 4; ++k) code += char(hello.get());
         }
         auto codes = catalog(root);
@@ -467,7 +468,7 @@ class Match {
                 inputs[0].actions = actions;
                 actions = 0;
             }
-            packet = Packet(Packet::Frame, tick);
+            packet = Packet(Packet::Frame, tick, count);
             if (cadence) {
                 // Carry timer overshoot for high rates. Do not accumulate a
                 // backlog while waiting for a slow guest or loading a map.
@@ -501,7 +502,7 @@ class Match {
                 submitted = true;
             }
             require(!tick || now - progress < std::chrono::seconds(30), "Co-op host timed out");
-            if (!peers[0].receive(packet)) return false;
+            if (!peers[0].receive(packet, 0, count)) return false;
             packet.check(Packet::Frame, tick);
             elapsed = packet.real(1. / rates[cadence], .1);
             for (unsigned i = 0; i < count; ++i) inputs[i] = Input::get(packet);
@@ -519,6 +520,7 @@ class Match {
             treat(t, elapsed);
         }
         snapshot(packet);
+        require(count <= 4 || packet.cursor == packet.length, "Incorrect arena frame size");
         if (authority)
             for (unsigned i = firstRemote(); i < networkSlots; ++i)
                 peers[i].send(packet);

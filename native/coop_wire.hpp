@@ -28,15 +28,27 @@ namespace bhd::coop {
 inline void require(bool ok, const char *message) {
     if (!ok) throw std::runtime_error(message);
 }
+inline constexpr unsigned maxPlayers = 32;
+
 struct Packet {
-    // Fixed size, little-endian. Each stream has at most one outstanding tick.
-    std::array<uint8_t, 320> bytes{};
+    // Hello, inputs and small rosters retain the revision 2 packet size.
+    // Larger frames contain header, clock, digest, then 24 bytes of input
+    // and 48 of snapshot per participant. No length is supplied by a peer.
+    static constexpr size_t legacy = 320;
+    static size_t frameBytes(unsigned count) {
+        require(count <= maxPlayers, "Invalid frame roster");
+        return count <= 4 ? legacy : 24 + 72 * size_t(count);
+    }
+    std::array<uint8_t, 24 + 72 * maxPlayers> bytes{};
+    size_t length = legacy;
     size_t cursor = 0;
     void put(uint32_t n) {
+        require(cursor + 4 <= length, "Frame overflow");
         for (int i = 0; i < 32; i += 8)
             bytes.at(cursor++) = uint8_t(n >> i);
     }
     uint32_t get() {
+        require(cursor + 4 <= length, "Truncated frame");
         uint32_t n = 0;
         for (int i = 0; i < 32; i += 8)
             n |= uint32_t(bytes.at(cursor++)) << i;
@@ -60,7 +72,8 @@ struct Packet {
     static constexpr uint32_t version = 0x02444842; // BHD, wire revision 2
     enum Kind { Hello = 1, Input, Frame };
     Packet() = default;
-    Packet(Kind kind, uint32_t tick) {
+    Packet(Kind kind, uint32_t tick, unsigned count = 0) {
+        if (kind == Frame) length = frameBytes(count);
         put(version);
         put(kind);
         put(tick);
@@ -95,7 +108,7 @@ class Stream {
     using Clock = std::chrono::steady_clock;
     size_t read = 0;
     Packet outgoing;
-    size_t sent = outgoing.bytes.size();
+    size_t sent = outgoing.length;
     Clock::time_point sendDeadline{}, partialDeadline{};
     static bool interrupted() {
 #ifdef _WIN32
@@ -148,14 +161,14 @@ class Stream {
         }
     }
     bool flush() {
-        while (sent < outgoing.bytes.size()) {
+        while (sent < outgoing.length) {
             require(Clock::now() < sendDeadline, "Co-op peer stopped reading");
             int flags = 0;
 #ifdef MSG_NOSIGNAL
             flags = MSG_NOSIGNAL;
 #endif
             int n = ::send(fd, reinterpret_cast<const char *>(outgoing.bytes.data() + sent),
-                           int(outgoing.bytes.size() - sent), flags);
+                           int(outgoing.length - sent), flags);
             if (n < 0 && interrupted()) continue;
             if (n < 0 && wouldBlock()) return false;
             require(n > 0, "Co-op peer disconnected while sending");
@@ -176,7 +189,7 @@ class Stream {
 #endif
         fd = invalid;
         read = 0;
-        sent = outgoing.bytes.size();
+        sent = outgoing.length;
     }
     void open(const std::string &ip, uint16_t port, bool loopback = false, const std::string &bindIp = {}) {
         close();
@@ -195,7 +208,7 @@ class Stream {
 #else
             option(SOL_SOCKET, SO_REUSEADDR, 1);
 #endif
-            require(bind(fd, address, sizeof(addr)) == 0 && listen(fd, 4) == 0,
+            require(bind(fd, address, sizeof(addr)) == 0 && listen(fd, maxPlayers) == 0,
                     "Cannot host on this port");
             nonblocking();
         } else {
@@ -232,7 +245,10 @@ class Stream {
         sendDeadline = Clock::now() + std::chrono::seconds(3);
         flush();
     }
-    bool receive(Packet &packet, int wait = 0) {
+    bool receive(Packet &packet, int wait = 0, unsigned framePlayers = 0) {
+        size_t length = Packet::frameBytes(framePlayers);
+        require(!read || partial.length == length, "Roster changed during a frame");
+        partial.length = length;
         const auto deadline = Clock::now() + std::chrono::seconds(wait);
         if (!flush()) return false;
         for (;;) {
@@ -240,7 +256,7 @@ class Stream {
             if (wait > 0 && now >= deadline) return false;
             require(!read || now < partialDeadline, "Incomplete co-op frame timed out");
             int n = recv(fd, reinterpret_cast<char *>(partial.bytes.data() + read),
-                         int(partial.bytes.size() - read), 0);
+                         int(partial.length - read), 0);
             if (n < 0 && interrupted()) continue;
             if (n < 0 && wouldBlock()) {
                 if (wait <= 0) return false;
@@ -250,7 +266,7 @@ class Stream {
             require(n > 0, "Co-op peer disconnected");
             if (!read) partialDeadline = now + std::chrono::seconds(15);
             read += n;
-            if (read == partial.bytes.size()) {
+            if (read == partial.length) {
                 packet = partial;
                 read = 0;
                 return true;

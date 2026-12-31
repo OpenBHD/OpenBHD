@@ -101,7 +101,7 @@ The retail game is still required for gameplay. Vehicle movement, combat AI, dam
 
 ## Deathmatch
 
-Use matching x64 builds on a private LAN. Start a two to four player deathmatch or a four player team deathmatch. Pass the installation folder in place of GAME. The host occupies one slot. For a separate host, use [OpenBHD Server](https://github.com/OpenBHD/OpenBHD-Server).
+Use matching x64 builds on a private LAN. Deathmatch supports 2 to 32 players. Team deathmatch needs an even roster of 4 to 32 players. Pass the installation folder in place of GAME. The host occupies one slot. For a separate host, use [OpenBHD Server](https://github.com/OpenBHD/OpenBHD-Server).
 
 ```text
 BHD64.exe --host GAME BH00 2 17480 --mode dm --arena DMM_01H --frag-limit 10 --time-limit 15

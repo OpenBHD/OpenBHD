@@ -7,8 +7,9 @@ namespace bhd::coop {
 // All simulation timers advance in host frame time, including respawns.
 struct Arena {
     unsigned mode = 0, fragLimit = 10, minutes = 15, winner = 0;
-    std::array<int, 4> frags{}, deaths{};
-    std::array<double, 4> respawn{};
+    std::array<int, maxPlayers> frags{}, deaths{};
+    std::array<double, maxPlayers> respawn{};
+    unsigned slots = 0;
     double remaining = 0;
     bool finished = false;
     std::string name;
@@ -42,7 +43,10 @@ struct Arena {
 
     void configure(Mission &m, unsigned count) {
         require(m.code == "BH00" || m.code == name, "Invalid deathmatch map");
-        require(mode == 1 || (mode == 2 && count == 4), "Team deathmatch requires four players");
+        require(count >= 2 && count <= maxPlayers, "Invalid arena roster");
+        require(mode == 1 || (mode == 2 && count >= 4 && count % 2 == 0),
+                "Team deathmatch requires two equal teams of at least two");
+        slots = count;
         require(fragLimit >= 1 && fragLimit <= 100 && minutes >= 1 && minutes <= 120,
                 "Invalid deathmatch round settings");
         remaining = 60 * minutes;
@@ -61,13 +65,26 @@ struct Arena {
             // Keep each slot on its own sequence of authored start points.
             unsigned lane = mode == 1 ? i : i / 2;
             unsigned step = mode == 1 ? 4 : 2;
-            auto marker = pool[lane + step * (deaths[i] % (pool.size() / step))];
+            if (slots > 4) step = mode == 1 ? slots : slots / 2;
+            // Smaller maps share a marker among several slots. Separate
+            // these ranks in a 3 by 3 formation and preserve raised decks.
+            unsigned rank = lane / pool.size();
+            lane %= pool.size();
+            size_t routes = std::max<size_t>(1, pool.size() / step);
+            auto marker = pool[lane + step * (deaths[i] % routes)];
+            if (rank) {
+                static constexpr int dx[] = {0, -1, 1, 0, 0, -1, 1, -1, 1};
+                static constexpr int dy[] = {0, 0, 0, -1, 1, -1, -1, 1, 1};
+                require(rank < std::size(dx), "Insufficient arena spawn space");
+                marker.x += 1.5 * dx[rank];
+                marker.y += 1.5 * dy[rank];
+            }
             marker.z = std::max(marker.z, t.height(marker.x, marker.y));
             return marker;
         }
         Object marker;
         marker.x = i % 2 ? 1259 : 1248;
-        marker.y = i < 2 ? 162 : 167;
+        marker.y = 162 + 5 * (i / 2);
         marker.z = t.height(marker.x, marker.y);
         marker.heading = i % 2 ? 270 : 90;
         return marker;
@@ -82,7 +99,7 @@ struct Arena {
         respawn[i] = 0;
     }
 
-    void advance(std::array<Session, 4> &players, unsigned count, const Terrain &t, double dt) {
+    void advance(std::array<Session, maxPlayers> &players, unsigned count, const Terrain &t, double dt) {
         remaining = std::max(0., remaining - dt);
         for (unsigned i = 0; i < count; ++i) {
             if (players[i].player.alive) continue;
@@ -94,7 +111,7 @@ struct Arena {
     }
 
     void score(unsigned count) {
-        int totals[5]{};
+        int totals[maxPlayers + 1]{};
         for (unsigned i = 0; i < count; ++i) totals[side(i)] += frags[i];
         int best = -1;
         unsigned leader = 0;
