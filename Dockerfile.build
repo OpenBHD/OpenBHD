@@ -2,7 +2,7 @@ FROM docker.io/library/ubuntu:26.04@sha256:59ece4bf6b7ecc5850550e13c2703fd252715
 RUN test "$(dpkg --print-architecture)" = amd64 \
     && apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-       ca-certificates curl g++ g++-mingw-w64-x86-64-posix glslang-tools libsdl3-dev make pkg-config python3-pil \
+       ca-certificates curl g++ g++-mingw-w64-x86-64-posix glslang-tools libsdl3-dev libcurl4-openssl-dev make pkg-config python3-pil \
     && rm -rf /var/lib/apt/lists/*
 RUN mkdir /build && chown 1000:1000 /build
 WORKDIR /build

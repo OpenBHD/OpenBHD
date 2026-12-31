@@ -1,5 +1,6 @@
 @echo off
 setlocal
+if "%OPENBHD_REPORTS%"=="0" set "CL=/DOPENBHD_NO_REPORTS %CL%"
 pushd "%~dp0" || exit /b 1
 if /i not "%VSCMD_ARG_TGT_ARCH%"=="x64" (
     echo Open the x64 Native Tools Command Prompt for Visual Studio and run build.cmd.

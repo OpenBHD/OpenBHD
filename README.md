@@ -20,6 +20,14 @@ The badge averages the [roadmap checks](TODO.md#progress) with equal weight. It 
 
 The Windows and Linux clients share a Vulkan renderer. Software rendering is available on both platforms. [LAN co-op](native/COOP.md) supports two to four players running matching OpenBHD builds. Original clients cannot join these sessions.
 
+## Features
+
+- **Campaigns**. Load 27 missions and the training range. Use the title and pause menus, save slots and checkpoint previews. Only one mission has an automated completion so far.
+- **Display and audio**. Choose Vulkan, software display or OpenGL presentation with CPU rendering. Sound settings include spatial playback and headphones.
+- **LAN play**. Start a fixed roster of two to four in co-op or up to 32 in competitive modes. The dedicated host supports bots for practice.
+- **Mission editor**. Inspect terrain, objects and scripts in 3D. Trace events in the debugger, profile a scene and playtest changes. The optional MCP server starts disabled.
+- **Crash review**. Inspect a short fault summary before sharing it. [Privacy and disable switches](CRASHES.md)
+
 ## Companion projects
 
 | Project | Purpose |
@@ -27,12 +35,20 @@ The Windows and Linux clients share a Vulkan renderer. Software rendering is ava
 | [Launcher](https://github.com/OpenBHD/OpenBHD-Launcher) | Start the client, editor or dedicated server from one window. |
 | [Dedicated server](https://github.com/OpenBHD/OpenBHD-Server) | Host up to 32 players in competitive modes or 2 to 4 in co-op. Includes a desktop console, optional RCON and Docker Compose. |
 | [Vulkan renderer](https://github.com/OpenBHD/OpenBHD-Renderer) | Render OpenBHD on Windows and Linux. Includes a separate bridge for the original game. |
+| [Pterodactyl egg](https://github.com/OpenBHD/OpenBHD-Pterodactyl) | Run the dedicated host on a Wings node. |
+| [Weapons](https://github.com/OpenBHD/OpenBHD-Weapons) | Install the classic single-player mod in a separate copy. Requires Team Sabre 1.4.0.20. |
 
 Keep these checkouts next to the OpenBHD folder for launcher discovery. Only the original 32-bit game uses the Windows bridge.
 
 ## Docker and nightly builds
 
 [Build with Docker](DOCKER.md) or download a [nightly build](https://github.com/OpenBHD/OpenBHD/actions/workflows/nightly.yml). Sign in to GitHub, open the latest run with a successful **build** job and download the artifact. Extract it and verify the files with `sha256sum -c SHA256SUMS`.
+
+Verify the extracted package with the GitHub CLI. Substitute the Windows filename when appropriate.
+
+```sh
+gh attestation verify BHD-Editor-Linux-x64.zip --repo OpenBHD/OpenBHD
+```
 
 The nightly job checks `master` daily. Changes to the build container or nightly workflow trigger an immediate check. A commit that already built successfully is skipped. Failed builds retry on the next check. Artifacts expire after 14 days.
 
@@ -62,7 +78,7 @@ Run the SDK download once. Keep `SDL3.dll` and `SDL3-LICENSE.txt` beside `BHD64.
 On Ubuntu 26.04, install a Vulkan driver for your GPU. Then install the build tools and clone both repositories into the same directory.
 
 ```sh
-sudo apt install git g++ make pkg-config python3-pil libsdl3-dev glslang-tools
+sudo apt install git g++ make pkg-config python3-pil libsdl3-dev libcurl4-openssl-dev glslang-tools
 git clone https://github.com/OpenBHD/OpenBHD.git
 git clone https://github.com/OpenBHD/OpenBHD-Renderer.git
 cd OpenBHD
@@ -107,3 +123,5 @@ Open a mission in the browser and save changes to a separate project. Start with
 ## License
 
 The [MIT license](LICENSE) covers the project's code, tools and documentation. It excludes game content, screenshots, artwork and third-party materials. OpenBHD is an independent project with no affiliation to the game's publishers or developers.
+
+Game names and trademarks belong to their respective owners. Use a licensed installation and keep game archives, saves and private server data out of public contributions.

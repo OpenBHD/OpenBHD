@@ -129,13 +129,14 @@ jobs:
         if: matrix.target == 'linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libsdl3-dev glslang-tools libgl1-mesa-dri libegl1 libgl1
+          sudo apt-get install -y --no-install-recommends libsdl3-dev libcurl4-openssl-dev glslang-tools libgl1-mesa-dri libegl1 libgl1
           pkg-config --modversion sdl3
       - name: Check OpenGL 2.1 and client sandbox
         if: matrix.target == 'linux'
         run: |
           LIBGL_ALWAYS_SOFTWARE=1 MESA_GL_VERSION_OVERRIDE=2.1 MESA_GLSL_VERSION_OVERRIDE=120 sh native/tools/opengl_test.sh
           sh native/tools/client_sandbox_test.sh
+          sh .github/test-crash.sh native client
       - name: Build and check the Linux x64 client
         if: matrix.target == 'linux'
         run: |
@@ -197,7 +198,7 @@ jobs:
           retention-days: 3
 
   publish:
-    needs: package
+    needs: [package, attest]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: write
@@ -227,3 +228,29 @@ jobs:
           [[ "$status" == identical || "$status" == ahead ]]
           sha256sum BHD-Editor-{Windows,Linux}-x64.zip > SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes BHD-Editor-{Windows,Linux}-x64.zip SHA256SUMS
+
+  attest:
+    needs: package
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 8
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          disable-sudo-and-containers: true
+          egress-policy: audit
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: package-*
+          merge-multiple: true
+          path: payload
+      - name: Sign build provenance for the exact output files
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: 'payload/*.zip'
+          create-storage-record: false

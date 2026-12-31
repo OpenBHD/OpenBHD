@@ -80,7 +80,13 @@ BMS coverage measures the share of nonempty event rules accepted at load time. A
 
 ## Game shell and compatibility
 
-- [ ] Implement campaign selection, equipment, difficulty, key bindings, audio and video settings. Verify both cancellation and persistence.
+- [x] Open the title menu, select a mission and pause a session on Linux and Windows under Wine. Compare label placement at 1024 by 768.
+- [x] Add OpenGL presentation for CPU scenes and selectable sound modes.
+- [x] Exercise 32 native competitive peers on a fixed roster. Verify 2 to 4 player co-op openings separately.
+- [ ] Compare every equipment, difficulty, key binding, audio and video control with retail. Test cancel, persistence, focus and physical surround output.
+- [ ] Profile the slowest rendered client in a 32-seat session. Measure simulation progress separately from packet send rate.
+- [ ] Test the Pterodactyl egg on Wings and document service restarts and persistent bans.
+- [ ] Verify desktop crash review on clean Windows hardware and check disabled builds without submitting events.
 - [x] Exchange native quicksaves between Linux x64 and Windows x64 under Wine. Compare restored openings with continuous play on each map.
 - [x] Read original BMX mission metadata and check the action table in BH01, BH02 and TS01. Test selected weapon counters through retail load and save.
 - [x] Show nine slots with timestamps and previews. Read each mission's save limit and report the unused count on the results page.

@@ -13,6 +13,9 @@
 #include <commdlg.h>
 #endif
 #include "cinematics.hpp"
+#if defined(BHD_SDL3) || defined(_WIN32)
+#include "crash.hpp"
+#endif
 
 namespace {
 using namespace bhd;
@@ -63,6 +66,15 @@ void verify(const fs::path &root, const std::string &code, bool coop) {
 int wmain(int argc, wchar_t **argv) {
 #else
 int main(int argc, char **argv) {
+#endif
+#if defined(BHD_SDL3) || defined(_WIN32)
+    crash::start();
+#ifdef _WIN32
+    if (argc < 2 || fs::path(argv[1]).wstring().find(L"--verify") != 0)
+        crash::prompt();
+#else
+    if (argc == 2 && !std::strcmp(argv[1], "--crash-report")) return crash::review();
+#endif
 #endif
     bool coop = argc > 1 && fs::path(argv[1]) == "--verify-coop";
     bool retail = argc > 1 && fs::path(argv[1]) == "--inspect-save";

@@ -3,6 +3,7 @@
 #include "coop.hpp"
 #include "hud.hpp"
 #include "linux_display.hpp"
+#include "crash.hpp"
 #include "save_slots.hpp"
 #include <climits>
 
@@ -155,6 +156,22 @@ int view(const fs::path &root, const std::vector<std::string> &codes, size_t ini
     Display display;
     Audio audio(root);
     auto *window = display.window();
+    if (crash::pending()) {
+        const SDL_MessageBoxButtonData buttons[] = {
+            {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Later"},
+            {0, 1, "Discard"}, {0, 2, "Send report"}};
+        auto message = crash::preview() +
+            "\n\nSend only this summary to Sentry? The service sees your network IP.";
+        const SDL_MessageBoxData box{SDL_MESSAGEBOX_WARNING, window, "OpenBHD crash report",
+                                     message.c_str(), 3, buttons, nullptr};
+        int choice = 0;
+        if (SDL_ShowMessageBox(&box, &choice)) {
+            if (choice == 1) crash::discard();
+            if (choice == 2 && !crash::send())
+                SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "OpenBHD",
+                                         "Report not sent. Kept locally.", window);
+        }
+    }
     auto state = std::make_unique<Game>();
     size_t current = initial;
     std::vector<uint32_t> pixels;

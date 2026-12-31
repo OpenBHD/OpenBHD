@@ -26,3 +26,9 @@ Report vulnerabilities [privately](SECURITY.md).
 ## Releases
 
 A maintainer can push a version tag such as `v0.1.0` on a tested commit from `master`. Check the commit before creating the tag. Tags cannot be moved or deleted. The release workflow builds both editor packages with the Windows client, generates SHA-256 checksums and publishes through GitHub Actions. The Linux package includes the native Linux executable and the Windows client for Wine. Corrections require a new version.
+
+## Choosing a task
+
+Start with one unchecked item in the [roadmap](TODO.md). A useful first comparison is a single objective in BH01. Record the installed version, mission, difficulty, roster, input sequence, first divergent event and expected outcome. Include a small synthetic regression test where possible. A successful map load counts only as an opening check.
+
+Before submitting a workflow or reporting change, run `node .github/workflow-policy.mjs` and `sh .github/test-crash.sh native client` on Linux. Keep live crash submissions out of tests.

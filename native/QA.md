@@ -859,3 +859,11 @@ The CSV counts one warmup plus the timed frames. `--require-direct` fails if any
 Use `--timing-only` to measure scene latency without downloading images. It requires direct output and waits for GPU completion after every draw. It writes no images and leaves pixel error columns blank. Run the comparison separately for `--max-mae`. The wait prevents frames from overlapping, so these timings cannot predict live frame rates.
 
 Check TS03 along the reeds on both banks. On BH00 go prone and check the nearest terrain for a flat stripe. Repeat with the rifle raised, then use BH08 to compare the night vision toggle. On Windows, repeat at 4x supersampling and open F10 over the scene.
+
+## Desktop and network checks
+
+The title label comparison at 1024 by 768 was within two pixels on Linux and one under Wine. This checks placement only. Native Windows hardware and physical surround playback still need coverage.
+
+With 32 scripted native peers over 500 ticks, observed send rates after startup were 31.93 to 32, 37.92 to 38.98, 63.74 to 64 and 124.57 to 124.87 Hz for targets of 32, 40, 64 and 125 Hz. A separate virtual display run with one rendered client and 31 bots advanced at about 12 ticks per second with OpenGL and 16 with Vulkan at a 40 Hz target. Repeat on hardware before drawing conclusions about GPU performance.
+
+Run `sh .github/test-crash.sh native client` from the repository root for offline crash review checks. See [crash privacy](../CRASHES.md).
