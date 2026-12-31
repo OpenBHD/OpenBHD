@@ -5,6 +5,7 @@
 
 namespace bhd {
 class SaveMenu {
+    friend class FrontMenu;
     struct Typeface {
         Hud::Image sheet;
         Hud::Glyph glyphs[256]{};
@@ -23,6 +24,20 @@ class SaveMenu {
                     throw std::runtime_error("Invalid save menu font page");
                 glyphs[i] = {int(uv[0]*256), int((uv[1]+page)*256),
                              int((uv[2]-uv[0])*256), int((uv[3]-uv[1])*256)};
+            }
+        }
+        double measure(const std::string &s) const {
+            int pixels = 0;
+            for (unsigned char c : s) pixels += std::max(0, glyphs[c].w - 1);
+            return pixels * 1.28;
+        }
+        void leftLabel(Hud::Frame f, int x, int y, const std::string &s, int span, uint32_t tint) const {
+            f.scale = std::min(1.28, 1.28 * span / std::max(1., measure(s)));
+            double pen = x;
+            for (unsigned char c : s) {
+                auto g = glyphs[c];
+                if (g.w) f.sprite(sheet, pen, y, 255, tint, g);
+                pen += std::max(0, g.w - 1) * f.scale;
             }
         }
         void label(Hud::Frame f, double x, int y, const std::string &s, uint32_t tint) const {

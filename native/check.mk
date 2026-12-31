@@ -1,6 +1,6 @@
 CXXFLAGS += -std=c++17 -pthread -O1 -g -ffp-contract=off -fno-omit-frame-pointer -Wall -Wextra -fsanitize=address,undefined -fno-sanitize-recover=all
 objects := $(addprefix $(out)/,runtime.o events.o routes.o landscape.o wac.o world.o)
-units := mesh_clip coop_wire item_capacity display_options group_order cinematics save_slots retail_save save_file mission_fx debrief banked_view footprint night_vision fires gunner emplacements ramp rockets fastrope script event_dialogue occlusion rigid material curvature terrain shadows flotation wildlife grass lamps patrol hands navigator combat lifecycle impact gunfire people actor dialogue skinned motion held water sky briefing event wac route hud command carriage
+units := front_menu audio mesh_clip coop_wire item_capacity display_options group_order cinematics save_slots retail_save save_file mission_fx debrief banked_view footprint night_vision fires gunner emplacements ramp rockets fastrope script event_dialogue occlusion rigid material curvature terrain shadows flotation wildlife grass lamps patrol hands navigator combat lifecycle impact gunfire people actor dialogue skinned motion held water sky briefing event wac route hud command carriage
 
 .PHONY: all
 all: $(out)/mission_check $(out)/trace_save $(out)/compare_events $(out)/checkpoint $(out)/scene $(out)/tests $(out)/check $(addprefix $(out)/,$(units))

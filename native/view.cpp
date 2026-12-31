@@ -3,8 +3,6 @@
 #endif
 #include "coop.hpp"
 #include "briefing.hpp"
-#include "dialogue.hpp"
-#include "gunfire.hpp"
 #include "hud.hpp"
 #include "display_options.hpp"
 #include "supersample.hpp"
@@ -13,7 +11,7 @@
 #include "playtest.hpp"
 #include "cinematics.hpp"
 #include "checkpoint.hpp"
-#include "save_menu.hpp"
+#include "front_menu.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -22,7 +20,7 @@
 #include <windows.h>
 #include <windowsx.h>
 
-#include <mmsystem.h>
+#include "audio_win.hpp"
 #include "windows_display.hpp"
 
 namespace bhd {
@@ -56,151 +54,20 @@ HFONT font(int px, int weight) {
                        CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, "Tahoma");
 }
 
-// Dialogue has its own output so a rifle shot or loop cannot interrupt it.
-// Each prepared buffer owns its PCM storage until waveOut releases it.
-class Voice {
-    HWAVEOUT device = nullptr;
-    WAVEHDR header{};
-    Dialogue pcm;
-
-  public:
-    Voice() = default;
-    Voice(const Voice &) = delete;
-    Voice &operator=(const Voice &) = delete;
-    ~Voice() { stop(); }
-    void stop() {
-        if (!device)
-            return;
-        waveOutReset(device);
-        if (header.dwFlags & WHDR_PREPARED)
-            waveOutUnprepareHeader(device, &header, sizeof(header));
-        waveOutClose(device);
-        device = nullptr;
-    }
-    void pause(bool paused) {
-        if (!device)
-            return;
-        if (paused)
-            waveOutPause(device);
-        else
-            waveOutRestart(device);
-    }
-    void play(const cine::Audio &clip) {
-        stop();
-        pcm.rate = clip.rate;
-        pcm.samples = clip.samples;
-        submit();
-    }
-    void play(const Bytes &bytes) {
-        stop();
-        if (!pcm.decode(bytes))
-            return;
-        submit();
-    }
-  private:
-    void submit() {
-        WAVEFORMATEX fmt{WAVE_FORMAT_PCM, 1, pcm.rate, pcm.rate * 2, 2, 16, 0};
-        if (waveOutOpen(&device, WAVE_MAPPER, &fmt, 0, 0, CALLBACK_NULL) != MMSYSERR_NOERROR) {
-            device = nullptr;
-            return;
-        }
-        header = {};
-        header.lpData = reinterpret_cast<LPSTR>(pcm.samples.data());
-        header.dwBufferLength = DWORD(pcm.samples.size() * 2);
-        if (waveOutPrepareHeader(device, &header, sizeof(header)) != MMSYSERR_NOERROR ||
-            waveOutWrite(device, &header, sizeof(header)) != MMSYSERR_NOERROR)
-            stop();
-    }
-};
-
-class GunOutput {
-    Gunfire mix;
-    HWAVEOUT device = nullptr;
-    struct Buffer {
-        WAVEHDR header{};
-        Gunfire::Block pcm{};
-    };
-    std::array<Buffer, 4> buffers;
-    bool failed = false;
-
-  public:
-    explicit GunOutput(const std::filesystem::path &root) : mix(root) {}
-    GunOutput(const GunOutput &) = delete;
-    GunOutput &operator=(const GunOutput &) = delete;
-    ~GunOutput() { stop(); }
-    void stop() {
-        mix.clear();
-        if (!device)
-            return;
-        waveOutReset(device);
-        for (auto &b : buffers) {
-            if (b.header.dwFlags & WHDR_PREPARED)
-                waveOutUnprepareHeader(device, &b.header, sizeof(b.header));
-            b.header = {};
-        }
-        waveOutClose(device);
-        device = nullptr;
-    }
-    void tick(const Player &p, const std::vector<Object> &actors) {
-        if (failed)
-            return;
-        mix.water(p.waterSound);
-        for (const auto &actor : actors)
-            mix.add(p, actor);
-        if (!mix.active())
-            return;
-        if (!device) {
-            WAVEFORMATEX fmt{WAVE_FORMAT_PCM, 2, Gunfire::rate, 4 * Gunfire::rate, 4, 16, 0};
-            if (waveOutOpen(&device, WAVE_MAPPER, &fmt, 0, 0, CALLBACK_NULL) != MMSYSERR_NOERROR) {
-                device = nullptr;
-                failed = true;
-                return;
-            }
-        }
-        for (auto &b : buffers) {
-            if (!mix.active())
-                break;
-            auto &h = b.header;
-            if (h.dwFlags & WHDR_INQUEUE)
-                continue;
-            mix.mix(b.pcm);
-            h.lpData = reinterpret_cast<LPSTR>(b.pcm.data());
-            h.dwBufferLength = DWORD(sizeof(b.pcm));
-            if ((!(h.dwFlags & WHDR_PREPARED) &&
-                 waveOutPrepareHeader(device, &h, sizeof(h)) != MMSYSERR_NOERROR) ||
-                waveOutWrite(device, &h, sizeof(h)) != MMSYSERR_NOERROR) {
-                stop();
-                failed=true;
-                return;
-            }
-        }
-    }
-};
+using GameAudio = audio::GameAudio<audio::WinDevice>;
+using Voice = GameAudio::Voice;
 
 struct Viewer : Session {
-    GunOutput gunfire;
-    Voice dialogue;
-    void speak() {
-        for (const auto &request : scene.voices()) {
-            if (!request.bytes)
-                continue;
-            if (request.distance > 0 && request.target != 10000) {
-                const auto &objects = scene.positions();
-                auto it = std::find_if(objects.begin(), objects.end(),
-                                       [&](const Object &o) { return o.id == request.target; });
-                if (it == objects.end() || std::hypot(it->x - player.x, it->y - player.y,
-                                                      it->z - player.z) > request.distance)
-                    continue;
-            }
-            dialogue.play(*request.bytes);
-        }
-    }
+    GameAudio gunfire;
+    Voice dialogue{gunfire, audio::Bus::Speech};
+    void speak() { gunfire.speak(player, scene.positions(), scene.voices()); }
     const std::filesystem::path &root;
     const std::vector<string> &codes;
     size_t current;
     const Playtest *test;
     coop::Match *lan;
     Mission map;
+    FrontMenu front;
     Briefing info;
     bool briefing = false;
     int scroll = 0;
@@ -211,18 +78,7 @@ struct Viewer : Session {
     bool finished() const {
         return loaded && (!player.alive || scene.missionEvents().result != EventRuntime::Result::Running);
     }
-    Bytes audio, loop, tail;
-    bool looping = false;
-    void stopLoop(bool finish) {
-        if (!looping)
-            return;
-        looping = false;
-        if (finish && !tail.empty())
-            PlaySoundA(reinterpret_cast<const char *>(tail.data()), nullptr,
-                       SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
-        else
-            PlaySoundA(nullptr, nullptr, 0);
-    }
+    void stopLoop(bool finish) { gunfire.stopLoop(finish); }
 #include "view_checkpoint.inl"
     bool enhanced = false;
     bool loaded = false, captured = false, raw = false;
@@ -257,12 +113,12 @@ struct Viewer : Session {
     Viewer(const std::filesystem::path &dir, const std::vector<string> &names, size_t i,
            const Playtest *source, coop::Match *network)
         : gunfire(dir), root(dir), codes(names), current(i), test(source), lan(network),
-          map(lan ? lan->map : test ? test->load() : load(root, codes.at(i))) {
+          map(lan ? lan->map : test ? test->load() : load(root, codes.at(i))),
+          front(dir, names, network != nullptr, source != nullptr) {
         player = Player(map.start);
     }
     ~Viewer() {
         releaseMouse();
-        PlaySoundA(nullptr, nullptr, 0);
         DeleteObject(body);
         DeleteObject(bold);
     }
@@ -317,6 +173,7 @@ struct Viewer : Session {
             rifle.release();
     }
     void captureMouse() {
+        if (front.open()) return;
         if (!hasFocus() || watching) return;
         if (preview)
             narration.pause(false);
@@ -353,24 +210,7 @@ struct Viewer : Session {
         pitch = std::clamp(pitch - speed * y, -45., 45.);
     }
     void equipmentAudio() {
-        PlaySoundA(nullptr, nullptr, 0);
-        looping = false;
-        loop.clear();
-        tail.clear();
-        if (rifle.profile.loop && rifle.profile.tail) {
-            try {
-                loop = member(root / rifle.profile.archive, rifle.profile.loop);
-                tail = member(root / rifle.profile.archive, rifle.profile.tail);
-            } catch (const std::exception &) {
-                loop.clear();
-                tail.clear();
-            }
-        }
-        try {
-            audio = member(root / rifle.profile.archive, rifle.profile.sound);
-        } catch (const std::exception &) {
-            audio.clear();
-        }
+        gunfire.equip(root, rifle.profile);
         try {
             display.emplace(root / "localres.pff", rifle.profile);
         } catch (const std::exception &) {
@@ -480,11 +320,13 @@ struct Viewer : Session {
         }
         RAWINPUTDEVICE mouse{1, 2, 0, window};
         raw = RegisterRawInputDevices(&mouse, 1, sizeof(mouse)) != FALSE;
-        choose(current);
+        if (front.open()) ShowWindow(picker, SW_HIDE);
+        else choose(current);
         SetTimer(window, 1, 16, nullptr);
     }
 #include "view_coop.inl"
     void tick() {
+        gunfire.sync(front.open() || saves.has_value() || !hasFocus());
         auto now = Clock::now();
         const auto previousTick = last;
         double dt = std::min(.1, std::chrono::duration<double>(now - last).count());
@@ -493,7 +335,7 @@ struct Viewer : Session {
             teamTick(dt);
             return;
         }
-        if (saves || !hasFocus() || dragging)
+        if (front.open() || saves || !hasFocus() || dragging)
             return;
         auto down = [](int key) { return (GetAsyncKeyState(key) & 0x8000) != 0; };
         int f = down('W') - down('S'), s = down('D') - down('A'),
@@ -535,7 +377,7 @@ struct Viewer : Session {
         if (!player.alive || scene.missionEvents().result != EventRuntime::Result::Running) {
             releaseMouse();
             speak();
-            PlaySoundA(nullptr, nullptr, 0);
+            gunfire.stop();
             rifle.reload = rifle.hit = rifle.kick = 0;
             if (film) {
                 narration.stop();
@@ -551,17 +393,7 @@ struct Viewer : Session {
                              [&](const auto &entry) { playEntry(entry); });
         gunfire.tick(player, scene.shots());
         speak();
-        if (!rifle.held)
-            stopLoop(true);
-        if (fired) {
-            if (!loop.empty() && rifle.held) {
-                if (!looping)
-                    looping = PlaySoundA(reinterpret_cast<const char *>(loop.data()), nullptr,
-                                         SND_MEMORY | SND_ASYNC | SND_NODEFAULT | SND_LOOP);
-            } else if (!audio.empty())
-                PlaySoundA(reinterpret_cast<const char *>(audio.data()), nullptr,
-                           SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
-        }
+        gunfire.weapon(fired, rifle.held);
         refresh(true);
     }
 
@@ -641,7 +473,7 @@ struct Viewer : Session {
             Hud::Overlay overlay(gpu.resident() ? pixels.data() : nullptr);
             if (gpu.resident()) std::fill_n(pixels.data(), size_t(w) * h, 0);
             gpu.beforeHud(dc, frameBits, width, height, pixels.data(), w, h,
-                          enhanced && preview && !closing && !results && !playback.active);
+                          front.edgeFilter && preview && !closing && !results && !playback.active);
 #endif
             if (preview && !playback.active && display && !closing && !results)
                 display->draw(pixels.data(), w, h, map, player, *terrain, rifle, scene.status,
@@ -650,6 +482,9 @@ struct Viewer : Session {
                               scene.friendlyInSight(*terrain, player, rifle.angle(pitch)),
                               scene.slot() == Scene::Slot::Primary ? -1 : scene.charges(),
                               scene.slot() == Scene::Slot::Detonator, saveMessages);
+            if (preview && display && lan && lan->arena.enabled() && !playback.active &&
+                (watching || lan->arena.finished || (GetAsyncKeyState(VK_TAB) & 0x8000)))
+                display->scoreboard(pixels.data(), w, h, *lan);
             dirty = false;
         }
 #ifdef BHD_VULKAN
@@ -671,7 +506,7 @@ struct Viewer : Session {
         SelectObject(dc, body);
         SelectObject(dc, GetStockObject(DC_PEN));
         SelectObject(dc, GetStockObject(DC_BRUSH));
-        if (saves) {
+        if (front.open() || saves) {
 #ifdef BHD_VULKAN
             gpu.begin(false);
 #endif
@@ -825,8 +660,10 @@ struct Viewer : Session {
         label(dc, 18, base + 36, width - 36, controls, muted);
     }
 
+#include "view_front.inl"
     LRESULT handle(UINT msg, WPARAM key, LPARAM value) {
         if (!saves && optionMessage(msg, key, value)) return 0;
+        if (frontMessage(msg, key, value)) return 0;
         if (saves) {
             if (msg == WM_KEYDOWN) {
                 if (!(value & (1L << 30)))
@@ -977,11 +814,11 @@ struct Viewer : Session {
                     finishFilm();
                 return 0;
             }
+            if (key == VK_ESCAPE && !(value & (1L << 30)) && !briefing) {
+                showPause();
+                return 0;
+            }
             if (lan) {
-                if (key == VK_ESCAPE) {
-                    DestroyWindow(window);
-                    return 0;
-                }
                 if (key == 'B' || key == 'F' || key == VK_F5 || key == VK_F6 || key == VK_F8 ||
                     key == VK_F9 || key == VK_PRIOR || key == VK_NEXT || watching || finished())
                     return 0;
@@ -1099,8 +936,14 @@ struct Viewer : Session {
                 if (settings) drawOptions(frame.buffer);
 #ifdef BHD_VULKAN
                 frameBits = nullptr;
-                if (gpu)
-                    gpu.present(frame.bits, width, height, preview && !settings && !saves);
+                if (gpu) {
+                    gpu.present(frame.bits, width, height, preview && !settings && !saves && !front.open());
+                    if (front.open() && !lan) {
+                        // Flush the queued swap before the window sleeps on a static menu.
+                        gpu.present(frame.bits, width, height, false);
+                        gpu.finishMenu();
+                    }
+                }
                 else
 #endif
                     BitBlt(frame.dc, 0, 0, width, height, frame.buffer, 0, 0, SRCCOPY);
@@ -1141,9 +984,18 @@ LRESULT CALLBACK dispatch(HWND h, UINT msg, WPARAM key, LPARAM value) {
 } // namespace
 
 int view(const std::filesystem::path &root, const std::vector<std::string> &codes, size_t initial,
-         bool enhanced, const Playtest *test, coop::Match *lan) {
+         bool enhanced, const Playtest *test, coop::Match *lan, bool startMenu, SessionRequest *request) {
     SetProcessDPIAware();
     Viewer v(root, codes, initial, test, lan);
+    v.front.pending = request;
+    v.front.edgeFilter = enhanced;
+    if (startMenu) {
+        v.front.show(FrontMenu::Page::Main);
+        if (request && !request->error.empty()) {
+            v.front.show(FrontMenu::Page::Network);
+            v.front.notice = std::exchange(request->error, std::string{});
+        }
+    }
     v.loadOptions();
     v.enhanced = enhanced;
     WNDCLASSW wc{};

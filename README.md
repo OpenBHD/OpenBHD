@@ -25,7 +25,7 @@ The Windows and Linux clients share a Vulkan renderer. Software rendering is ava
 | Project | Purpose |
 | --- | --- |
 | [Launcher](https://github.com/OpenBHD/OpenBHD-Launcher) | Start the client, editor or dedicated server from one window. |
-| [Dedicated server](https://github.com/OpenBHD/OpenBHD-Server) | Host two to four remote players. Includes a desktop console, optional RCON and Docker Compose. |
+| [Dedicated server](https://github.com/OpenBHD/OpenBHD-Server) | Host up to 32 players in competitive modes or 2 to 4 in co-op. Includes a desktop console, optional RCON and Docker Compose. |
 | [Vulkan renderer](https://github.com/OpenBHD/OpenBHD-Renderer) | Render OpenBHD on Windows and Linux. Includes a separate bridge for the original game. |
 
 Keep these checkouts next to the OpenBHD folder for launcher discovery. Only the original 32-bit game uses the Windows bridge.
@@ -70,11 +70,11 @@ BHD_VULKAN=1 sh native/build_linux.sh
 dist/native/BHD64 --enhanced "$HOME/Games/Delta Force Black Hawk Down" BH13
 ```
 
-Replace the example path with your game folder. The x64 client runs directly on Wayland and X11. Use **F** for the map, **F5** to save, **F9** to load and **F11** for fullscreen. The Windows settings and save browser are still separate.
+Replace the example path with your game folder. Omit `BH13` to open the main menu. Press **Esc** to pause solo play. Choose **Options** for fullscreen, the edge filter and [audio settings](native/AUDIO.md). The x64 client runs directly on Wayland and X11. Use **F** for the map, **F5** to save, **F9** to load and **F11** for fullscreen. The Windows settings and save browser are still separate.
 
 Both clients keep the scene on the GPU through lighting, reflections, particles, night vision and weapon optics. The CPU prepares visible geometry, terrain samples, wave data and HUD artwork. The native client runs without the Windows bridge.
 
-Set `BHD_MESHES=cpu` to compare software geometry with the same Vulkan display. Set `BHD_VIDEO=software` to bypass Vulkan entirely. For a software build, skip the renderer checkout and run `BHD_VULKAN=0 sh native/build_linux.sh`. Set `BHD_MUTE=1` to silence game audio.
+Set `BHD_MESHES=cpu` to compare software geometry with the same Vulkan display. On older GPUs, set `BHD_VIDEO=opengl` for OpenGL 2.1 presentation and filtering with CPU scene rendering. Use `BHD_VIDEO=software` for software display. For a software build, skip the renderer checkout and run `BHD_VULKAN=0 sh native/build_linux.sh`. Set `BHD_MUTE=1` to silence game audio.
 
 ## Mission editor
 

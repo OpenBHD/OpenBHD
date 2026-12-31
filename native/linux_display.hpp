@@ -4,6 +4,8 @@
 #include <charconv>
 #include <algorithm>
 #include <SDL3/SDL.h>
+#include "audio_sdl.hpp"
+#include "gl_presenter.hpp"
 #ifdef BHD_VULKAN
 #include "presenter.hpp"
 #include "vulkan_meshes.hpp"
@@ -33,6 +35,7 @@ class Display {
     std::unique_ptr<obhd::Presenter> gpu;
     std::unique_ptr<VulkanMeshes> geometry;
 #endif
+    std::unique_ptr<GLPresenter> gl;
     void open(SDL_WindowFlags flags) {
         int width = 1280, height = 720;
         if (const char *size = SDL_getenv("BHD_WINDOW_SIZE")) {
@@ -81,7 +84,7 @@ class Display {
     SDL_Window *window() const { return handle.get(); }
     Display() {
 #ifdef BHD_VULKAN
-        if (!option("BHD_VIDEO", "software")) {
+        if (!option("BHD_VIDEO", "software") && !option("BHD_VIDEO", "opengl")) {
             try {
                 open(SDL_WINDOW_VULKAN);
                 gpu = std::make_unique<obhd::Presenter>(window());
@@ -102,9 +105,30 @@ class Display {
         if (option("BHD_VIDEO", "vulkan"))
             throw std::runtime_error("Build with BHD_VULKAN=1");
 #endif
+        if (!option("BHD_VIDEO", "software")) {
+            try {
+                handle.reset();
+                GLPresenter::configure();
+                open(SDL_WINDOW_OPENGL);
+                gl = std::make_unique<GLPresenter>(window());
+                return;
+            } catch (const std::exception &e) {
+                if (option("BHD_VIDEO", "opengl"))
+                    throw;
+                handle.reset();
+                std::cerr << "OpenGL unavailable: " << e.what() << '\n';
+            }
+        }
         open(0);
         std::cout << SDL_GetCurrentVideoDriver() << " software presentation" << std::endl;
     }
+#ifdef BHD_VULKAN
+    void finishMenu() {
+        if (gl) gl->finishMenu();
+        if (gpu && !SDL_WaitForGPUIdle(gpu->device()))
+            throw std::runtime_error(SDL_GetError());
+    }
+#endif
     void present(uint32_t *pixels, int w, int h, bool enhanced) {
 #ifdef BHD_VULKAN
         if (gpu)
@@ -112,6 +136,7 @@ class Display {
 #else
         (void)enhanced;
 #endif
+        if (gl) return gl->draw(pixels, w, h, enhanced);
         auto *out = SDL_GetWindowSurface(window());
         if (!out)
             throw std::runtime_error(SDL_GetError());
@@ -124,36 +149,5 @@ class Display {
     }
 };
 
-// Each stream owns its queued samples. Limit concurrent channels even for
-// custom scripts that request many clips on one simulation step.
-class Audio {
-    using Stream = std::unique_ptr<SDL_AudioStream, decltype(&SDL_DestroyAudioStream)>;
-    std::vector<Stream> active;
-    bool enabled = !option("BHD_MUTE") && SDL_InitSubSystem(SDL_INIT_AUDIO);
-
-  public:
-    void play(const Bytes &wav) {
-        if (!enabled || wav.empty() || wav.size() > 16u * 1024 * 1024)
-            return;
-        active.erase(
-            std::remove_if(active.begin(), active.end(),
-                           [](const Stream &s) { return SDL_GetAudioStreamQueued(s.get()) <= 0; }),
-            active.end());
-        if (active.size() >= 12)
-            return;
-        SDL_AudioSpec spec{};
-        Uint8 *raw = nullptr;
-        Uint32 n = 0;
-        auto *io = SDL_IOFromConstMem(wav.data(), wav.size());
-        if (!io || !SDL_LoadWAV_IO(io, true, &spec, &raw, &n))
-            return;
-        std::unique_ptr<Uint8, decltype(&SDL_free)> data(raw, SDL_free);
-        Stream stream(
-            SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr),
-            SDL_DestroyAudioStream);
-        if (stream && n <= INT_MAX && SDL_PutAudioStreamData(stream.get(), raw, int(n)) &&
-            SDL_FlushAudioStream(stream.get()) && SDL_ResumeAudioStreamDevice(stream.get()))
-            active.push_back(std::move(stream));
-    }
-};
+using Audio = audio::GameAudio<audio::SDLDevice>;
 } // namespace bhd::desktop

@@ -1,3 +1,4 @@
+#include "front_menu.hpp"
 #include "briefing.hpp"
 #include "coop.hpp"
 #include "hud.hpp"
@@ -47,19 +48,11 @@ struct Game {
     checkpoint::Journal history;
     int saves = 0;
     std::optional<Hud> hud;
-    Bytes shot;
     std::vector<uint32_t> scenePixels;
     std::string equipped;
     void equipment() {
         equipped = game.rifle.profile.primary;
         hud.emplace(root / "localres.pff", game.rifle.profile);
-        shot.clear();
-        if (!option("BHD_MUTE")) {
-            try {
-                shot = member(root / game.rifle.profile.archive, game.rifle.profile.sound);
-            } catch (const std::runtime_error &) {
-            }
-        }
     }
     void start(const fs::path &dir, const std::string &code, bool enhanced, const Playtest *test,
                coop::Match *lan, const slots::Slot *slot = nullptr) {
@@ -134,8 +127,16 @@ std::string teamStatus(const coop::Match &lan) {
     if (a.finished)
         return !a.winner ? "Draw" : (a.mode == 2 ? "Team " : "Player ") + to_string(a.winner) + " wins";
     std::string line = a.enabled() ? (a.mode == 2 ? "TDM" : "DM") : "Co-op";
-    if (a.enabled())
+    if (a.enabled()) {
         line += "  " + to_string(int(a.remaining)) + "s";
+        if (a.mode == 2) {
+            int scores[2]{};
+            for (unsigned i = 0; i < lan.count; ++i) scores[i % 2] += a.frags[i];
+            line += "    Team " + to_string(a.team(lan.local)) + "    " +
+                    to_string(scores[0]) + " : " + to_string(scores[1]);
+        }
+        return line + "    Kills " + to_string(a.frags[lan.local]) + "    Tab  Scores";
+    }
     for (unsigned i = 0; i < lan.count; ++i) {
         line += (i == lan.local ? "    You " : "    P" + to_string(i + 1) + " ");
         line += a.enabled() ? to_string(a.frags[i]) : to_string(lan.players[i].player.health);
@@ -149,10 +150,10 @@ std::string teamStatus(const coop::Match &lan) {
 } // namespace
 
 int view(const fs::path &root, const std::vector<std::string> &codes, size_t initial, bool enhanced,
-         const Playtest *test, coop::Match *lan) {
+         const Playtest *test, coop::Match *lan, bool startMenu, SessionRequest *request) {
     Runtime runtime;
     Display display;
-    Audio audio;
+    Audio audio(root);
     auto *window = display.window();
     auto state = std::make_unique<Game>();
     size_t current = initial;
@@ -160,13 +161,17 @@ int view(const fs::path &root, const std::vector<std::string> &codes, size_t ini
     std::string notice;
     Uint64 expires = 0, last = 0;
     bool full = option("BHD_FULLSCREEN"), mapView = false, held = false, pressed = false, sight = false;
+    FrontMenu front(root, codes, lan != nullptr, test != nullptr);
+    bool quit = false;
     auto capture = [&] {
-        SDL_SetWindowRelativeMouseMode(window, !mapView && SDL_GetKeyboardFocus() == window);
+        SDL_SetWindowRelativeMouseMode(window, !front.open() && !mapView && SDL_GetKeyboardFocus() == window);
     };
     auto change = [&](size_t index, const slots::Slot *slot = nullptr) {
         auto next = std::make_unique<Game>();
         next->start(root, codes.at(index), enhanced, test, lan, slot);
         state = std::move(next);
+        audio.reset();
+        audio.equip(root, state->game.rifle.profile);
         display.resetMeshes();
         current = index;
         mapView = held = pressed = sight = false;
@@ -174,7 +179,16 @@ int view(const fs::path &root, const std::vector<std::string> &codes, size_t ini
         capture();
         last = SDL_GetTicksNS();
     };
-    change(initial);
+    front.pending = request;
+    front.edgeFilter = enhanced;
+    if (startMenu) {
+        front.show(FrontMenu::Page::Main);
+        if (request && !request->error.empty()) {
+            front.show(FrontMenu::Page::Network);
+            front.notice = std::exchange(request->error, std::string{});
+        }
+    }
+    else change(initial);
     auto command = [&](Action action) {
         if (lan)
             lan->actions |= 1u << unsigned(action);
@@ -185,6 +199,7 @@ int view(const fs::path &root, const std::vector<std::string> &codes, size_t ini
             state->game.apply(state->ground, c);
         }
     };
+#include "linux_menu.inl"
     for (;;) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
@@ -192,6 +207,11 @@ int view(const fs::path &root, const std::vector<std::string> &codes, size_t ini
                 return 0;
             if (e.type == SDL_EVENT_WINDOW_FOCUS_GAINED)
                 capture();
+            if (front.open()) {
+                menuEvent(e);
+                if (quit) return 0;
+                continue;
+            }
             if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
                 held = pressed = sight = false;
                 command(Action::Release);
@@ -199,8 +219,13 @@ int view(const fs::path &root, const std::vector<std::string> &codes, size_t ini
             }
             if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
                 auto k = e.key.scancode;
-                if (k == SDL_SCANCODE_ESCAPE)
-                    return 0;
+                if (k == SDL_SCANCODE_ESCAPE) {
+                    held = pressed = sight = false;
+                    command(Action::Release);
+                    front.show(FrontMenu::Page::Pause);
+                    capture();
+                    continue;
+                }
                 if (k == SDL_SCANCODE_F11)
                     SDL_SetWindowFullscreen(window, full = !full);
                 if (!lan && k == SDL_SCANCODE_F) {
@@ -262,6 +287,12 @@ int view(const fs::path &root, const std::vector<std::string> &codes, size_t ini
                 }
             }
         }
+        audio.sync(front.open() || mapView || SDL_GetKeyboardFocus() != window);
+        if (front.open() && !lan) {
+            menuDraw();
+            if (!SDL_WaitEvent(nullptr)) throw std::runtime_error(SDL_GetError());
+            continue;
+        }
         Uint64 now = SDL_GetTicksNS();
         double dt = std::min(.1, (now - last) * 1.e-9);
         if (dt < .001) {
@@ -270,7 +301,7 @@ int view(const fs::path &root, const std::vector<std::string> &codes, size_t ini
         }
         last = now;
         const bool *keys = SDL_GetKeyboardState(nullptr);
-        auto down = [&](SDL_Scancode key) { return SDL_GetKeyboardFocus() == window && keys[key]; };
+        auto down = [&](SDL_Scancode key) { return !front.open() && SDL_GetKeyboardFocus() == window && keys[key]; };
         auto &s = state->game;
         int f = down(SDL_SCANCODE_W) - down(SDL_SCANCODE_S),
             r = down(SDL_SCANCODE_D) - down(SDL_SCANCODE_A);
@@ -301,14 +332,16 @@ int view(const fs::path &root, const std::vector<std::string> &codes, size_t ini
         }
         if (advanced) {
             pressed = false;
-            if (state->equipped != s.rifle.profile.primary)
+            if (state->equipped != s.rifle.profile.primary) {
                 state->equipment();
-            if (fired)
-                audio.play(state->shot);
-            for (auto &voice : s.scene.voices())
-                if (voice.bytes)
-                    audio.play(*voice.bytes);
+                audio.equip(root, s.rifle.profile);
+            }
+            audio.tick(s.player, s.scene.shots());
+            bool local = !lan || lan->camera() == lan->local;
+            audio.weapon(fired && local, local && s.rifle.held && !s.ended());
+            audio.speak(s.player, s.scene.positions(), s.scene.voices());
         }
+        if (front.open()) { menuDraw(); SDL_Delay(12); continue; }
         int w = 0, h = 0;
         SDL_GetWindowSizeInPixels(window, &w, &h);
         if (w < 1 || h < 1) {
@@ -319,12 +352,16 @@ int view(const fs::path &root, const std::vector<std::string> &codes, size_t ini
         w = std::max(1, int(w / ratio));
         h = std::max(1, int(h / ratio));
         pixels.resize(size_t(w) * h);
-        bool filter = enhanced && !mapView;
+        bool filter = front.edgeFilter && !mapView;
         display.beginFrame();
         state->render(pixels.data(), w, h, mapView, filter, display);
         Hud::Overlay overlay(display.resident() ? pixels.data() : nullptr);
-        if (lan)
+        if (lan) {
             state->hud->caption(pixels.data(), w, h, 0, teamStatus(*lan));
+            if (lan->arena.enabled() && (lan->arena.finished || down(SDL_SCANCODE_TAB) ||
+                                        !lan->players[lan->local].player.alive))
+                state->hud->scoreboard(pixels.data(), w, h, *lan);
+        }
         else if (s.ended())
             state->hud->caption(pixels.data(), w, h, 0,
                                 s.scene.missionEvents().result == EventRuntime::Result::BlueWin

@@ -4,6 +4,8 @@ Use matching x64 builds and game data on a trusted LAN. Each player needs a loca
 
 ## Start a session
 
+From the main menu choose **Multiplayer**. Set the mission, player count and revive rule, then choose **Host Co-op**. On another machine type the host IPv4 address and port, then choose **Join LAN**. The same join option works for dedicated deathmatch and team deathmatch servers. Hold Tab for scores.
+
 The host chooses a mission code and the total number of players, including the host. This example starts Marka Breakdown with three players.
 
 ```bat
@@ -18,7 +20,7 @@ BHD64.exe --join "C:\Games\Delta Force Black Hawk Down" 192.168.1.45
 
 The default port is TCP 17480. For a different port, append the same port number to both commands. Restrict inbound access to your private LAN. The connection has no authentication or encryption.
 
-The host waits for all two to four players before starting the clock. The top bar shows the roster and health. A dead player watches a surviving teammate. Esc leaves the session. A disconnect ends the match for everyone. Start a new session to change missions or restart. Campaign saves are disabled.
+The host waits for all two to four players before starting the clock. The top bar shows the roster and health. A dead player watches a surviving teammate. Press Esc and choose Disconnect to leave. The menu releases local input while the match continues. A disconnect ends the match for everyone. Start a new session to change missions or restart. Campaign saves are disabled.
 
 ## Optional revives
 

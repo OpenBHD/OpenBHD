@@ -119,6 +119,12 @@ std::vector<std::string> catalog(const std::filesystem::path &root);
 Mission load(const std::filesystem::path &root, const std::string &code);
 namespace coop { class Match; }
 struct Playtest;
+struct SessionRequest {
+    bool host = false;
+    std::vector<std::filesystem::path> args;
+    std::string error;
+};
 int view(const std::filesystem::path &root, const std::vector<std::string> &codes, size_t initial,
-         bool enhanced, const Playtest *test = nullptr, coop::Match *lan = nullptr);
+         bool enhanced, const Playtest *test = nullptr, coop::Match *lan = nullptr, bool startMenu = false,
+         SessionRequest *request = nullptr);
 } // namespace bhd

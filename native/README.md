@@ -1,8 +1,12 @@
 # BHD64 development build
 
-Run `BHD64.exe` on Windows or `wine BHD64.exe` on Linux. Select the original `dfbhd.exe` when prompted. This standalone x64 program reads your game archives. It does not start the retail game.
+Run `BHD64.exe` on Windows or `./BHD64 "/path/to/game"` on Linux. On Windows select the original `dfbhd.exe` when prompted. This standalone x64 program reads your game archives. It does not start the retail game.
 
-The weapons range opens in first person with the CAR15 and original training targets. Campaign maps start in the map view. Press F to enter first person. An automated player completed Mogadishu Mile (BH19). Both campaigns are still incomplete.
+Omit the mission code to start at the title screen. Press **S** for Single Player, **M** for Multiplayer, **P** for Player Info, **O** for Options or **X** to exit. In Single Player use Left and Right to change campaign, Up and Down to select a mission and Enter to start. The range and all installed missions are available immediately.
+
+Player Info changes the local display name for this session and loads the latest save. The server still identifies players by slot. Options controls fullscreen, the edge filter and [sound](AUDIO.md). These menus use installed artwork. Profile management, campaign unlocks and the pause screen still differ from retail.
+
+The weapons range opens in first person with the CAR15 and original training targets. Launching a campaign mission directly on Windows starts in the map view. Press F to enter first person. An automated player completed Mogadishu Mile (BH19). Both campaigns are still incomplete.
 
 | Control | Action |
 | --- | --- |
@@ -31,7 +35,7 @@ The weapons range opens in first person with the CAR15 and original training tar
 | Page Up and Ctrl + Page Down | Change mission and reset the session. Page Down also works on the map. |
 | Drag and scroll | Pan and zoom the map |
 | Home and Space | Center on your position or fit all objects |
-| Escape | Return to the map, then quit |
+| Escape | Open the pause menu or resume. LAN play continues while the menu is open. |
 
 In TS02, return to the same open door after destroying the radios. Stand near the spot where you stepped out and press E to board.
 

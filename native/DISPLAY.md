@@ -1,5 +1,7 @@
 # Display and mouse
 
+On both systems choose **Options** on the title screen for fullscreen and edge filtering. The advanced panel below is Windows only.
+
 Press **F10** in the map or first-person view. Click a setting to cycle forward or right-click to cycle backward. The arrow keys also work. **Esc** or **F10** closes the panel. Solo play pauses here. A LAN match continues with local movement and firing disabled.
 
 **F11** or **Alt+Enter** switches between a window and a borderless view on the current monitor. The desktop resolution stays unchanged. Returning to windowed mode restores the previous window placement.
@@ -49,11 +51,14 @@ The native Linux launcher passes the selected client size as `BHD_WINDOW_SIZE` i
 
 ## Renderer diagnostics
 
-Both x64 clients select Vulkan automatically when built with the shared renderer. Leave these variables unset for normal play.
+Both x64 clients try Vulkan first when built with the shared renderer. If Vulkan initialization fails, they try OpenGL 2.1 before falling back to the platform display. OpenGL is included in all Linux builds and in Windows builds with SDL3. Windows builds without SDL3 use GDI.
+
+OpenGL scales the software scene and applies the Enhanced edge filter while preserving HUD pixels. Terrain, models, effects and optics still render on the CPU. Start at 1280 by 720 on older machines. If an image exceeds the GPU texture limit, the client reduces it to fit before presentation.
 
 | Variable | Effect |
 | --- | --- |
 | `BHD_VIDEO=vulkan` | Require Vulkan and report initialization errors. |
+| `BHD_VIDEO=opengl` | Require OpenGL presentation and report initialization errors. |
 | `BHD_VIDEO=software` | Use the software renderer and platform display. |
 | `BHD_MESHES=cpu` | Draw the scene in software while retaining Vulkan presentation. |
 | `BHD_READBACK=1` | Download the scene before drawing the HUD. Use this to isolate composition issues. |

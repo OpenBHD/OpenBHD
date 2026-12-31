@@ -11,6 +11,7 @@ namespace bhd {
 class Hud {
     friend class Debrief;
     friend class SaveMenu;
+    friend class FrontMenu;
     struct Image {
         Bytes bytes;
         int width, height;
@@ -144,6 +145,38 @@ class Hud {
         Overlay(const Overlay &) = delete;
         Overlay &operator=(const Overlay &) = delete;
     };
+    template<class Match>
+    void scoreboard(uint32_t *pixels, int w, int h, const Match &lan) const {
+        const auto &a = lan.arena;
+        const unsigned columns = lan.count > 16 ? 2 : 1;
+        const unsigned rows = (lan.count + columns - 1) / columns;
+        const int wide = 298 * columns, high = (rows + 1) * 24 + 12;
+        double scale = std::min({std::max(1., h / 850.), w * .97 / wide, h * .84 / high});
+        Frame f{pixels, w, h, scale};
+        int x = int((w - wide * scale) / 2), y = int((h - high * scale) / 2);
+        for (int j = 0; j < high * scale; ++j)
+            for (int i = 0; i < wide * scale; ++i)
+                f.blend(x + i, y + j, j < 29 * scale ? 0x58350e : 0x17190c, 220);
+        for (unsigned col = 0; col < columns; ++col) {
+            auto cell = [&](int dx, unsigned row, const std::string &s, bool highlight = true) {
+                text(f, x + (298 * col + dx) * scale, y + (6 + row * 24) * scale, s, false,
+                     highlight ? 0xffcf71 : 0xf6f3dd);
+            };
+            cell(10, 0, "Player");
+            if (a.mode == 2) cell(100, 0, "Team");
+            cell(164, 0, "Kills");
+            cell(221, 0, "Deaths");
+            for (unsigned row = 1; row <= rows; ++row) {
+                unsigned i = col * rows + row - 1;
+                if (i >= lan.count) break;
+                bool you = i == lan.local;
+                cell(10, row, "P" + std::to_string(i + 1) + (you ? " (you)" : ""), you);
+                if (a.mode == 2) cell(110, row, std::to_string(a.team(i)), you);
+                cell(169, row, std::to_string(a.frags[i]), you);
+                cell(230, row, std::to_string(a.deaths[i]), you);
+            }
+        }
+    }
     void caption(uint32_t *pixels, int w, int h, int row, const std::string &message) const {
         double scale = std::max(1., std::min(w / 1024., h / 768.));
         text({pixels, w, h, scale}, 16 * scale, (12 + row * 23) * scale, message, false, 0xffdf8b);

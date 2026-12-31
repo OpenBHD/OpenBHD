@@ -2,7 +2,7 @@
 std::optional<cine::Film> film;
 cine::Playback playback;
 cine::Pose shot{};
-Voice narration;
+Voice narration{gunfire, audio::Bus::Narration};
 
 void playEntry(const cine::Entry &entry) {
     playback.subtitle = entry.subtitle;

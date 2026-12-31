@@ -53,9 +53,7 @@
         if (focused) {
             gunfire.tick(player, scene.shots());
             speak();
-            if (fired && !audio.empty() && !watching)
-                PlaySoundA(reinterpret_cast<const char *>(audio.data()), nullptr,
-                           SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
+            gunfire.weapon(fired && !watching, rifle.held && !watching);
         }
         refresh(true);
     }
@@ -77,30 +75,15 @@
                 int seconds = int(std::ceil(a.remaining));
                 line += to_string(seconds / 60) + ":" + (seconds % 60 < 10 ? "0" : "") +
                         to_string(seconds % 60) + "    First to " + to_string(a.fragLimit);
-                if (a.mode == 2)
+                if (a.mode == 2) {
+                    int scores[2]{};
+                    for (unsigned i = 0; i < lan->count; ++i) scores[i % 2] += a.frags[i];
                     line += "    Team " + to_string(a.team(lan->local)) + "    " +
-                            to_string(a.frags[0] + a.frags[2]) + " : " +
-                            to_string(a.frags[1] + a.frags[3]);
+                            to_string(scores[0]) + " : " + to_string(scores[1]);
+                }
                 else line += "    Kills " + to_string(a.frags[lan->local]);
                 if (watching) line += "    Respawn " + to_string(int(std::ceil(a.respawn[lan->local])));
                 else line += "    Tab  Scores";
-            }
-            if (watching || a.finished || (GetAsyncKeyState(VK_TAB) & 0x8000)) {
-                int x = width / 2 - 140, y = height / 2 - 70;
-                fill(dc, {x, y, x + 280, y + 36 + int(lan->count) * 26}, panel);
-                label(dc, x + 10, y + 4, 90, "Player", amber);
-                if (a.mode == 2) label(dc, x + 94, y + 4, 52, "Team", amber);
-                label(dc, x + 158, y + 4, 40, "Kills", amber);
-                label(dc, x + 211, y + 4, 64, "Deaths", amber);
-                for (unsigned i = 0; i < lan->count; ++i) {
-                    y += 26;
-                    auto color = i == lan->local ? amber : paper;
-                    label(dc, x + 10, y, 82, "P" + to_string(i + 1) +
-                          (i == lan->local ? " (you)" : ""), color);
-                    if (a.mode == 2) label(dc, x + 100, y, 45, to_string(a.team(i)), color);
-                    label(dc, x + 162, y, 40, to_string(a.frags[i]), color);
-                    label(dc, x + 220, y, 50, to_string(a.deaths[i]), color);
-                }
             }
         }
         else if (finished())

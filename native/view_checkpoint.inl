@@ -151,7 +151,8 @@
     }
     void drawSaves(HDC dc) {
         if (dirty) {
-            saves->draw(saveScreen, map.title);
+            if (front.open()) front.draw(saveScreen);
+            else saves->draw(saveScreen, map.title);
             dirty = false;
         }
         auto r = saveBounds();

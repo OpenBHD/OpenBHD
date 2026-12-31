@@ -4,7 +4,7 @@
     WINDOWPLACEMENT previousPlacement{};
     std::wstring config;
     bool hasFocus() const {
-        return !settings && !resizing && !switching && GetForegroundWindow() == window &&
+        return !front.open() && !settings && !resizing && !switching && GetForegroundWindow() == window &&
                GetFocus() == window && !IsIconic(window);
     }
     void loadOptions() {
@@ -74,7 +74,7 @@
             SetFocus(window);
         } else {
             storeOptions();
-            ShowWindow(picker, preview ? SW_HIDE : SW_SHOWNA);
+            ShowWindow(picker, (front.open() || preview) ? SW_HIDE : SW_SHOWNA);
             last = Clock::now();
             captureMouse();
         }

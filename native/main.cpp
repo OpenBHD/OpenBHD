@@ -1,7 +1,9 @@
+#include "sandbox.hpp"
 #include "terrain.hpp"
 #include "playtest.hpp"
 #include "retail_save.hpp"
 #include <iostream>
+#include <memory>
 #ifdef BHD_SDL3
 #include "coop.hpp"
 #endif
@@ -67,6 +69,9 @@ int main(int argc, char **argv) {
     bool playtest = argc > 1 && fs::path(argv[1]) == "--playtest";
     bool check = retail || coop || (argc > 1 && fs::path(argv[1]) == "--verify");
     try {
+#ifdef __linux__
+        obhd::harden(obhd::Role::Client);
+#endif
 #if defined(_WIN32) || defined(BHD_SDL3)
         if (argc > 1 && (fs::path(argv[1]) == "--host" || fs::path(argv[1]) == "--join")) {
             if (argc < 4)
@@ -143,7 +148,20 @@ int main(int argc, char **argv) {
                 it = std::find(codes.begin(), codes.end(), fs::path(argv[arg + 1]).string());
             if (it == codes.end())
                 throw std::runtime_error("Unknown mission code");
-            return view(root, codes, it - codes.begin(), enhanced);
+            SessionRequest request;
+            bool menu = argc <= arg + 1;
+            for (;;) {
+                int result = view(root, codes, it - codes.begin(), enhanced, nullptr, nullptr, menu, &request);
+                if (result || request.args.empty()) return result;
+                try {
+                    auto session = std::make_unique<coop::Match>(root, request.host, request.args);
+                    return view(root, {session->map.code}, 0, enhanced, nullptr, session.get());
+                } catch (const std::exception &e) {
+                    request.error = e.what();
+                    request.args.clear();
+                    menu = true;
+                }
+            }
         }
 #endif
         for (const auto &code : codes)

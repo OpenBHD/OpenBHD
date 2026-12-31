@@ -6,6 +6,7 @@
 #include "resolve.hpp"
 #include "vulkan_meshes.hpp"
 #include <SDL3/SDL.h>
+#include "gl_presenter.hpp"
 #include <SDL3/SDL_main.h>
 #include <cstdio>
 #include <memory>
@@ -13,11 +14,12 @@
 
 namespace bhd {
 // Win32 retains ownership of the HWND, message loop, game input and dialogs.
-// SDL only wraps the existing window for its Vulkan device and swapchain.
+// SDL only wraps the existing window for the selected graphics context.
 class WindowsDisplay {
     bool initialized = false;
     SDL_Window *wrapped = nullptr;
     std::unique_ptr<obhd::Presenter> presenter;
+    std::unique_ptr<GLPresenter> gl;
     std::unique_ptr<VulkanMeshes> geometry;
     std::vector<uint32_t> scene;
     std::unique_ptr<obhd::Resolve> resolve;
@@ -37,6 +39,7 @@ class WindowsDisplay {
     ~WindowsDisplay() { close(); }
 
     void close() {
+        gl.reset();
         resolve.reset();
         geometry.reset();
         presenter.reset();
@@ -49,34 +52,54 @@ class WindowsDisplay {
     }
 
     void open(HWND hwnd) {
-        if (option("BHD_VIDEO", "software"))
-            return;
+        if (option("BHD_VIDEO", "software")) return;
+        if (!option("BHD_VIDEO", "opengl")) {
+            try {
+                attach(hwnd, false);
+                return;
+            } catch (const std::exception &e) {
+                close();
+                if (option("BHD_VIDEO", "vulkan")) throw;
+                std::fprintf(stderr, "Vulkan unavailable: %s\n", e.what());
+            }
+        }
         try {
-            SDL_SetMainReady();
-            initialized = SDL_InitSubSystem(SDL_INIT_VIDEO);
-            if (!initialized)
-                throw std::runtime_error(SDL_GetError());
-            auto props = SDL_CreateProperties();
-            if (!props)
-                throw std::runtime_error(SDL_GetError());
-            if (SDL_SetPointerProperty(props, SDL_PROP_WINDOW_CREATE_WIN32_HWND_POINTER, hwnd) &&
-                SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_VULKAN_BOOLEAN, true))
-                wrapped = SDL_CreateWindowWithProperties(props);
-            SDL_DestroyProperties(props);
-            if (!wrapped)
-                throw std::runtime_error(SDL_GetError());
-            presenter = std::make_unique<obhd::Presenter>(wrapped);
-            if (!option("BHD_MESHES", "cpu"))
-                geometry = std::make_unique<VulkanMeshes>(presenter->device());
-            std::fprintf(stderr, "Win32 Vulkan %s\n", geometry ? "geometry" : "presentation");
+            attach(hwnd, true);
         } catch (const std::exception &e) {
             close();
-            if (option("BHD_VIDEO", "vulkan"))
-                throw;
-            std::fprintf(stderr, "Vulkan unavailable, using GDI: %s\n", e.what());
+            if (option("BHD_VIDEO", "opengl")) throw;
+            std::fprintf(stderr, "OpenGL unavailable, using GDI: %s\n", e.what());
         }
     }
 
+  private:
+    void attach(HWND hwnd, bool useGL) {
+        SDL_SetMainReady();
+        initialized = SDL_InitSubSystem(SDL_INIT_VIDEO);
+        if (!initialized)
+            throw std::runtime_error(SDL_GetError());
+        if (useGL) GLPresenter::configure();
+        auto props = SDL_CreateProperties();
+        if (!props)
+            throw std::runtime_error(SDL_GetError());
+        if (SDL_SetPointerProperty(props, SDL_PROP_WINDOW_CREATE_WIN32_HWND_POINTER, hwnd) &&
+            SDL_SetBooleanProperty(props, useGL ? SDL_PROP_WINDOW_CREATE_OPENGL_BOOLEAN :
+                                        SDL_PROP_WINDOW_CREATE_VULKAN_BOOLEAN, true))
+            wrapped = SDL_CreateWindowWithProperties(props);
+        SDL_DestroyProperties(props);
+        if (!wrapped)
+            throw std::runtime_error(SDL_GetError());
+        if (useGL) {
+            gl = std::make_unique<GLPresenter>(wrapped);
+            return;
+        }
+        presenter = std::make_unique<obhd::Presenter>(wrapped);
+        if (!option("BHD_MESHES", "cpu"))
+            geometry = std::make_unique<VulkanMeshes>(presenter->device());
+        std::fprintf(stderr, "Win32 Vulkan %s\n", geometry ? "geometry" : "presentation");
+    }
+
+  public:
     VulkanMeshes *meshes() const { return geometry.get(); }
     void begin(bool direct) {
         layer = false;
@@ -95,13 +118,13 @@ class WindowsDisplay {
             geometry->reset();
         filter = false;
     }
-    explicit operator bool() const { return presenter != nullptr; }
+    explicit operator bool() const { return presenter || gl; }
 
     // Snapshot resolved scene colours before HUD, subtitles and Win32 overlays.
     // Keep the snapshot across exposure repaints that reuse cached scene pixels.
     void beforeHud(HDC dc, uint32_t *bits, int width, int height, const uint32_t *pixels,
                    int w, int h, bool enhanced) {
-        filter = enhanced && presenter && bits;
+        filter = enhanced && (presenter || gl) && bits;
         layer = resident();
         if (layer || !filter)
             return;
@@ -151,6 +174,11 @@ class WindowsDisplay {
             std::fill_n(scene.data() + size_t(y) * width + left, right - left, 0xff000000u);
     }
 
+    void finishMenu() {
+        if (gl) gl->finishMenu();
+        if (presenter && !SDL_WaitForGPUIdle(presenter->device()))
+            throw std::runtime_error(SDL_GetError());
+    }
     void present(uint32_t *bits, int width, int height, bool gameplay) {
         GdiFlush();
         bool apply = gameplay && filter && scene.size() == size_t(width) * height;
@@ -169,7 +197,8 @@ class WindowsDisplay {
                 bits[i] = rgb | ((scene[i] & 0xffffff) != rgb ? 0xff000000u : 0u);
             }
         }
-        presenter->draw(bits, width, height, apply);
+        if (gl) gl->draw(bits, width, height, apply);
+        else presenter->draw(bits, width, height, apply);
         SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
     }
 };

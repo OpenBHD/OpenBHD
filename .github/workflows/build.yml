@@ -129,8 +129,13 @@ jobs:
         if: matrix.target == 'linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libsdl3-dev glslang-tools
+          sudo apt-get install -y --no-install-recommends libsdl3-dev glslang-tools libgl1-mesa-dri libegl1 libgl1
           pkg-config --modversion sdl3
+      - name: Check OpenGL 2.1 and client sandbox
+        if: matrix.target == 'linux'
+        run: |
+          LIBGL_ALWAYS_SOFTWARE=1 MESA_GL_VERSION_OVERRIDE=2.1 MESA_GLSL_VERSION_OVERRIDE=120 sh native/tools/opengl_test.sh
+          sh native/tools/client_sandbox_test.sh
       - name: Build and check the Linux x64 client
         if: matrix.target == 'linux'
         run: |
