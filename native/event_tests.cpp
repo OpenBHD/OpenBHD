@@ -733,6 +733,32 @@ static void satchelZones() {
     assert(EventRuntime(m).unsupported == 2);
 }
 
+static void emptyGroups() {
+    Mission m;
+    const Record mark{0, 35, 0, 1, 1, -1, -1, 0};
+    const Record takeoff{0, 3, 28, 16, 5, -1, -1, 0};
+    m.events.push_back({{}, {mark}});
+    for (int group : {16, 23, 24, 26, 58})
+        for (int condition : {4, 5})
+            for (int negate : {0, 1})
+                m.events.push_back({{{negate, 1, condition, group, -1, -1, -1, 0}}, {mark}});
+    m.events.push_back({{}, {takeoff, {0, 5, 1, 77, 1, -1, -1, 0}}});
+    m.events.push_back({{{0, 3, 0, 21, -1, -1, -1, 0}, {0, 4, 1, 77, 1, -1, -1, 0}}, {mark}});
+    m.events.push_back({{{0, 1, 5, 16, -1, -1, -1, 0}}, {takeoff}, 2});
+    Player p(m.start);
+    EventRuntime e(m);
+    e.step(0, p);
+    assert(!e.unsupported && e.fired == 13 && e.triggered[0]);
+    for (int i = 1; i <= 20; ++i)
+        assert(e.triggered[i] == (i % 4 == 1 || i % 4 == 0));
+    assert(e.triggered[21] && e.triggered[22] && !e.latched(23));
+    assert(!e.groups.count(16) && !e.life.known(16));
+    for (int id : {0, 128, 10000}) {
+        m.events = {{{{1, 1, 5, id, -1, -1, -1, 0}}, {mark}}};
+        assert(EventRuntime(m).unsupported == 1);
+    }
+}
+
 static void campClearance() {
     Mission m;
     m.objects = {{1239, 22, 0, 0, 0, 0, "G_Jeep", 9}, {1696, 23, 0, 0, 0, 0, "", 10}};
@@ -755,6 +781,7 @@ static void campClearance() {
         m.events[0].triggers = tests;
         assert(!EventRuntime(m).implemented[0]);
     };
+    m.profile = SimulationProfile::Squad;
     blocked({vacant});
     blocked({vacant, vacant});
     auto negative = vacant;
@@ -763,11 +790,13 @@ static void campClearance() {
     auto either = truck;
     either[0] = 2;
     blocked({either, vacant});
+    m.profile = SimulationProfile::Current;
     m.objects.push_back(m.objects[1]);
     blocked({truck, squad, vacant});
 }
 
 int main(int argc, char **argv) {
+    emptyGroups();
     campClearance();
     repeatFlags();
     mixedTriggers();
@@ -939,8 +968,12 @@ int main(int argc, char **argv) {
                 runtime.step(10, player);
                 assert(runtime.triggered[18]);
             }
+            if (code == "TS03")
+                for (int id : {31, 32, 33})
+                    assert(runtime.triggered[id]);
             if (code == "TS04") {
                 assert(runtime.implemented[32]);
+                assert(runtime.implemented[6] && !runtime.latched(6));
                 runtime.step(1.99, player);
                 assert(!runtime.triggered[32]);
                 runtime.step(.01, player);

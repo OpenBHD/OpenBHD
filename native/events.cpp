@@ -217,6 +217,10 @@ bool EventRuntime::matches(const Record &t, const Player &player, const Movement
         }
         return present != bool(t[0]);
     }
+    // An absent group has no survivors. Reserved transfer destinations
+    // have a roster entry and continue through Lifecycle instead.
+    if (t[1] == 1 && (t[2] == 4 || t[2] == 5) && t[3] > 1 && !subjects.count({1, t[3]}))
+        return (t[2] == 4) != bool(t[0]);
     // Only a verified absent SSN can reach this branch. Markers,
     // malformed tests and duplicate IDs fail compilation. Inactive
     // mission objects still go through Lifecycle.
@@ -325,7 +329,7 @@ EventRuntime::EventRuntime(const Mission &mission)
         // groups die. Never drop a lone test, an OR, a negative test or
         // a group containing ambiguous or inactive actors.
         auto &tests = rule.event.triggers;
-        if (tests.size() > 1 &&
+        if (mission.profile != SimulationProfile::Current && tests.size() > 1 &&
             std::all_of(tests.begin(), tests.end(),
                         [](const Record &t) {
                             return t[3] > 1 && t[3] < 128 &&
@@ -342,13 +346,15 @@ EventRuntime::EventRuntime(const Mission &mission)
                 rule.hasOr |= j + 1 < tests.size();
                 test[0] &= 1;
             }
-            // BH17 event 72 checks two absent actors. The range probe
-            // confirms Dead and Not Alive for absent individual SSNs.
-            // Do not infer other predicates from missing subjects.
-            if (!accepts(test, mission) &&
-                !((test[0] == 0 || test[0] == 1) && (test[2] == 4 || test[2] == 5) &&
-                  test == Record{test[0], 2, test[2], test[3], -1, -1, -1, 0} &&
-                  vacant(test[3], false)))
+            // Retail treats both missing SSNs and empty groups as dead.
+            // A potential transfer destination is not an absent group.
+            if (accepts(test, mission))
+                continue;
+            bool group = test[1] == 1 && mission.profile == SimulationProfile::Current &&
+                         !targets.count({1, test[3]});
+            if (!((test[0] == 0 || test[0] == 1) && (test[2] == 4 || test[2] == 5) &&
+                  test == Record{test[0], group ? 1 : 2, test[2], test[3], -1, -1, -1, 0} &&
+                  vacant(test[3], group)))
                 schedule = false;
         }
         // Expand each order into explicit scene object indices. Resolve
@@ -521,6 +527,12 @@ EventRuntime::EventRuntime(const Mission &mission)
             if (a[3] > 1 && a[3] < 128 && !targets.count({1, a[3]}) && a[5] == -1 &&
                 ((a[1] == 3 && ((a[2] == 5 && a[4] == -1) || (a[2] == 15 && a[4] == 0))) ||
                  (a[1] == 4 && !a[2] && a[4] == -1)))
+                return true;
+            // TS04 asks an absent group to take off. An empty order
+            // neither moves the player aircraft nor cancels later actions.
+            if (mission.profile == SimulationProfile::Current &&
+                a == Record{0, 3, 28, a[3], 5, -1, -1, 0} && !targets.count({1, a[3]}) &&
+                vacant(a[3], true))
                 return true;
             // BH10 issues Land to an empty group at rooftop arrival.
             // It has no recipients. Never substitute the player aircraft,

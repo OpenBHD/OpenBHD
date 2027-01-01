@@ -785,7 +785,7 @@ python3 -B probe_recipients.py "$save" --conditions
 
 Each order sits between two writes to a variable. A second event tests both the first latch and the final value. The original set all 23 flags at ticks 237 and 565. The native trace agrees. Another capture checked clearing a route, following, speed 90 and removing blindness. No actor is created for an absent recipient. Real recipients still have to accept their orders before the batch can fire.
 
-At ticks 235 and 563 the original treated three absent individual actors as dead. It rejected Alive and Not Dead and accepted Not Alive. The native runtime now matches these checks, the live player controls and both linked cleanup events. The probe also records empty group 58 and waypoint marker 659. The eight group and marker conditions remain unsupported in this test. Duplicate IDs and invalid destinations still block orders.
+At ticks 235 and 563 the original treated three absent individual actors as dead. It rejected Alive and Not Dead and accepted Not Alive. The native runtime now matches these checks, the live player controls and both linked cleanup events. The probe also records empty group 58 and waypoint marker 659. The four group conditions are covered by the empty group tests below. The four marker conditions remain unsupported. Duplicate IDs and invalid destinations still block orders.
 
 For the three changed opening traces, copy the original BMS unchanged from the installed archive into the disposable game as a loose Instant Action mission. Keep the stock sidecars and save without walking or firing. Compare each F5 file with `compare_events`. Counts include pending delayed actions.
 
@@ -1085,3 +1085,19 @@ Event 9 changes variable 88 after ten seconds. Each row pairs a startup rule wit
 The engine previously rejected flag 2 with any condition. It now samples the condition once before ordinary delayed actions can run. Ordering between simultaneous startup and ordinary writes remains provisional. The BH13 test supplies late waypoint arrivals and checks that events 80, 87 and 88 stay inactive. TS04 event 6 still references an absent group.
 
 Linux x64 and Windows x64 under Wine agreed on all 28 BMS and WAC reports. The training map isolates scheduling. It does not verify the full embassy mission.
+
+## Empty groups in Team Sabre
+
+Generate the training map below and copy its loose files into a disposable 1.4.0.20 installation. Play Weapons Range South in Instant Action and save twice without moving.
+
+```sh
+python3 -B native/probe_empty_groups.py "$game" --write /tmp/bhd-empty
+python3 -B native/probe_empty_groups.py "$copy/0spbhd_001.bmx"
+python3 -B native/probe_empty_groups.py "$copy/0spbhd_002.bmx"
+```
+
+At ticks 444 and 766 all five absent groups satisfied Dead and Not Alive. An unconditional takeoff order to group 16 allowed the next action to run. The TS04 conditional order stayed inactive. The native test reproduces all 24 latches. A group reserved for a later transfer still uses its own roster history.
+
+For a separate check, extract the original TS03 mission and sidecars unchanged into a disposable installation. Start Jungle Raid in Instant Action. Save without moving or firing. Run `compare_events "$game" "$copy"/0tsbhd_03*.bmx`.
+
+At ticks 495, 1088 and 1636 both Linux x64 and Windows x64 under Wine matched 51 of 53 nonempty event states, previously 48. Events 31, 32 and 33 now fire on the opening update. Events 0 and 40 remain unsupported. At tick 1636 the native boat was 109.25 metres from its retail position.
