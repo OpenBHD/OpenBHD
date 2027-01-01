@@ -1,3 +1,4 @@
+import {showDialog} from './titlebar.js'
 // Browser bridge for the project library. Never resolve filenames as URLs.
 function bytes(data){
  const raw=atob(data),u=new Uint8Array(raw.length)
@@ -84,7 +85,7 @@ export function studio(state,view,api){
  <p>GLB, embedded glTF, OBJ, STL, PLY and PNG. JPEG and uncompressed TGA convert to PNG. Save the project to keep these files.</p></div>
  <section><button name="add">Import...</button><button name="new">New texture...</button><button name="open">View...</button>
  <button name="export">Export...</button><button name="remove">Remove</button>
- <button name="close">Close</button></section></div><output></output>`
+ </section></div><output></output>`
  const list=d.querySelector('select'),status=d.querySelector('output')
  const btn=id=>d.querySelector('[name="'+id+'"]')
  function refresh(pick){
@@ -142,7 +143,6 @@ export function studio(state,view,api){
   a.download=list.value;a.href=URL.createObjectURL(new Blob([await read(api,a.download)]))
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
  })
- btn('close').onclick=()=>d.close()
  d.onclose=()=>d.remove()
- refresh();document.body.append(d);d.showModal()
+ refresh();document.body.append(d);showDialog(d)
 }

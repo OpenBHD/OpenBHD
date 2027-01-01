@@ -22,7 +22,7 @@ else:
     from diagnostics import simulate
     from project import Project, HERE, DIST, describe, stem, mission, safe_index, record
 
-EXTRA = ["debug.js", "debug.css", "scene_edit.js", "scene_edit.css", "mods.js", "mods.css",
+EXTRA = ["titlebar.js", "debug.js", "debug.css", "scene_edit.js", "scene_edit.css", "mods.js", "mods.css",
          "classic.css", "studio.js", "studio.css", "animation_math.js", "animation.js", "animation.css", "asset_import.js", "asset_pbr.js", "learn.js", "learn.css",
          "texture.js", "assets.js", "asset_mesh.js", "assets.css", "sound.js", "sound.css", "environment.js", "environment.css", "workspace.js", "workspace.css", "map.js",
          "benchmark.js", "benchmark.css", "terrain.css", "preferences.js", "cinematics.js", "cinematics.css", "terrain.js"]

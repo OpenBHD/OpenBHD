@@ -1,3 +1,4 @@
+import {showDialog} from './titlebar.js'
 import {renderer} from './asset_mesh.js'
 import {channels,rest,validate,sample,model} from './animation_math.js'
 
@@ -57,7 +58,7 @@ export async function animation(state,view,api,name){
  <input type="text" name="name" placeholder="Clip name" maxlength="48" aria-label="Clip name">
  <button name="save">Save clip</button><input hidden type="file" name="file" accept=".json">
  <button name="import">Import JSON...</button><button name="export">Export JSON...</button>
- <button name="close">Close</button></div>
+ </div>
  <output role="status"></output>`
  const $=n=>d.querySelector('[name="'+n+'"]'),status=d.querySelector('output')
  const canvas=d.querySelector('.screen canvas'),ruler=d.querySelector('.ruler')
@@ -257,7 +258,6 @@ export async function animation(state,view,api,name){
   a.download=($('name').value.trim()||'clip')+'.json';a.click()
   setTimeout(()=>URL.revokeObjectURL(a.href),30000)
  }
- $('close').onclick=()=>{if(!busy&&discard())d.close()}
  d.oncancel=e=>{if(busy||!discard())e.preventDefault()}
  d.onkeydown=e=>{
   e.stopPropagation()
@@ -269,7 +269,7 @@ export async function animation(state,view,api,name){
  }
  const observer=new ResizeObserver(()=>{draw();timeline()})
  d.onclose=()=>{stop();observer.disconnect();gpu.close();d.remove()}
- document.body.append(d);d.showModal()
+ document.body.append(d);showDialog(d)
  files(state.animations||[])
  blank(types.includes(selected)?selected:types[0])
  observer.observe(canvas);observer.observe(ruler)

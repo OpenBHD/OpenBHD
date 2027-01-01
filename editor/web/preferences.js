@@ -1,3 +1,4 @@
+import {showDialog} from './titlebar.js'
 // Settings belong to the editor, not a mission. Each new process uses a fresh
 // browser origin, so persist through the authenticated local editor session.
 const commands = {
@@ -218,11 +219,11 @@ export function preferences(make, update) {
            keys, warning, buttons)
   document.body.append(d)
   refresh()
-  d.showModal()
+  showDialog(d)
 }
 
 export function help(make) {
-  const d = make('dialog'), controls = make('dl'), buttons = make('div')
+  const d = make('dialog'), controls = make('dl')
   d.className = 'controls-help'
   d.setAttribute('aria-label', 'Editor controls')
   for (const [key, text] of [['Right drag','Look around'],['Middle drag','Pan'],['Wheel','Dolly'],
@@ -233,13 +234,9 @@ export function help(make) {
   for (const [key, code] of Object.entries(settings.bindings)) {
     if (code) controls.append(make('dt', human(code)), make('dd', directions[key] || commands[key][0]))
   }
-  const close = make('button','Close')
-  close.onclick = () => d.close()
-  buttons.className = 'buttons'
-  buttons.append(close)
-  d.append(make('h2','Editor controls'), controls, buttons)
+  d.append(make('h2','Editor controls'), controls)
   d.onclose = () => d.remove()
   document.body.append(d)
-  d.showModal()
+  showDialog(d)
   d.scrollTop = 0
 }

@@ -1,3 +1,4 @@
+import {closeButton} from './titlebar.js'
 // Selections are revision-local row numbers. Retail missions can reuse SSNs.
 const rad=Math.PI/180
 
@@ -24,7 +25,7 @@ export async function sceneEdit({view,get,change,api,select,make,snap}){
  const panel=make('section'),overlay=view.overlay,canvas=make('canvas')
  panel.id='scene-tools';panel.tabIndex=-1
  panel.innerHTML=`
- <h2>Scene tools<button title="Close scene tools">×</button></h2>
+ <h2>Scene tools</h2>
  <div class="scene-body">
  <div class="scene-row"><select name="mode" aria-label="Selection mode">
  <option value="box">Box select</option><option value="move">Move selection</option>
@@ -71,8 +72,8 @@ export async function sceneEdit({view,get,change,api,select,make,snap}){
  function close(){
   abort.abort();view.onDraw=previous;canvas.remove();panel.remove()
  }
- el('h2 button').onclick=close
  const title=el('h2')
+ title.append(closeButton(close,'Close scene tools'))
  title.onpointerdown=e=>{
   if(e.target!==title)return
   const box=panel.getBoundingClientRect()

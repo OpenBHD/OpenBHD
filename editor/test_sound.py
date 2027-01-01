@@ -28,13 +28,15 @@ def run():
             def click(key):
                 js("document.querySelector('[data-'+arguments[0]+']').click()", key)
                 for _ in range(80):
-                    if js("return !document.querySelector('[data-close]')?.disabled"):
+                    if js("return !document.querySelector('.sound h2 .window-close')?.disabled"):
                         return
                     time.sleep(.05)
                 raise TimeoutError(key)
 
             # Stub only the document API. Run the same sound editor as a browser session.
-            source = Path(__file__).with_name("web").joinpath("sound.js").read_text()
+            web = Path(__file__).with_name("web")
+            titlebar = (web / "titlebar.js").read_text().replace("export function", "function")
+            source = (web / "sound.js").read_text().replace("import {showDialog} from './titlebar.js'", titlebar)
             js(source.replace("export function sound", "function sound") + """
             sound({voices:[]}, async(op,args)=>{
               if(op==='voice_read')return {data:window.voice.data}
@@ -64,7 +66,7 @@ def run():
             time.sleep(.08)
             assert js("return !document.querySelector('[data-stop]').disabled")
             click("stop")
-            click("close")
+            js("document.querySelector('.sound h2 .window-close').click()")
             print("Stereo WAV import, trim, history, levels, fade, save and playback controls passed")
 
 

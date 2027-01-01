@@ -1,7 +1,6 @@
 #scene-guides{pointer-events:none}
 #scene-tools{position:fixed;top:56px;right:10px;z-index:3;width:min(26em,94vw);max-height:calc(100vh - 90px);display:flex;flex-direction:column;background:var(--face);padding:3px;box-shadow:var(--raised),2px 2px #0005}
 #scene-tools h2{background:var(--title);display:flex;align-items:center;justify-content:space-between;color:#fff;cursor:move;font-size:1.05em;margin:0;padding:2px 3px 2px 6px;touch-action:none}
-#scene-tools h2 button{width:18px;height:18px;padding:0}
 .scene-body{overflow:auto;padding:6px}
 .scene-body p{line-height:1.25;margin:5px 2px;min-height:2.5em}
 .scene-body p.bad{color:var(--warning)}

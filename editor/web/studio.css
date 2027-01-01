@@ -3,7 +3,6 @@ dialog.studio{width:min(535px,90vw)}
 .studio select{width:100%;height:auto}
 .studio option{padding:3px 5px}
 .studio section{display:flex;flex-direction:column;gap:5px}
-.studio section button:last-child{margin-top:auto}
 .studio output{display:block;margin:6px;padding:5px;box-shadow:var(--sunken)}
 dialog.textureLab{width:min(940px,96vw);max-height:96vh}
 .textureLab .sheet{display:grid;grid-template-columns:minmax(270px,1fr) 17em;gap:8px;margin:6px 0;min-height:min(64vh,650px)}

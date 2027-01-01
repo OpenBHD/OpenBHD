@@ -48,3 +48,17 @@
  input[type=range]:active::-webkit-slider-thumb{background:var(--pressed)}
  input[type=range]:active::-moz-range-thumb{background:var(--pressed)}
 }
+
+/* Classic caption controls use the same raised face in both themes. */
+dialog h2,#sculpt>strong:first-child{
+ display:flex;align-items:center;justify-content:space-between;gap:8px;
+ overflow-wrap:anywhere
+}
+.records h2{flex:1;padding-right:0}
+#sculpt>strong:first-child{background:var(--title);color:white;padding:2px 4px}
+button.window-close,#auxBar button.window-close{
+ flex:none;min-width:0;width:max(19px,1.5em);height:max(18px,1.4em);
+ padding:0;margin:0;color:var(--ink);background:var(--face)
+}
+button.window-close::before{content:"×";font:bold max(16px,1.35em)/1 Arial,sans-serif}
+button.window-close:active::before{transform:translate(1px,1px)}

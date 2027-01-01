@@ -1,3 +1,4 @@
+import {showDialog} from './titlebar.js'
 // An ordered list of project dependencies, then local type bindings.
 export async function manager({get,api,change,file,panel,notice,view}){
  const original=get(),info=await api('mod_info')
@@ -24,7 +25,7 @@ export async function manager({get,api,change,file,panel,notice,view}){
  </fieldset>
  <output role="status"></output>
  <div class="modRow"><button name="check">Check</button><button name="play">Playtest</button><button name="zip">Export ZIP...</button>
- <button name="save">Save project...</button><button name="apply">Apply</button><button name="close">Close</button></div>`
+ <button name="save">Save project...</button><button name="apply">Apply</button></div>`
  const $=name=>d.querySelector('[name="'+name+'"]')
  const output=d.querySelector('output')
  d.querySelector('strong').textContent=doc.name||doc.title
@@ -138,10 +139,9 @@ export async function manager({get,api,change,file,panel,notice,view}){
   status('Exported '+a.download+'   '+Math.ceil(zip.byteLength/1024)+' KB')
  })
  function discard(){return doc!==get()||!sync()||confirm('Discard pending changes to the mod configuration?')}
- $('close').onclick=()=>{if(discard())d.close()}
  d.oncancel=e=>{if(!discard())e.preventDefault()}
  d.onclose=()=>d.remove()
  $('version').oninput=$('enabled').onchange=changed
  status('Later projects replace earlier bindings for the same type. Local replacements load last.')
- rows();document.body.append(d);d.showModal()
+ rows();document.body.append(d);showDialog(d)
 }

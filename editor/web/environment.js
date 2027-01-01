@@ -1,3 +1,4 @@
+import {showDialog} from './titlebar.js'
 // Settings describe the editor cameras. Never write them into the mission.
 import {preference, saveEnvironment} from './preferences.js'
 
@@ -121,7 +122,7 @@ export function environment(view) {
  d.onclose=()=>{cancelAnimationFrame(frame);draft=null;d.remove();view.draw()}
  d.append(buttons)
  document.body.append(d)
- d.showModal()
+ showDialog(d)
  update()
 }
 

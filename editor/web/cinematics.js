@@ -1,3 +1,4 @@
+import {showDialog} from './titlebar.js'
 // Authored shots use the same world coordinates as the editor camera.
 function element(tag, text, cls) {
  const node = document.createElement(tag)
@@ -210,5 +211,5 @@ export function cinematics(state,view,change,api) {
  panes.append(left,right)
  dialog.append(element('h2','Cinematics and voices'),bar,panes,input,status,actions)
  dialog.onclose=()=>{stop();view.camera=original;view.draw();dialog.remove()}
- document.body.append(dialog);dialog.showModal();render()
+ document.body.append(dialog);showDialog(dialog);render()
 }

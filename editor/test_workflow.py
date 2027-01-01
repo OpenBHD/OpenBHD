@@ -95,7 +95,22 @@ def run(game, output):
             wait("document.querySelectorAll('#list button').length===6")
             click("script")
             wait("!!document.querySelector('dialog textarea')")
-            js("document.querySelector('dialog textarea').value='; Patrol'")
+            assert js("""
+                const dialog=document.querySelector('dialog[open]')
+                const field=dialog.querySelector('textarea')
+                field.value='; Patrol'
+                field.dispatchEvent(new Event('input',{bubbles:true}))
+                const button=dialog.querySelector('h2 .window-close')
+                const box=button.getBoundingClientRect()
+                const title=button.parentElement.getBoundingClientRect()
+                if(button.type!=='button'||button.getAttribute('aria-label')!=='Close'||
+                   button.textContent||box.width<16||title.right-box.right>8)return false
+                let prompted=false
+                const confirm=window.confirm
+                window.confirm=()=>{prompted=true;return false}
+                try { button.click() } finally { window.confirm=confirm }
+                return prompted && dialog.open && field.value==='; Patrol'
+            """)
             js("document.querySelector('dialog form').requestSubmit()")
             wait("!document.querySelector('dialog[open]')")
             for name in ("events", "zones"):

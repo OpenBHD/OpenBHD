@@ -1,3 +1,4 @@
+import {showDialog} from './titlebar.js'
 import {geometry} from './surface.js'
 import {renderer,obj,parseOBJ} from './asset_mesh.js'
 import {importAsset,bitmap} from './asset_import.js'
@@ -44,7 +45,7 @@ export function assets(view,type,texture=false,source=view){
    <span>Shift-click to sample. Tiles are shared by models.</span>
   </fieldset>
   <div>Preview edits last until the world reloads. Export OBJ and PNG to keep copies.</div>
-  <div class="strip"><button name="apply">Apply to viewport</button><button name="close" class="end">Close</button></div>
+  <div class="strip"><button name="apply">Apply to viewport</button></div>
  </div></div><div class="status" role="status"></div>`
  const $=name=>d.querySelector('[name="'+name+'"]')
  const status=d.querySelector('.status')
@@ -73,7 +74,7 @@ export function assets(view,type,texture=false,source=view){
    if(pixels>67108864)throw Error('Export and reopen the GLB to clear texture history')
    change({id,material})
   },info)
-  column.append($('close').parentNode)
+  $('apply').parentNode.hidden=true
  }else $('glb').textContent='Edit PBR copy'
  const atlas=source.tiles
  const tiles=atlas.slice()
@@ -300,10 +301,9 @@ export function assets(view,type,texture=false,source=view){
   info('Applied to this viewport. Reopen the mission to reload original assets.')
  }
  d.oncancel=e=>{if(!discard())e.preventDefault()}
- $('close').onclick=()=>{if(discard())d.close()}
  const resize=new ResizeObserver(draw)
  d.onclose=()=>{resize.disconnect();gpu.close();d.remove()}
- document.body.append(d);d.showModal()
+ document.body.append(d);showDialog(d)
  if(texture)$('larger').click()
  init(types.includes(type)?type:types[0])
  resize.observe(model)

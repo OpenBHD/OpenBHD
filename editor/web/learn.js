@@ -1,3 +1,4 @@
+import {showDialog} from './titlebar.js'
 import {preference, saveGuide} from './preferences.js'
 
 const chapters = [
@@ -91,10 +92,10 @@ export function learn({view,notice},welcome=true){
  const bottom=node('div'),label=node('label'),check=node('input')
  check.type='checkbox';check.checked=preference('guide').again
  label.append(check,' Show on startup')
- bottom.append(label,resume,action('Close',()=>d.close()))
+ bottom.append(label,resume)
  d.append(bottom)
  d.onclose=()=>{d.remove();saveGuide({...preference('guide'),seen:true,again:check.checked})}
- document.body.append(d);d.showModal()
+ document.body.append(d);showDialog(d)
  function teach(chapter,step){
   const [title,steps]=chapters[chapter]
   const box=node('section');box.id='coach'

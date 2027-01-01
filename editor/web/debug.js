@@ -1,3 +1,4 @@
+import {showDialog} from './titlebar.js'
 export function debuggerPanel(state,api){
  const d=document.createElement('dialog')
  d.className='debugger'
@@ -7,7 +8,7 @@ export function debuggerPanel(state,api){
  <button name="play">Resume</button><button name="step">Step 50 ms</button>
  <label>Ticks<input name="ticks" type="number" value="20" min="1" max="600"></label><button name="advance">Advance</button>
  <label>Speed<select name="speed"><option value="1">1×</option><option value="4">4×</option><option value="16">16×</option></select></label>
- <time data-clock></time><button name="close">Close</button>
+ <time data-clock></time>
  </div>
  <div class="panes">
  <div>
@@ -150,7 +151,6 @@ export function debuggerPanel(state,api){
   link.href=URL.createObjectURL(shot);link.download=latest.code+'-tick-'+latest.tick+'.png'
   link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)
  }
- $('close').onclick=()=>d.close()
  d.onclose=()=>{pause();d.remove();api('debug_stop').catch(()=>{})}
- document.body.append(d);d.showModal();step(0,true)
+ document.body.append(d);showDialog(d);step(0,true)
 }

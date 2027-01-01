@@ -83,7 +83,7 @@ def run(root, output):
             js("document.querySelector('#brush-level').value=18.5")
             button("Set water level")
             time.sleep(.5)
-            button("Close")
+            js("document.querySelector('#sculpt .window-close').click()")
             menu("Tools","Markers")
             button("Place")
             place(820,510)

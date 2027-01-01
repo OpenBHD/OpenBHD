@@ -1,3 +1,4 @@
+import {showDialog} from './titlebar.js'
 // Preserve sample rate and channel order. Browser decoding can silently resample audio.
 const maxBytes = 8 * 1024 * 1024
 function decode(bytes) {
@@ -79,7 +80,7 @@ export function sound(state,api){
  <button data-normalize title="Set peak to −1 dBFS">Normalize</button><i></i>
  <label>Gain (dB)<input data-db type="number" min="-60" max="30" value="-3" step="any"></label><button data-gain>Apply</button></div>
  <div class="strip">Save as<input type="text" maxlength="52" aria-label="New WAV filename">
- <button data-save>Add to project</button><button data-export>Export WAV...</button><button data-close>Close</button></div>
+ <button data-save>Add to project</button><button data-export>Export WAV...</button></div>
  <output role="status">Open a voice or import a WAV file. Drag on the waveform to select audio.</output>`
  const q=s=>dialog.querySelector(s),field=k=>q('[data-'+k+']')
  const canvas=q('canvas'),ctx=canvas.getContext('2d'),status=q('output')
@@ -128,7 +129,7 @@ export function sound(state,api){
  }
  function refresh(){
   for(const el of dialog.querySelectorAll('button,input,select')){
-   el.disabled=busy||(!clip&&!el.matches('[data-open],[data-import],[data-close],select,[type=file]'))
+   el.disabled=busy||(!clip&&!el.matches('[data-open],[data-import],.window-close,select,[type=file]'))
   }
   field('open').disabled=busy||!list.value
   field('undo').disabled=busy||!undo.length
@@ -251,7 +252,6 @@ export function sound(state,api){
   link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)
   saved=clip.samples;report('Exported '+link.download)
  })
- field('close').onclick=()=>{if(!busy&&discard())dialog.close()}
  dialog.oncancel=e=>{if(busy||!discard())e.preventDefault()}
  dialog.onkeydown=e=>{
   e.stopPropagation()
@@ -263,5 +263,5 @@ export function sound(state,api){
   canvas.width=canvas.clientWidth;canvas.height=canvas.clientHeight;trace=null;draw()
  })
  dialog.onclose=()=>{resize.disconnect();stop();audio?.close();dialog.remove()}
- document.body.append(dialog);voices(state.voices);dialog.showModal();resize.observe(canvas);refresh()
+ document.body.append(dialog);voices(state.voices);showDialog(dialog);resize.observe(canvas);refresh()
 }

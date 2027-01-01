@@ -1,3 +1,4 @@
+import {showDialog, closeButton} from './titlebar.js'
 import {overview} from './map.js'
 import {View} from './view.js'
 import {patch} from './terrain.js'
@@ -139,7 +140,7 @@ function customize(make,config,layout,persist,detached){
   d.remove();layout(false)
  }
  actions.append(reset,cancel,ok)
- d.append(status,actions);document.body.append(d);preview();d.showModal()
+ d.append(status,actions);document.body.append(d);preview();showDialog(d)
 }
 
 export function workspace({view,select,position,make}){
@@ -229,7 +230,8 @@ export function workspace({view,select,position,make}){
   ;[view.camera,second.camera]=[second.camera,view.camera];view.draw()
  })
  control('detachView','Window',()=>command('detachView'))
- control('closeView','×',()=>setMode('single'))
+ const closeView=closeButton(()=>setMode('single'),'Close second view')
+ closeView.id='closeView';bar.append(closeView)
  const overlay=element('overlayB')
  overlay.oncontextmenu=e=>e.preventDefault()
  overlay.onpointerdown=e=>{

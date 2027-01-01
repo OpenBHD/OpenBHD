@@ -1,3 +1,4 @@
+import {showDialog} from './titlebar.js'
 // Work at project image resolution. Atlas preview tiles stay separate.
 import {bitmap} from './asset_import.js'
 
@@ -109,7 +110,7 @@ export function newTexture(save){
  }
  f.querySelector('button[type=button]').onclick=()=>d.close()
  d.onclose=()=>d.remove()
- document.body.append(d);d.showModal()
+ document.body.append(d);showDialog(d)
 }
 
 export function texture(ctx,name,save){
@@ -138,7 +139,7 @@ export function texture(ctx,name,save){
  <button name="save">Add to project</button>
  <div class="bar"><button name="png">Export PNG</button><button name="tga">Export TGA</button></div></fieldset>
  </div></div>
- <div class="bar"><output name="message"></output><button name="close">Close</button></div>`
+ <div class="bar"><output name="message"></output></div>`
  const $=k=>d.querySelector('[name="'+k+'"]'),paper=d.querySelector('.paper')
  const hist=d.querySelector('canvas').getContext('2d')
  d.querySelector('h2').textContent='Texture editor     '+name+'     '+w+' × '+h
@@ -256,8 +257,7 @@ export function texture(ctx,name,save){
   else send(exportTGA(ctx))
  }
  const discard=()=>saved===revision||confirm('Close without adding the latest edits to the project?')
- $('close').onclick=()=>{if(discard())d.close()}
  d.oncancel=e=>{if(!discard())e.preventDefault()}
  d.onclose=()=>{observer.disconnect();d.remove()}
- document.body.append(d);d.showModal();observer.observe(paper);resize();update()
+ document.body.append(d);showDialog(d);observer.observe(paper);resize();update()
 }

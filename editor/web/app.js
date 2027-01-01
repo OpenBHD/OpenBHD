@@ -1,3 +1,4 @@
+import {showDialog} from './titlebar.js'
 import {patch,terrain} from './terrain.js'
 import {motion,preference,shortcut} from './preferences.js'
 import {tools} from './controls.js'
@@ -377,7 +378,8 @@ function dialog(title,action,apply){
  const warning=make('p'),buttons=make('div')
  buttons.className='buttons'
  d.append(make('h2',title),warning,buttons)
- button('cancel',apply?'Cancel':'Close',()=>d.close(),buttons)
+ if(apply)button('cancel','Cancel',()=>d.close(),buttons)
+ else buttons.remove()
  if(apply)button('apply',action,async()=>{
   try{
    if(rev!==state.revision)throw Error('Document changed. Reopen this panel.')
@@ -387,7 +389,7 @@ function dialog(title,action,apply){
  },buttons).className='primary'
  document.body.append(d)
  d.onclose=()=>d.remove()
- d.showModal()
+ showDialog(d)
  return (name,title,value,kind='text')=>{
   if(!name){warning.before(make('pre',title));return}
   const label=make('label',title),el=make(Array.isArray(value)?'select':'input')

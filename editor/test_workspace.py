@@ -82,7 +82,7 @@ def run(root, output):
             js("document.querySelector('dialog.sound [data-save]').click()")
             wait("document.querySelector('dialog.sound select').value==='radio.wav'")
             capture("Sound")
-            js("document.querySelector('dialog [data-close]').click()")
+            js("document.querySelector('dialog h2 .window-close').click()")
             print('Map, dual cameras, bookmarks, layout, separate windows and sound dialog passed.')
 
 

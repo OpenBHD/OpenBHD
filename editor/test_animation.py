@@ -23,10 +23,10 @@ def run():
     with tempfile.TemporaryDirectory() as name:
         root = Path(name)
         web = Path(__file__).with_name("web")
-        for file in ("asset_mesh.js", "asset_pbr.js", "animation.js", "animation_math.js", "animation.css", "style.css"):
+        for file in ("titlebar.js", "classic.css", "asset_mesh.js", "asset_pbr.js", "animation.js", "animation_math.js", "animation.css", "style.css"):
             shutil.copyfile(web / file, root / file)
         (root / "index.html").write_text('<link rel="stylesheet" href="style.css">'
-                                         '<link rel="stylesheet" href="animation.css"><body></body>')
+                                         '<link rel="stylesheet" href="animation.css"><link rel="stylesheet" href="classic.css"><body></body>')
         with ThreadingHTTPServer(("127.0.0.1", 0), partial(Local, directory=name)) as server:
             threading.Thread(target=server.serve_forever, daemon=True).start()
             try:

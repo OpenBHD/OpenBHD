@@ -1,3 +1,4 @@
+import {showDialog} from './titlebar.js'
 // MED event and area values are kept in their original units until the form is read.
 const tick = 64 * 65536, fixed = 65536
 const maxInt = 2147483647, minInt = -2147483648
@@ -246,7 +247,7 @@ export function records(kind, state, view, change) {
   }
   function discard() { return !dirty || window.confirm('Discard unapplied changes?') }
   function close() { if (!busy && discard()) dialog.close() }
-  header.append(el('h2', '', title), button('Close', close))
+  header.append(el('h2', '', title))
   const picker = optionList(items.map((item, i) => event
     ? 'Event ' + i + ' · ' + item.triggers.length + (item.triggers.length === 1 ? ' trigger' : ' triggers') +
       ' · ' + item.actions.length + (item.actions.length === 1 ? ' action' : ' actions')
@@ -314,7 +315,7 @@ export function records(kind, state, view, change) {
   dialog.append(header, form)
   render()
   document.body.append(dialog)
-  dialog.showModal()
+  showDialog(dialog)
   if (script) body.querySelector('textarea').focus()
   else picker.focus()
 }

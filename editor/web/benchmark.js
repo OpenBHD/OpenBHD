@@ -1,3 +1,4 @@
+import {showDialog} from './titlebar.js'
 // Baselines live only for the current editor session, including unsaved edits.
 let baseline
 const el = (tag, text = '') => Object.assign(document.createElement(tag), {textContent: text})
@@ -190,7 +191,6 @@ export function benchmark(state, view, api) {
         <button type="submit">Run benchmark</button>
         <button type="button" data-pin disabled>Set baseline</button>
         <button type="button" data-export disabled>Export JSON</button>
-        <button type="button" data-close>Close</button>
       </div>
     </form>`
   const find = q => dialog.querySelector(q)
@@ -264,9 +264,8 @@ export function benchmark(state, view, api) {
   pin.onclick = () => { baseline = current; show(current) }
   save.onclick = () => download(current.code + '-benchmark.json', 'application/json',
     JSON.stringify({baseline: baseline || null, current}, null, 2))
-  find('[data-close]').onclick = () => dialog.close()
   dialog.onclose = () => dialog.remove()
   document.body.append(dialog)
-  dialog.showModal()
+  showDialog(dialog)
   run.focus()
 }

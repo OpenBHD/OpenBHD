@@ -82,7 +82,7 @@ def run(root,output):
             js("document.querySelector('.modManager [name=check]').click()")
             wait("document.querySelector('.modManager output').textContent.includes('active types')")
             (output/"ModManager.png").write_bytes(base64.b64decode(request("GET","/screenshot")))
-            js("document.querySelector('.modManager [name=close]').click()")
+            js("document.querySelector('.modManager .window-close').click()")
             watch=tool("debug_start",start=1)
             assert watch['tick']==0
             row=tool("debug_step",ticks=300,event=8,breakpoint=8,ssn=4)

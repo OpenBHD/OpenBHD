@@ -1,3 +1,4 @@
+import {closeButton} from './titlebar.js'
 // Project terrain samples are indexed by signed world metres, independent of TRN tiling.
 export const key=(x,y)=>(x&65535)|(y<<16)
 export function patch(view,state){
@@ -154,7 +155,9 @@ export function terrain({$,make,view,change,close}){
   const b=make('button',label)
   b.onclick=fn;dock.append(b)
  }
- dock.append(make('strong','Terrain brush'))
+ const title=make('strong','Terrain brush')
+ title.append(closeButton(close,'Close terrain brush'))
+ dock.append(title)
  input('tool','Operation',['Raise','Lower','Smooth','Flatten','Paint','Texture','Erase layer','Clear color','Restore'])
  input('radius','Radius (m)',7,'number',1,64)
  input('amount','Strength',.75,'number',.01,20)
@@ -176,7 +179,6 @@ export function terrain({$,make,view,change,close}){
   fields.level.value=view.water
  })
  action('Clear brush edits',()=>{if(confirm('Clear the height, color and texture changes?'))return change('terrain',{clear:true})})
- action('Close',close)
  let samples,last
  const read=(x,y)=>view.edits.get(key(x,y))||[-1,-1,0]
  const clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
