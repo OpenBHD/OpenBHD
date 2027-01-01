@@ -51,6 +51,12 @@ struct Scene::Data {
     WacRuntime wac;
     EventDialogue dialogue;
     World world;
+    struct Door {
+        size_t instance, joint;
+        double open = 0;
+    };
+    std::vector<Door> doors;
+    void openDoors(const Player &, double);
     std::vector<RoofLadder> ladders;
     bool useLadder(Player &, double dt, double forward, double turn);
     People people;

@@ -37,7 +37,7 @@ struct Triangle {
 };
 uint32_t texel(const Bytes &, double, double, bool cutout = false);
 struct Joint {
-    enum Kind { mainRotor, tailRotor, wheel, cargoRamp } kind;
+    enum Kind { mainRotor, tailRotor, wheel, cargoRamp, door } kind;
     Vertex pivot;
     bool steering;
     // Tail rotor axes can be canted. Other spins use +X or +Y.

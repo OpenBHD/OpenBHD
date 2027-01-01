@@ -31,6 +31,34 @@ bool Scene::jump(const Player &p, const Terrain &t) {
     return true;
 }
 
+// The generator house opens inward on approach and stays open. Advance
+// the shared hinge once per world frame, even when a guest reaches it first.
+inline void Scene::Data::openDoors(const Player &player, double dt) {
+    for (auto &door : doors) {
+        auto &obj = world.objects[door.instance];
+        if (!obj.visible || door.open >= 1)
+            continue;
+        auto &hinge = obj.joints[door.joint];
+        auto nearby = [&](const Player &p) {
+            if (!p.alive || p.carrier)
+                return false;
+            auto rel = obj.local(Vertex{p.x, p.y, p.z} - obj.position) - hinge.pivot;
+            // The 1.54 metre leaf extends along negative model X.
+            return std::abs(rel.x + .77) < 1.1 && std::abs(rel.y + 1.46) < 1 &&
+                   std::abs(rel.z) < 2;
+        };
+        if (!door.open && !nearby(player) &&
+            std::none_of(events.members.begin(), events.members.end(),
+                         [&](auto *p) { return p && nearby(*p); }))
+            continue;
+        door.open = std::min(1., door.open + dt * 4);
+        double angle = hinge.travel * door.open;
+        double cs = std::cos(angle), sn = std::sin(angle);
+        hinge.x = {cs, 0, sn};
+        hinge.z = {-sn, 0, cs};
+    }
+}
+
 void Scene::move(Player &p, const Terrain &t, double dt, double f, double s, double turn,
                  double pitch, int lean, Rifle *rifle) {
     if (!data)
@@ -57,8 +85,10 @@ void Scene::move(Player &p, const Terrain &t, double dt, double f, double s, dou
         d.planted.clear();
         d.detonate = false;
     }
-    if (lead)
+    if (lead) {
+        d.openDoors(p, dt);
         d.vehicles(p, t, dt);
+    }
     else if (d.ride.active()) {
         const auto &obj = d.world.objects.at(d.ride.index);
         auto position = obj.point(d.ride.feet);

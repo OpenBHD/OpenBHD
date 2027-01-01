@@ -16,6 +16,7 @@
 #include "arrest_replay.hpp"
 #include "alley_replay.hpp"
 #include "valiant_replay.hpp"
+#include "generator_door_tests.hpp"
 #include "arrest_approach.hpp"
 #include "harbor_replay.hpp"
 #include "weapon.hpp"
@@ -964,6 +965,7 @@ int main(int argc, char **argv) {
             platformDemolition(platform, test, t, at, gun, [](auto &&...) {});
         }
         if (code == "BH17") {
+            qa::generatorDoor(root, m, t);
             qa::valiantGunner(root, m, t);
             qa::valiantRescue(root, m, t);
         }

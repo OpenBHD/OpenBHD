@@ -163,10 +163,15 @@ inline void valiantRescue(const std::filesystem::path &root, const Mission &m, c
           {530, -2342.33}, {526.33, -2342.33}, {521.17, -2335.17}, {521, -2334}});
     assert(events.triggered.at(89) && events.triggered.at(96) && events.triggered.at(97));
     range = 25;
-    walk({{518, -2309}, {518, -2299}, {523, -2299}, {528.5, -2298.5}, {529.45, -2295.5}});
-    assert(events.triggered.at(102) && events.triggered.at(104) && !events.latched(105));
+    walk({{518, -2309}, {518, -2299}, {518, -2293.68}, {523, -2293.68}});
+    assert(events.triggered.at(102) && events.triggered.at(104) && events.latched(105) && !events.triggered.at(105));
     assert(events.life.alive(119) && events.variables.at(99) == 3);
+    range = 40;
+    defend(100);
+    assert(events.triggered.at(105) && events.triggered.at(106) && events.completed.at(3));
+    assert(events.variables.at(99) == 4 && !events.triggered.at(119));
+    rescued(119);
     std::cout << "BH17 first stop " << first << " upstairs " << upstairs << " third rescue "
-              << third << " alley " << tick << " health " << p.health << std::endl;
+              << third << " fourth rescue " << tick << " health " << p.health << std::endl;
 }
 } // namespace bhd::qa

@@ -1286,9 +1286,7 @@ The checkpoint fixture saves and restores both generations of the patrol boat ru
 
 Run the scene suite with the combined 1.4.0.20 installation. The BH17 replay uses normal movement, combat and reloads. A three second stop at the southern intersection replaces the approach that died at tick 922. The test checks the first rescue in area 6, both flights of the stairs to area 5, the delay before the second rescue and the descent to the third pickup in area 7.
 
-Linux and Windows x64 under Wine reached the first stop at tick 318 and the upstairs room at tick 1,127. Both passed the ammunition pickup and triggered events 68, 87 and 88. At tick 2,332 both had three completed objectives and 10 health. The Linux player had 26 rounds loaded and 157 in reserve. Soldier 120 died during the Linux approach. Soldier 125 remained near the first pickup. Joining the squad does not prove a soldier reached extraction.
-
-The fourth pickup and extraction still use controlled zone visits in the group order test. Event 119 remains unavailable while the script has unresolved rules. This run does not count as a completion.
+Linux and Windows x64 under Wine reached the first stop at tick 318 and the upstairs room at tick 1,127. Both passed the ammunition pickup and triggered events 68, 87 and 88. The revised approach reaches the third rescue at tick 2,340 and the fourth at tick 2,824 with 10 health. Joining the squad does not prove a soldier reached extraction. This run does not count as a completion.
 
 ## Mutually exclusive event guards
 
@@ -1344,4 +1342,10 @@ The script check rejects delayed or conflicting speaker assignments, a missing l
 
 Run the scene test with the combined installation. A short pause at the ammunition crossing lets the squad approach the third rescue. After that pickup the player reloads behind cover and crosses the intersection. The test player checks the rifle elevation limit before aiming at the rooftops. In the alley it engages targets within 25 metres.
 
-The final checkpoint is outside the generator house. Event 89 must have released the escort after the radio reply, event 96 must have started the reinforcements and the player must have reached area 13. Soldier 119 is still inside. The fourth rescue must remain pending.
+Event 89 must have released the escort after the radio reply, event 96 must have started the reinforcements and the player must have reached area 13. Enter the generator house from the west. Event 105 must latch before it fires. After the delay, soldier 119 must join the squad and the rescue count must reach four.
+
+## Generator house door
+
+Run `python3 -B native/probe_generator_door.py "$game" "$probe"` with a new output directory. Copy the generated range files to a disposable installation. Start Weapons Range South and walk forward without pressing Use. On 1.4.0.20 the door swings inward to the left. Back away past the spawn and wait. The door remained open during the observation.
+
+The scene suite checks a partially open door through a checkpoint restore, passage in both directions and a guest approaching while the host stands still. The shared scene advances the hinge once per frame. The two metre approach distance and quarter second swing are estimates. The test covers the generator house only.

@@ -171,7 +171,10 @@ Mesh decode(const std::filesystem::path &root, const std::string &file, Textures
             // The MH53 has one pitch channel, from zero to full deployment.
             bool ramp = file == "mh53.3di" && channel(20, "VEHICLE_SPECIAL1") &&
                         get<uint16_t>(b, rec + 22) == 256 && !get<int16_t>(b, rec + 24);
-            if (!main && !tail && !wheel && !ramp)
+            bool door = file == "pwrgenhs.3di" && channel(28, "DOOR_00") &&
+                        get<uint16_t>(b, rec + 30) == 64 && !get<int16_t>(b, rec + 32) &&
+                        get<int16_t>(b, rec + 34) == 4096;
+            if (!main && !tail && !wheel && !ramp && !door)
                 continue;
             auto origin = m + 72 * i + 28;
             Vertex pivot{get<float>(b, origin), get<float>(b, origin + 4),
@@ -180,6 +183,7 @@ Mesh decode(const std::filesystem::path &root, const std::string &file, Textures
                 return {};
             auto kind = main   ? Joint::mainRotor
                         : tail ? Joint::tailRotor
+                        : door ? Joint::door
                         : ramp ? Joint::cargoRamp
                                : Joint::wheel;
             if (main || tail) {
@@ -198,6 +202,8 @@ Mesh decode(const std::filesystem::path &root, const std::string &file, Textures
             bool steering =
                 wheel && (channel(12, "VEHICLE_STEERING") || channel(28, "VEHICLE_STEERING"));
             Joint joint{kind, pivot, steering, main ? 0. : 1., main ? 1. : 0.};
+            if (door)
+                joint.travel = get<int16_t>(b, rec + 34) * (6.283185307179586 / 16384.);
             if (ramp) {
                 // GPM uses 16384 units per turn. Retail -2275 moves the
                 // trailing edge down to the landing gear plane.
@@ -360,7 +366,7 @@ Mesh modelMesh(const std::filesystem::path &root, const std::string &name) {
 }
 void Instance::pose(double mainAngle, double tailAngle, double wheelAngle, double steerAngle) {
     for (auto &j : joints) {
-        if (j.kind == Joint::cargoRamp)
+        if (j.kind == Joint::cargoRamp || j.kind == Joint::door)
             continue;
         double angle = j.kind == Joint::mainRotor   ? mainAngle
                        : j.kind == Joint::tailRotor ? tailAngle

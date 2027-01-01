@@ -243,6 +243,8 @@ inline void Scene::Data::vehicles(Player &p, const Terrain &t, double dt) {
         }
         bool boat = obj.type == 6214 || obj.type == 6324 || obj.type == 1256 ||
                     routes.harborBoat(obj.type) || routes.patrolBoat(obj.type);
+        if (obj.animated() && obj.joints.front().kind == Joint::door)
+            continue;
         if (!boat && !obj.animated() && !routes.controls(obj.object))
             continue;
         double yaw = state.heading * degree;

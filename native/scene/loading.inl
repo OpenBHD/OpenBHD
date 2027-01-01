@@ -81,6 +81,14 @@ inline Scene::Data::Data(const std::filesystem::path &root, const Mission &m, co
     wildlife.load(root, m, world);
     grass.load(root, m);
     indexWorld();
+    if (m.profile == SimulationProfile::Current) {
+        for (size_t i = 0; i < world.objects.size(); ++i) {
+            const auto &obj = world.objects[i];
+            for (size_t j = 0; j < obj.joints.size(); ++j)
+                if (obj.joints[j].kind == Joint::door)
+                    doors.push_back({i, j});
+        }
+    }
     // A helicopter marker can be inside the roof it lands on. Resolve
     // the supporting surface once and keep the wheels clear of it.
     for (const auto &v : world.objects)

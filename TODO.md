@@ -38,7 +38,7 @@ BMS coverage measures the share of nonempty event rules accepted at load time. A
 | BH14 | Shore Patrol | 83.0% | 28 | 0 | Compare the minefield directive, mortar impacts and follow-up triggers. |
 | BH15 | Irene | 80.4% | 19 | 0 | Compare the airfield orders and flashbang timing at the breach. |
 | BH16 | Lost Convoy | 90.8% | 12 | 1 | Record a complete convoy route with a disabled vehicle. |
-| BH17 | Valiant Soldiers | 100.0% | 0 | 0 | Reach the fourth pickup under fire and verify extraction with the survivors. |
+| BH17 | Valiant Soldiers | 100.0% | 0 | 0 | Clear the extraction route after all four rescues and check squad survival. |
 | BH18 | Last Stand | 100.0% | 0 | 0 | Compare the convoy arrival and delayed fifth objective with a full retail run. |
 | BH19 | Mogadishu Mile | 100.0% | 0 | 0 | Repeat the automated finish manually. Compare squad survival and scoring. |
 | BH20 | Aidid Takedown | 90.0% | 7 | 1 | Verify the truck exit, alley approach and final extraction orders. |
