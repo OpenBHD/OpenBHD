@@ -833,6 +833,12 @@ In TS01 check the right rear passenger against the Black Hawk floor. The seated 
 
 These checks cover initial placement. They do not establish retail camera alignment or a complete mission run.
 
+### Delayed objective credits
+
+Run `sh native/coop_test.sh "$game" BH00` for a quick check. The three closing tests replace the range events with two timers that reproduce the Last Stand delay. Each peer checks victory at one second and objective five at four seconds. Movement and firing inputs must have no effect after victory. The clock runs once per shared frame regardless of player count.
+
+Before the fix all three rosters missed the objective. Linux x64 and Windows x64 under Wine passed with two, three and four players after the change. These are timing tests. They do not count as campaign completions.
+
 ### Competitive multiplayer
 
 After `sh native/coop_test.sh`, build a persistent copy of its test peer by linking `coop_tests.cpp` with the scene, runtime, events, routes, landscape, world and WAC objects. Run the following from the repository root.

@@ -114,6 +114,39 @@ static void duel(Match &game, const Terrain &terrain) {
               << a.frags[0] << " " << a.deaths[1] << std::endl;
 }
 
+// Reproduce BH18's final timers on an isolated range fixture. The win
+// comes at one second and objective five is due at four seconds.
+static void closingTest(Match &game, const Terrain &terrain) {
+    const auto &session = game.players[game.local];
+    const auto &events = session.scene.missionEvents();
+    const auto start = session.player;
+    const int rounds = session.rifle.magazine;
+    auto limit = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+    while (game.tick < 50) {
+        Input input;
+        if (game.tick >= 10) {
+            input.held = true;
+            input.f = 1;
+            input.heading = 75;
+        }
+        bool fired = false;
+        double dt = .1;
+        while (!game.update(terrain, dt, input, fired)) {
+            require(std::chrono::steady_clock::now() < limit, "Closing frame timeout");
+            dt = 0;
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        require((events.result == EventRuntime::Result::BlueWin) == (game.tick >= 10),
+                "Unexpected victory time");
+        require(events.completed[4] == (game.tick >= 40), "Incorrect final objective time");
+        require(events.fired == size_t(game.tick >= 10) + size_t(game.tick >= 40),
+                "Unexpected closing event count");
+        require(!fired && session.rifle.magazine == rounds && session.player.x == start.x &&
+                    session.player.y == start.y, "Gameplay continued during debrief");
+    }
+    std::cout << "closing " << game.count << " " << game.tick << " " << events.fired << std::endl;
+}
+
 int main(int argc, char **argv) try {
     areaChecks();
     if (argc < 5) return 2;
@@ -123,12 +156,23 @@ int main(int argc, char **argv) try {
     for (int i = 3; i < argc; ++i) args.emplace_back(argv[i]);
     bool fixture = args.back() == "--casualty-on" || args.back() == "--casualty-off";
     bool enabled = args.back() == "--casualty-on";
-    if (fixture) args.pop_back();
+    bool closing = args.back() == "--closing";
+    if (fixture || closing) args.pop_back();
     if (host && enabled) args.emplace_back("--revive");
     Match game(root, host, args, true);
     std::cout << "loading " << game.local << std::endl;
     auto terrain = loadTerrain(root, game.map);
+    if (closing) {
+        constexpr int second = 64 * 65536;
+        game.map.script.clear();
+        game.map.events = {{{}, {{0, 14, 0, 5, -1, -1, -1, 0}}, 0, 0, 4 * second},
+                           {{}, {{0, 8, 0, -1, -1, -1, -1, 0}}, 0, 0, second}};
+    }
     game.begin(root, terrain);
+    if (closing) {
+        closingTest(game, terrain);
+        return 0;
+    }
     if (game.arena.enabled() && game.arena.name.empty()) {
         duel(game, terrain);
         return 0;

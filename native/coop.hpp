@@ -115,6 +115,13 @@ class Match {
         while (lead + 1 < count && !players[lead].player.alive) ++lead;
         auto &world = players[lead].scene;
         world.leader(lead);
+        if (!arena.enabled() && world.missionEvents().result == EventRuntime::Result::BlueWin) {
+            // Every session shares this scene. Tick it once, regardless of roster size.
+            world.participant(lead);
+            players[lead].advanceVictory(t, dt);
+            world.participant(local);
+            return false;
+        }
         for (unsigned n = 0; n < count; ++n) {
             unsigned i = (lead + n) % count;
             auto &s = players[i];

@@ -34,6 +34,8 @@ def run(case):
                 raise RuntimeError(output.strip())
             rows.append(output.splitlines()[-1])
         prefix = "casualty " if fixture else f"{code} {count} 90 "
+        if fixture == "--closing":
+            prefix = f"closing {count} 50 2"
         if len(set(rows)) != 1 or not rows[0].startswith(prefix):
             raise RuntimeError(str(rows))
         return True, f"{fixture or code} {count} passed"
@@ -59,6 +61,8 @@ def main():
              for code in codes for count in range(2, 5)]
     cases.extend((args.program.resolve(), args.game.resolve(), "BH00", 2, rule)
                  for rule in ("--casualty-off", "--casualty-on"))
+    cases.extend((args.program.resolve(), args.game.resolve(), "BH00", count, "--closing")
+                 for count in range(2, 5))
     passed = 0
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
         for ok, text in pool.map(run, cases):
