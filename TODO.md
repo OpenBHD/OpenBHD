@@ -12,7 +12,7 @@ The reference is the 32-bit game with Team Sabre installed. Compare the default 
 | Native co-op automated completions by roster size | 24 of 81 | 29.6% |
 | Campaign Co-op start markers read | 109 of 109 | 100.0% |
 | Opening checkpoints exchanged between Linux x64 and Windows x64 under Wine | 28 of 28 | 100.0% |
-| BMS rules accepted | 2,855 of 3,197 | 89.3% |
+| BMS rules accepted | 2,858 of 3,197 | 89.4% |
 | WAC blocks enabled | 1,382 of 1,397 | 98.9% |
 | Campaign missions completed by the automated player | 8 of 27 | 29.6% |
 | Full campaign missions verified against retail from start to finish | 0 of 27 | 0.0% |
@@ -26,7 +26,7 @@ BMS coverage measures the share of nonempty event rules accepted at load time. A
 | ID | Mission | BMS accepted | BMS skipped | WAC disabled | Next check |
 | --- | --- | ---: | ---: | ---: | --- |
 | BH00 | Weapons Range South | 85.0% | 3 | 0 | Walk across each boundary and return before each warning. Check the save count after leaving. |
-| BH01 | Marka Breakdown | 92.0% | 13 | 0 | Check event 115, the first casualty and event 35 in the ambush. |
+| BH01 | Marka Breakdown | 92.6% | 12 | 0 | Check event 115, the first casualty and event 35 in the ambush. |
 | BH02 | Bandit's Crossing | 93.8% | 11 | 0 | Check group 59 after its last marker and the truck turn after tick 5592. |
 | BH03 | River Raid | 73.5% | 39 | 1 | Trace each boat and passenger order through dismount and extraction. |
 | BH04 | Gasoline Alley | 100.0% | 0 | 0 | Compare the convoy damage, rear boarding and unlock timing with retail. |
@@ -49,7 +49,7 @@ BMS coverage measures the share of nonempty event rules accepted at load time. A
 | TS05 | Island Villa Assault | 73.5% | 13 | 2 | Check the landing order, release from the minigun and rear ramp exit. |
 | TS06 | Kharq Island Infiltration | 100.0% | 0 | 0 | Compare squad survival at 10 and 20 Hz on the final approach. Check the reinforcement flights against retail. |
 | TS07 | Kharq Island Oil Terminal | 72.4% | 34 | 0 | Trace the first rejected orders and check the terminal approach. |
-| TS08 | Doroud Oil Drilling Platform | 85.5% | 19 | 0 | Destroy all launchers and depart without disabling enemy sight. |
+| TS08 | Doroud Oil Drilling Platform | 87.0% | 17 | 0 | Destroy all launchers and depart without disabling enemy sight. |
 | TS09 | Coastal Pipeline Pump Station | 83.7% | 16 | 0 | Check pump station objective order, demolition and retreat. |
 | TS10 | Gachsaran Oil Field | 90.9% | 12 | 0 | Compare convoy speeds and waypoint visits through the last stop. |
 | TS11 | Rebel Mountain Stronghold | 73.3% | 23 | 0 | Check the gunship route, targeting and final stronghold objectives. |

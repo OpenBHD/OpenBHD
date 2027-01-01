@@ -1477,3 +1477,11 @@ Linux x64 and Windows x64 under Wine both credited the convoy at tick 1138, dism
 The BH04 matrix passed 14 sessions on Linux x64, including three complete Campaign Co-op matches on loopback TCP. The first four-player route stuck at the corner near (-415, 437). The wider exit needs a turn at (-417, 435.4). A passenger who stopped to shoot fell behind at tick 1409. Suppressing that pause when trailing the lead by 1.5 metres kept the group together.
 
 The host earned convoy credit at tick 1138. All nine processes reported a blue win at tick 3420 with six objectives and truck 4564. Final health was 28 and 64 for two players, 46, 82 and 100 for three, and 46, 100, 100 and 82 for four. The automation can overlap players on foot. The truck seats were distinct. These tests cover matching native builds only.
+
+## Marka Breakdown civilian response
+
+MED 2.06b calls group AI field 21 Coward. BH01 event 109 sends it to civilian group 21 after a hit from Blue Players. The event test injects one contact with SSN 2434 and checks the dialogue, group flag, red alert and reset. Enemy and vehicle groups remain unsupported.
+
+Run `python3 -B native/probe_civilian.py "$game" "$new_directory"` and use the loose files in a disposable combined 1.4.0.20 installation. From left to right the four actors have blind and Coward enabled, blind only, Coward only, or neither. Save before and after firing above them. At tick 551 all four still faced 180 degrees. After the shot only the third actor ducked and turned, reaching 190.88 degrees at tick 1098. At tick 1959 its heading was 194.63 degrees. Both script latches matched the native replay in all three saves.
+
+Native uses the installed cower animation for nearby shots. The 20 metre radius and three second duration are estimates. The turn and small displacement remain unverified in native. Event, WAC and character tests passed on Linux x64 and Windows x64 under Wine. The script logs matched across all 28 maps.

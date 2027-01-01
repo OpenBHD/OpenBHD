@@ -175,6 +175,7 @@ bool Scene::fire(const Terrain &t, const Player &p, double pitch) {
         return false;
     d.fired = d.elapsed;
     ++d.shots;
+    d.people.gunshot(d.routes.objects, d.events.life, p, d.elapsed);
     d.kick = .09;
     if (d.current == d.local)
         d.effects.fire(d.elapsed);

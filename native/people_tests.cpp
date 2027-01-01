@@ -234,10 +234,57 @@ static void checkRopes(const std::filesystem::path &root) {
     std::cout << total << " rope passengers checked\n";
 }
 
+static void checkCivilianResponse(const std::filesystem::path &root) {
+    Mission m;
+    m.objects.resize(4);
+    for (int i = 0; i < 4; ++i) {
+        auto &o = m.objects[i];
+        o.id = i + 1;
+        o.group = i + 21;
+        o.type = 1660;
+        o.team = 0;
+        o.attributes = i < 2;
+        o.y = 9;
+    }
+    Record order{0, 3, 21, 21, 1, -1, -1, 0};
+    m.events.push_back({{}, {order}});
+    World w;
+    People people;
+    Combat combat(m);
+    Lifecycle life(m);
+    Player p(m.start);
+    people.load(root, m, Terrain{}, w, combat);
+    assert(people.size() == 4);
+    assert(life.apply(order));
+    order[3] = 23;
+    assert(life.apply(order));
+    auto step = [&](double now) { people.step(w, m.objects, p, now, life, combat); };
+    step(0);
+    auto idle = w.objects[2].mesh;
+    auto blind = w.objects[0].mesh;
+    auto control = w.objects[3].mesh;
+    p.y = 100;
+    people.gunshot(m.objects, life, p, 0);
+    step(.1);
+    assert(w.objects[2].mesh == idle);
+    p.y = 0;
+    people.gunshot(m.objects, life, p, .1);
+    step(.5);
+    assert(w.objects[2].mesh != idle && w.objects[0].mesh == blind && w.objects[3].mesh == control);
+    step(3.2);
+    assert(w.objects[2].mesh == idle);
+    people.gunshot(m.objects, life, p, 3.2);
+    order[4] = 0;
+    assert(life.apply(order));
+    step(3.3);
+    assert(w.objects[2].mesh == idle);
+}
+
 int main(int argc, char **argv) {
     if (argc < 2)
         return 0;
     std::filesystem::path root = argv[1];
+    checkCivilianResponse(root);
     checkBenchCrew(root);
     checkRopes(root);
     Mission m;

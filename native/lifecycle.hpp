@@ -33,6 +33,7 @@ class Lifecycle {
         int accuracy = -1, attackDistance = -1, team = 0, target = 0;
         int targetGroup = 0, group = 0;
         bool exclusive = false, directOrder = false;
+        bool coward = false;
         int structureHealth = -1, firingAngle = 0;
         int type = 0;
         bool gunship = false, firing = false, land = false;
@@ -244,6 +245,16 @@ class Lifecycle {
             return !a[2] && a[4] >= 0 && a[4] <= 2;
         if (a[1] != 3 && a[1] != 21)
             return false;
+        // MED 2.06b labels field 21 Coward. Only the noncombatant
+        // response has been tested. Keep armed enemy orders pending.
+        if (a[1] == 3 && a[2] == 21) {
+            const auto &members = groups.at(a[3]);
+            return (a[4] == 0 || a[4] == 1) && !members.empty() &&
+                   std::all_of(members.begin(), members.end(), [&](int id) {
+                       const auto &u = units.at(id);
+                       return !u.team && u.type != 1550 && !actorModel(u.type).empty();
+                   });
+        }
         // BH04 group 6 addresses the AH-6 at route 4 point 11.
         // Only accept a group order when every recipient has these guns.
         if (a[1] == 3 && (a[2] == 45 || a[2] == 46)) {
@@ -316,6 +327,8 @@ class Lifecycle {
                 u.exclusive = (a[1] == 45 || a[1] == 49) && a[4] != 0;
             } else if (a[2] == 2)
                 u.guarding = a[4];
+            else if (a[2] == 21)
+                u.coward = a[4] != 0;
             else if (a[2] == 45)
                 u.firing = (u.gunship || u.type == 6305 || u.type == 1697) && a[4];
             else if (a[2] == 46)

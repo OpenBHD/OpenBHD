@@ -710,6 +710,18 @@ static void contacts() {
 static void mixedCampaignOrders(const Mission &m) {
     Player player(m.start);
     if (m.code == "BH01") {
+        EventRuntime civilians(m);
+        assert(civilians.implemented[109]);
+        civilians.contact(EventRuntime::Contact::Hit, 10000, 2434);
+        civilians.step(.1, player);
+        assert(civilians.triggered[109]);
+        assert(civilians.life.find(2434)->coward && civilians.life.find(2430)->coward);
+        assert(civilians.life.find(2434)->alert == Lifecycle::Alert::Red);
+        assert(std::count(civilians.dialogueRequests.begin(), civilians.dialogueRequests.end(), 18));
+        assert(!civilians.life.apply({0, 3, 21, 21, 2, -1, -1, 0}));
+        assert(!civilians.life.apply({0, 3, 21, 6, 1, -1, -1, 0}));
+        assert(civilians.life.apply({0, 3, 21, 21, 0, -1, -1, 0}));
+        assert(!civilians.life.find(2434)->coward);
         // A casualty before truck 9 reaches the checkpoint fails goal two.
         for (bool arrived : {false, true}) {
             EventRuntime events(m);
