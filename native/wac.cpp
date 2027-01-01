@@ -1148,7 +1148,29 @@ bool WacRuntime::validatedEffects(const Mission &mission, const EventRuntime &in
                 }
                 if (current && c.op == "ss2ssn") {
                     int id = number(c.args[1]).value_or(-1);
-                    if (!initial.life.active(id) || !probe.code->subjects.count(id) ||
+                    if ((id != 10000 && (!initial.life.active(id) || !probe.code->subjects.count(id))) ||
+                        !probe.code->command(c, probe, scratch, player, nullptr))
+                        return false;
+                    continue;
+                }
+                // The escort health orders use constant SSNs and values.
+                // Run the same range and actor checks as the live command.
+                if (current && c.op == "ssnhp" && number(c.args[0]) && number(c.args[1])) {
+                    if (!probe.code->command(c, probe, scratch, player, nullptr))
+                        return false;
+                    continue;
+                }
+                // BH01 uses a BMS flag and a carrier check for both the
+                // jeep reminder and the penalty for leaving the helicopter.
+                if (current && branch == &b.yes && b.condition.size() == 2 &&
+                    b.no.empty() && b.yes.size() == 1 && b.condition[0].op == "eq" &&
+                    !b.condition[0].invert && b.condition[0].args[1] == "1" &&
+                    b.condition[1].op == "meride" && b.condition[1].join == "and") {
+                    auto gate = variable(b.condition[0].args[0]);
+                    bool lost = b.condition[1].invert && c.op == "killssn" && c.args[0] == "10000";
+                    bool signal = !b.condition[1].invert && c.op == "set" && c.args[1] == "1" &&
+                                  readers.count(variable(c.args[0]).value_or(-1));
+                    if (!gate || !writers.count(*gate) || (!lost && !signal) ||
                         !probe.code->command(c, probe, scratch, player, nullptr))
                         return false;
                     continue;

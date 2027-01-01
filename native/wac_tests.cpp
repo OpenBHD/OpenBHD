@@ -549,8 +549,29 @@ static void retailPassengers(const Mission &m) {
                    }) == 1);
     };
     if (m.code == "BH01") {
+        assert(e.implemented[108] && e.implemented[142]);
         w.step(100, p, e);
         health(1000, {4346, 2558, 2490});
+        e.variables[12] = 1;
+        p.carrier = 5;
+        w.step(1, p, e);
+        assert(e.variables.at(13) == 1 && !w.killPlayer);
+        e.variables[11] = 1;
+        p.carrier = 245;
+        w.step(1, p, e);
+        assert(!w.killPlayer);
+        p.carrier = 0;
+        w.step(1, p, e);
+        assert(w.killPlayer);
+        for (auto extra : {"if past 100 then\nssnhp 4346 10001\nendif",
+                           "if past 100 then\nssnhp 5 100\nendif",
+                           "if eq v11 1 and not meride 9999 then\nkillssn 10000\nendif",
+                           "if eq v11 1 and meride 245 then\nkillssn 10000\nendif",
+                           "if eq v12 1 and meride 5 then\nset v13 2\nendif"}) {
+            auto bad = m;
+            bad.script += "\n" + std::string(extra) + "\n";
+            assert(!EventRuntime(bad).implemented[108]);
+        }
     } else if (m.code == "BH02") {
         e.variables[99] = 1;
         w.step(0, p, e);

@@ -1485,3 +1485,9 @@ MED 2.06b calls group AI field 21 Coward. BH01 event 109 sends it to civilian gr
 Run `python3 -B native/probe_civilian.py "$game" "$new_directory"` and use the loose files in a disposable combined 1.4.0.20 installation. From left to right the four actors have blind and Coward enabled, blind only, Coward only, or neither. Save before and after firing above them. At tick 551 all four still faced 180 degrees. After the shot only the third actor ducked and turned, reaching 190.88 degrees at tick 1098. At tick 1959 its heading was 194.63 degrees. Both script latches matched the native replay in all three saves.
 
 Native uses the installed cower animation for nearby shots. The 20 metre radius and three second duration are estimates. The turn and small displacement remain unverified in native. Event, WAC and character tests passed on Linux x64 and Windows x64 under Wine. The script logs matched across all 28 maps.
+
+## Marka Breakdown script validation
+
+The unmodified BH01 script loaded all ten blocks but the outcome checks rejected the player sound, escort health orders and two conditional ride commands. The installed WAC test sets the ride inputs on a controlled player. At second 100 it checks all three escort health orders. At second 101 the jeep reminder must set variable 13. The penalty must spare a passenger aboard helicopter 245 and trigger after leaving it. WAC evaluates these conditions once per mission second.
+
+Invalid health, an unknown vehicle, a reversed penalty condition and a nonboolean ride signal must still block victory. Both x64 test builds produced matching BMS and WAC logs across 28 installed maps, with Windows run under Wine. Three empty BH01 waypoint listeners remain unavailable.
