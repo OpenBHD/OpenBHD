@@ -54,13 +54,16 @@ inline void valiantRescue(const std::filesystem::path &root, const Mission &m, c
     const auto &p = s.player;
     const auto &events = s.scene.missionEvents();
     int tick = 0;
+    int reloadBelow = 5;
+    double range = 160;
+    bool highAim = false;
     auto frame = [&](double heading, bool run) {
-        auto c = combatFrame(s, m.actorStart, heading, run, true, 160, &t);
+        auto c = combatFrame(s, m.actorStart, heading, run, true, range, &t, highAim);
         if (c.held)
             c.pressed = !s.rifle.cooldown;
         else
             c.pitch = 0;
-        if (!s.rifle.magazine || (!c.held && s.rifle.magazine < 5))
+        if (!s.rifle.magazine || (!c.held && s.rifle.magazine < reloadBelow))
             s.apply(t, s.input(Action::Reload));
         s.apply(t, c);
         ++tick;
@@ -134,7 +137,9 @@ inline void valiantRescue(const std::filesystem::path &root, const Mission &m, c
     // Collect ammunition before crossing the reinforcement route.
     assert(events.triggered.at(68) && s.rifle.reserve > 250);
     walk({{642.83, -2269.67}, {629.17, -2271.67}, {630.17, -2331.33}, {632.17, -2333.33},
-          {632.83, -2346.33}, {631.83, -2346.67}, {627.33, -2347},
+          {632.83, -2346.33}});
+    defend(8);
+    walk({{631.83, -2346.67}, {627.33, -2347},
           {611.17, -2346.17}, {607.33, -2343.17}, {607, -2332}, {604.83, -2330.17},
           {603, -2312.33}, {604.83, -2330.17}, {607, -2332}, {607, -2343.33},
           {603.5, -2371.17}, {599.67, -2384.83}, {599.5, -2385.17}, {598.67, -2386},
@@ -145,7 +150,23 @@ inline void valiantRescue(const std::filesystem::path &root, const Mission &m, c
     assert(events.triggered.at(86) && events.completed.at(2) && events.variables.at(99) == 3);
     rescued(122);
     assert(events.triggered.at(87) && events.triggered.at(88));
+    const int third = tick;
+
+    // Reload behind cover before turning into the street below the rooftops.
+    walk({{586, -2386.33}, {581.67, -2386.33}, {581.5, -2386.17}, {581, -2384.5},
+          {580.83, -2384.33}, {579, -2384.33}, {565.17, -2398.33}});
+    reloadBelow = 11;
+    walk({{565.17, -2408.5}, {564.17, -2409.33}, {563.67, -2409.5}});
+    highAim = true;
+    walk({{552.17, -2409.67}, {551.17, -2410.67}, {549.5, -2410.67}, {548.5, -2409.67},
+          {545.5, -2409.83}, {542.83, -2411}, {533, -2364.83}, {530.17, -2342.5},
+          {530, -2342.33}, {526.33, -2342.33}, {521.17, -2335.17}, {521, -2334}});
+    assert(events.triggered.at(89) && events.triggered.at(96) && events.triggered.at(97));
+    range = 25;
+    walk({{518, -2309}, {518, -2299}, {523, -2299}, {528.5, -2298.5}, {529.45, -2295.5}});
+    assert(events.triggered.at(102) && events.triggered.at(104) && !events.latched(105));
+    assert(events.life.alive(119) && events.variables.at(99) == 3);
     std::cout << "BH17 first stop " << first << " upstairs " << upstairs << " third rescue "
-              << tick << " health " << p.health << std::endl;
+              << third << " alley " << tick << " health " << p.health << std::endl;
 }
 } // namespace bhd::qa

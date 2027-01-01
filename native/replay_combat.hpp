@@ -23,12 +23,17 @@ inline bool clearShot(const World &world, size_t target, Vertex eye, Vertex ray,
 
 // Probe the visible body at several heights. A clear line above a crouched
 // soldier or through a gap in cover does not mean the shot will hit.
-inline bool exposedBody(const World &world, size_t index, Vertex eye, Vertex &aim, double feet) {
+inline bool exposedBody(const World &world, size_t index, Vertex eye, Vertex &aim, double feet,
+                        bool highAim = false) {
     for (const auto &obj : world.objects) {
         if (!obj.visible || size_t(obj.object) != index)
             continue;
         auto origin = obj.local(eye - obj.position);
-        for (double height : {1.23, 1.5, .98, .74, .4, .23}) {
+        constexpr double center[] = {1.23, 1.5, .98, .74, .4, .23};
+        constexpr double upper[] = {1.55, 1.45, 1.23, .98, .74, .4, .23};
+        const auto count = highAim ? std::size(upper) : std::size(center);
+        for (size_t i = 0; i < count; ++i) {
+            double height = highAim ? upper[i] : center[i];
             aim.z = feet + height;
             auto delta = aim - eye;
             if (dot(delta, delta) < .0001)
@@ -49,7 +54,7 @@ inline bool exposedBody(const World &world, size_t index, Vertex eye, Vertex &ai
 // Choose aim and movement together for the next 100 ms of gameplay.
 inline Control combatFrame(const Session &session, size_t actors, double heading, bool run,
                            bool checkBody = false, double range = 160.,
-                           const Terrain *terrain = nullptr) {
+                           const Terrain *terrain = nullptr, bool highAim = false) {
     const auto &s = session.scene;
     const auto &p = session.player;
     const auto &rifle = session.rifle;
@@ -76,10 +81,14 @@ inline Control combatFrame(const Session &session, size_t actors, double heading
         size_t i = candidate.second;
         auto &f = objects[i];
         Vertex eye{p.x, p.y, p.z + 1.68}, at{f.x, f.y, f.z + 1.25};
-        if (checkBody && !exposedBody(*s.world(), i, eye, at, f.z))
+        if (checkBody && !exposedBody(*s.world(), i, eye, at, f.z, highAim))
             continue;
         auto ray = at - eye;
         double length = std::sqrt(dot(ray, ray));
+        // At the foot of a building the closest rooftop target can be
+        // above the rifle's 45 degree elevation limit.
+        if (highAim && std::abs(ray.z) > std::hypot(ray.x, ray.y))
+            continue;
         if (length < .01)
             continue;
         ray = ray * (1. / length);

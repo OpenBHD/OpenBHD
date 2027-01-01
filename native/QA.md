@@ -1339,3 +1339,9 @@ At ticks 256 and 580 all 13 event states matched. A missing soldier failed both 
 Run the event suite with the combined installation. All BH17 rules must load. The test supplies the four rescue markers, the two extraction markers and the rescue count, then checks that event 119 waits three seconds before awarding victory. Withhold each marker separately, lower the count or set the previous outcome flag and the mission must stay open.
 
 The script check rejects delayed or conflicting speaker assignments, a missing listener for the final radio reply, a missing mortar area and an invalid speaker. It runs on a copy of the mission state. These tests cover the extraction conditions in isolation. The scene replay still needs to reach extraction in combat.
+
+## Valiant Soldiers fourth approach
+
+Run the scene test with the combined installation. A short pause at the ammunition crossing lets the squad approach the third rescue. After that pickup the player reloads behind cover and crosses the intersection. The test player checks the rifle elevation limit before aiming at the rooftops. In the alley it engages targets within 25 metres.
+
+The final checkpoint is outside the generator house. Event 89 must have released the escort after the radio reply, event 96 must have started the reinforcements and the player must have reached area 13. Soldier 119 is still inside. The fourth rescue must remain pending.
