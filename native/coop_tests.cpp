@@ -121,10 +121,14 @@ static void closingTest(Match &game, const Terrain &terrain) {
     const auto &events = session.scene.missionEvents();
     const auto start = session.player;
     const int rounds = session.rifle.magazine;
+    // The first batch runs at retail ticks 80 and 272. At 10 Hz the
+    // first frames at or after those boundaries are frames 13 and 44.
+    const unsigned victory = game.map.batchedStartup ? 13 : 10;
+    const unsigned credit = game.map.batchedStartup ? 44 : 40;
     auto limit = std::chrono::steady_clock::now() + std::chrono::seconds(30);
     while (game.tick < 50) {
         Input input;
-        if (game.tick >= 10) {
+        if (game.tick >= victory) {
             input.held = true;
             input.f = 1;
             input.heading = 75;
@@ -136,10 +140,10 @@ static void closingTest(Match &game, const Terrain &terrain) {
             dt = 0;
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
-        require((events.result == EventRuntime::Result::BlueWin) == (game.tick >= 10),
+        require((events.result == EventRuntime::Result::BlueWin) == (game.tick >= victory),
                 "Unexpected victory time");
-        require(events.completed[4] == (game.tick >= 40), "Incorrect final objective time");
-        require(events.fired == size_t(game.tick >= 10) + size_t(game.tick >= 40),
+        require(events.completed[4] == (game.tick >= credit), "Incorrect final objective time");
+        require(events.fired == size_t(game.tick >= victory) + size_t(game.tick >= credit),
                 "Unexpected closing event count");
         require(!fired && session.rifle.magazine == rounds && session.player.x == start.x &&
                     session.player.y == start.y, "Gameplay continued during debrief");
@@ -156,7 +160,8 @@ int main(int argc, char **argv) try {
     for (int i = 3; i < argc; ++i) args.emplace_back(argv[i]);
     bool fixture = args.back() == "--casualty-on" || args.back() == "--casualty-off";
     bool enabled = args.back() == "--casualty-on";
-    bool closing = args.back() == "--closing";
+    bool legacy = args.back() == "--closing-legacy";
+    bool closing = legacy || args.back() == "--closing";
     if (fixture || closing) args.pop_back();
     if (host && enabled) args.emplace_back("--revive");
     Match game(root, host, args, true);
@@ -164,6 +169,8 @@ int main(int argc, char **argv) try {
     auto terrain = loadTerrain(root, game.map);
     if (closing) {
         constexpr int second = 64 * 65536;
+        require(game.map.batchedStartup, "Compiled co-op map lost its timer schedule");
+        game.map.batchedStartup = !legacy;
         game.map.script.clear();
         game.map.events = {{{}, {{0, 14, 0, 5, -1, -1, -1, 0}}, 0, 0, 4 * second},
                            {{}, {{0, 8, 0, -1, -1, -1, -1, 0}}, 0, 0, second}};

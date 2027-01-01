@@ -851,7 +851,7 @@ These checks cover initial placement. They do not establish retail camera alignm
 
 ### Delayed objective credits
 
-Run `sh native/coop_test.sh "$game" BH00` for a quick check. The three closing tests replace the range events with two timers that reproduce the Last Stand delay. Each peer checks victory at one second and objective five at four seconds. Movement and firing inputs must have no effect after victory. The clock runs once per shared frame regardless of player count.
+Run `sh native/coop_test.sh "$game" BH00` for a quick check. The closing tests replace the range events with two timers that reproduce the Last Stand delay. Each peer checks victory and objective five at frames 13 and 44 on the batched clock. The legacy run checks frames 10 and 40. Both use ten updates per second. Movement and firing inputs must have no effect after victory. The clock runs once per shared frame regardless of player count.
 
 Before the fix all three rosters missed the objective. Linux x64 and Windows x64 under Wine passed with two, three and four players after the change. These are timing tests. They do not count as campaign completions.
 
