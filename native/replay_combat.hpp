@@ -21,8 +21,34 @@ inline bool clearShot(const World &world, size_t target, Vertex eye, Vertex ray,
     return true;
 }
 
+// Probe the visible body at several heights. A clear line above a crouched
+// soldier or through a gap in cover does not mean the shot will hit.
+inline bool exposedBody(const World &world, size_t index, Vertex eye, Vertex &aim, double feet) {
+    for (const auto &obj : world.objects) {
+        if (!obj.visible || size_t(obj.object) != index)
+            continue;
+        auto origin = obj.local(eye - obj.position);
+        for (double height : {1.23, 1.5, .98, .74, .4, .23}) {
+            aim.z = feet + height;
+            auto delta = aim - eye;
+            if (dot(delta, delta) < .0001)
+                continue;
+            auto ray = unitNormal(delta);
+            auto local = obj.local(ray);
+            double hit = 400;
+            for (const auto &tri : *obj.mesh)
+                hit = std::min(hit, intersect(origin, local, tri));
+            if (hit < 400 && clearShot(world, index, eye, ray, hit))
+                return true;
+        }
+        break;
+    }
+    return false;
+}
+
 // Choose aim and movement together for the next 100 ms of gameplay.
-inline Control combatFrame(const Session &session, size_t actors, double heading, bool run) {
+inline Control combatFrame(const Session &session, size_t actors, double heading, bool run,
+                           bool checkBody = false) {
     const auto &s = session.scene;
     const auto &p = session.player;
     const auto &rifle = session.rifle;
@@ -41,7 +67,7 @@ inline Control combatFrame(const Session &session, size_t actors, double heading
         if (f.team != 2 || !s.missionEvents().life.alive(f.id))
             continue;
         double dist = std::hypot(f.x - p.x, f.y - p.y);
-        if (dist < 90)
+        if (dist < (checkBody ? 160 : 90))
             candidates.emplace_back(dist - (f.type == 1698 ? 30 : 0), i);
     }
     std::sort(candidates.begin(), candidates.end());
@@ -49,12 +75,14 @@ inline Control combatFrame(const Session &session, size_t actors, double heading
         size_t i = candidate.second;
         auto &f = objects[i];
         Vertex eye{p.x, p.y, p.z + 1.68}, at{f.x, f.y, f.z + 1.25};
+        if (checkBody && !exposedBody(*s.world(), i, eye, at, f.z))
+            continue;
         auto ray = at - eye;
         double length = std::sqrt(dot(ray, ray));
         if (length < .01)
             continue;
         ray = ray * (1. / length);
-        if (!clearShot(*s.world(), i, eye, ray, length))
+        if (!checkBody && !clearShot(*s.world(), i, eye, ray, length))
             continue;
         double yaw = std::atan2(ray.x, ray.y) * degrees;
         if (run) {

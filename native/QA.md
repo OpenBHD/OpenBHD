@@ -901,10 +901,12 @@ the earlier engine deeafb6 and renderer 7c319ff byte for byte on BH00 and
 TS10. These checks use stationary opening views without HUD or presentation
 filter. They do not measure sustained frame rate or retail accuracy.
 
-## Last Stand street exit
+## Last Stand solo completion
 
-Run `sh native/test.sh "$game"` with Black Hawk Down 1.4.0.20 and Team Sabre installed. The BH18 street test starts at the original player spawn and feeds 100 ms frames to the same session used for gameplay. It checks events 12 and 13, objective one and the appearance of objective two. No actors, weapons, damage or mission flags are changed.
+Run `sh native/test.sh "$game"` with Black Hawk Down 1.4.0.20 and Team Sabre installed. The BH18 replay starts in the damaged building with the campaign loadout. It uses 100 ms frames and ordinary player controls. Enemies, damage, collision and mission rules stay active. The separate demolition fixture still changes the setup and does not count toward completion.
 
-On Linux the player fired 23 shots and reached the first objective at tick 162 with 100 health. A separate run without firing ended in death at tick 121. The next direct route toward the street stalled near (2339.43, 2243.29). Check the path around the corner before extending the replay. The mortar and extraction tests still use controlled setups. This run earns no campaign completion credit.
+The route follows the east street after the first objective removes the obstruction. The player resupplies at crate 4428, crosses the northern road, clears the mortar crew and plants a satchel. The test checks both tubes, the convoy, the pickup volume and all five objectives. At the pickup point the player goes prone and waits. Event 33 posts the fifth objective three seconds after event 37 grants victory.
+
+On Linux x64 and Windows x64 under Wine the focused replay finished at tick 2,688 with 10 health, 492 firing frames and one round left. This checks the simulation. The Linux and LAN closing clocks are tracked in [issue 10](https://github.com/OpenBHD/OpenBHD/issues/10). A full retail comparison is still open.
 
 Run `python3 native/coop_mile.py "$game"` to check the shared combat controls against the full BH19 escort. Each client must report the same final objectives, vehicles, player state and event list.
