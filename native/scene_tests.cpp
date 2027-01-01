@@ -15,6 +15,7 @@
 #include "harbor_finish.hpp"
 #include "arrest_replay.hpp"
 #include "alley_replay.hpp"
+#include "valiant_replay.hpp"
 #include "arrest_approach.hpp"
 #include "harbor_replay.hpp"
 #include "weapon.hpp"
@@ -962,6 +963,8 @@ int main(int argc, char **argv) {
             Rifle gun(test.primary);
             platformDemolition(platform, test, t, at, gun, [](auto &&...) {});
         }
+        if (code == "BH17")
+            qa::valiantRescue(root, m, t);
         if (code == "BH18") {
             qa::lastStand(root, m, t);
             mortarOpening(root, m, t);

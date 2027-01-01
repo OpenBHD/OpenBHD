@@ -1281,3 +1281,9 @@ Linux and Windows x64 under Wine produced matching event, combat and lifecycle r
 Run the route and checkpoint tests with Team Sabre installed. In TS06 the route test enters area 40, checks the three patrol routes and speeds, then destroys boat 314. Boat 1808 must leave for waypoint 4 on list 4 while the destroyed hull stops. Area 20 dispatches three more boats at 75, 45 and 75 km/h. The test checks the commanded speeds and the lead hull's water height. Retail turn timing and crew behavior still need comparison.
 
 The checkpoint fixture saves and restores both generations of the patrol boat rules twice. A restore must match the recorded state before it can replace the session. Linux and Windows x64 under Wine produced identical route, event and lifecycle reports across the installed missions.
+
+## Valiant Soldiers approach
+
+The BH17 scene test starts at spawn, follows the southern street and fights through to area 6. It checks the first rescue, delayed orders, variable 99 and soldier 125 joining the squad. Linux and Windows x64 under Wine reached the first stop at tick 293. Both had 46 health at tick 453.
+
+A separate attempt to reach the upstairs pickup in area 5 ended at (738.3, -2204.6) on tick 922. The controlled zone test still covers the remaining pickups and extraction. Neither run counts as a mission finish.
