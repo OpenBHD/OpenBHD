@@ -4,6 +4,8 @@ Start with an installed copy of Black Hawk Down. In a downloaded build use Edito
 
 On first launch, select a lesson and click **Start lesson**. Follow the highlighted controls at your own pace. Pause at any time and resume under **Help > Tutorials**. The lessons show instructions and leave all edits to you. Save any work you want to keep. MCP sessions skip the welcome window.
 
+Drag a title bar to move a window. In larger tools, double-click the title bar to maximize or restore it. Minimize Scene tools to work in the viewport without losing the selection. Double-click the collapsed title bar to bring the panel back.
+
 ## Create a two-player patrol
 
 1. Choose **File > New**. Select BH01 as the base and enter a title. You get an empty copy of the terrain with a starting point. Choose **File > Open** instead to retain the campaign objects and scripts.

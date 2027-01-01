@@ -82,6 +82,17 @@ def run(root, output):
             js("document.querySelector('dialog.sound [data-save]').click()")
             wait("document.querySelector('dialog.sound select').value==='radio.wav'")
             capture("Sound")
+            js("""
+                const d=document.querySelector('dialog.sound')
+                window.oldWidth=d.offsetWidth
+                window.oldHeight=d.querySelector('canvas').offsetHeight
+                d.querySelector('[data-size=maximize]').click()
+            """)
+            wait("document.querySelector('dialog.sound').offsetWidth===innerWidth && document.querySelector('dialog.sound canvas').offsetHeight>oldHeight")
+            capture("SoundMaximized")
+            js("document.querySelector('dialog.sound [data-size=restore]').click()")
+            wait("document.querySelector('dialog.sound').offsetWidth===oldWidth && document.querySelector('dialog.sound canvas').offsetHeight===oldHeight")
+            assert js("return document.querySelector('dialog.sound select').value==='radio.wav'")
             js("document.querySelector('dialog h2 .window-close').click()")
             print('Map, dual cameras, bookmarks, layout, separate windows and sound dialog passed.')
 

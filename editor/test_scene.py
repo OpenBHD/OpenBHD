@@ -41,6 +41,12 @@ def run(root, output):
             menu("Scene", "Scene tools")
             wait("!!document.querySelector('#scene-tools [name=item] option')")
 
+            js("document.querySelector('#scene-tools [data-size=minimize]').click()")
+            assert js("return document.querySelector('#scene-body').hidden && document.querySelector('#scene-guides').hidden")
+            js("document.querySelector('#tools #focus').click()")
+            js("document.querySelector('#scene-tools h2').dispatchEvent(new MouseEvent('dblclick'))")
+            assert js("return !document.querySelector('#scene-body').hidden && !document.querySelector('#scene-guides').hidden")
+
             def action(key):
                 js("document.querySelector('#scene-tools [data-action='+arguments[0]+']').click()", key)
 

@@ -1,4 +1,4 @@
-import {closeButton} from './titlebar.js'
+import {closeButton, sizeButton} from './titlebar.js'
 // Selections are revision-local row numbers. Retail missions can reuse SSNs.
 const rad=Math.PI/180
 
@@ -21,7 +21,11 @@ export function samples(points,spacing){
 
 export async function sceneEdit({view,get,change,api,select,make,snap}){
  const existing=document.getElementById('scene-tools')
- if(existing){existing.focus();return}
+ if(existing){
+  existing.querySelector('[data-size=restore]')?.click()
+  existing.focus()
+  return
+ }
  const panel=make('section'),overlay=view.overlay,canvas=make('canvas')
  panel.id='scene-tools';panel.tabIndex=-1
  panel.innerHTML=`
@@ -73,9 +77,21 @@ export async function sceneEdit({view,get,change,api,select,make,snap}){
   abort.abort();view.onDraw=previous;canvas.remove();panel.remove()
  }
  const title=el('h2')
+ const body=el('.scene-body')
+ const minimize=sizeButton(title,'Minimize',hidden=>{
+  body.hidden=canvas.hidden=hidden
+  if(hidden)drag=null
+  else{
+   const box=panel.getBoundingClientRect()
+   if(box.bottom>innerHeight)panel.style.top=Math.max(0,innerHeight-box.height)+'px'
+   paint()
+  }
+ })
+ minimize.setAttribute('aria-controls','scene-body')
+ body.id='scene-body'
  title.append(closeButton(close,'Close scene tools'))
  title.onpointerdown=e=>{
-  if(e.target!==title)return
+  if(e.target!==title||e.button)return
   const box=panel.getBoundingClientRect()
   title.setPointerCapture(e.pointerId)
   title.onpointermove=m=>{
@@ -150,6 +166,7 @@ export async function sceneEdit({view,get,change,api,select,make,snap}){
   return n
  }
  function paint(){
+  if(body.hidden)return
   if(canvas.width!==overlay.width||canvas.height!==overlay.height){
    canvas.width=overlay.width;canvas.height=overlay.height
   }
@@ -264,7 +281,7 @@ export async function sceneEdit({view,get,change,api,select,make,snap}){
  }
  function cancel(){drag=null;paint()}
  listen(overlay,'pointerdown',e=>{
-  if(e.button!==0||drag)return
+  if(body.hidden||e.button!==0||drag)return
   e.stopImmediatePropagation()
   if(pending)return
   const hit=ground(e)
@@ -314,16 +331,16 @@ export async function sceneEdit({view,get,change,api,select,make,snap}){
   showSelection()
  })
  listen(overlay,'pointercancel',cancel)
- listen(overlay,'dblclick',e=>e.stopImmediatePropagation())
+ listen(overlay,'dblclick',e=>{if(!body.hidden)e.stopImmediatePropagation()})
  listen(window,'keydown',e=>{
-  if(document.querySelector('dialog[open]')||e.key!=='Escape')return
+  if(body.hidden||document.querySelector('dialog[open]')||e.key!=='Escape')return
   e.stopImmediatePropagation()
   if(drag)cancel()
   else if(f.mode.value!=='box')mode('box')
   else close()
  })
  listen(document,'click',e=>{
-  if(e.target.closest('#tools button,.tabs button,#actions button,nav .pop button')&&!pending)close()
+  if(!body.hidden&&e.target.closest('#tools button,.tabs button,#actions button,nav .pop button')&&!pending)close()
  })
  hint();treeList();options()
  try{

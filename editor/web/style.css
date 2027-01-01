@@ -58,7 +58,8 @@ nav .pop{position:absolute;top:var(--menu-height);max-height:calc(100vh - var(--
 #tools #rotate,#tools #redo,#tools #undo{color:#006442}
 #tools #select svg{fill:white;color:black}
 #tools #play svg{fill:#008000;color:#004800}
-#pos{min-width:19em;font-variant-numeric:tabular-nums;padding:4px 7px;box-shadow:inset 1px 1px #777,inset -1px -1px var(--light);font-weight:bold;white-space:pre}
+#tools #slot,#pos{height:max(24px,1.85em)}
+#pos{display:flex;align-items:center;min-width:19em;font-variant-numeric:tabular-nums;padding:4px 7px;box-shadow:inset 1px 1px #777,inset -1px -1px var(--light);font-weight:bold;white-space:pre}
 #slot{min-width:70px}
 main{min-height:0;display:grid;grid-template-columns:max(211px,16.5em) minmax(0,1fr);gap:5px;padding:0 6px}
 main.full{grid-template-columns:1fr}
@@ -66,11 +67,19 @@ main.full aside{display:none}
 aside{min-height:0;display:flex;flex-direction:column;overflow:auto}
 fieldset{min-width:0;margin:0 1px 4px;padding:3px 6px 6px;border:2px groove var(--rule)}
 legend{font-weight:bold;padding:0 4px;background:var(--face)}
-#gridbox label,#showbox label{display:flex;align-items:center;line-height:max(16px,1.25em)}
-.gridLine{justify-content:space-between;height:max(20px,1.6em)}
-.gridLine select{height:max(19px,1.5em);width:71px;padding:2px}
-.gridLine button{height:17px;width:24px;padding:0}
-#showbox{display:grid;grid-template-columns:1fr 1fr;column-gap:4px}
+/* Keep the grid spacing controls and snap list on the same right edge. */
+#gridbox .gridLine{display:grid;grid-template-columns:minmax(0,1fr) auto 2em 2em;gap:3px;min-height:max(22px,1.85em)}
+.gridLine span{padding-right:4px;font-variant-numeric:tabular-nums}
+.gridLine button{padding:0;width:100%;height:max(19px,1.55em)}
+.gridLine #snap{grid-column:2/-1;width:6em;justify-self:end}
+.gridLine label:only-child{grid-column:1/-1}
+#gridbox,#showbox{padding-inline:7px}
+:root[data-font="16"] :is(#gridbox,#showbox){padding-inline:4px}
+:root[data-font="16"] :is(#gridbox,#showbox) input[type=checkbox]{margin-right:3px}
+#showbox{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:1px 4px}
+#showbox label,#gridbox label{display:flex;align-items:center;min-width:0;line-height:1.35}
+.gridLine select{height:max(19px,1.5em);padding:2px}
+#actions button,.tabs button{padding-inline:4px}
 .tabs{align-items:flex-end;padding-top:3px}
 .tabs button{font-weight:bold;height:max(22px,1.8em);flex:1;border-radius:3px 3px 0 0;box-shadow:inset 1px 1px var(--light),inset -1px 0 #444,inset -2px 0 #888}
 .tabs button.active{height:max(25px,1.9em);background:var(--face);border-bottom:0;position:relative;top:1px}
@@ -83,7 +92,7 @@ legend{font-weight:bold;padding:0 4px;background:var(--face)}
 #properties label{display:grid;grid-template-columns:48% 52%;height:max(20px,1.6em);border-bottom:1px solid var(--rule);line-height:max(19px,1.5em);padding-left:4px}
 #properties label:focus-within{background:var(--accent);color:white}
 #properties input{font:var(--font) Tahoma,Arial,sans-serif;box-shadow:none;border-left:1px solid var(--rule);height:max(19px,1.5em);padding:1px 4px}
-#actions{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding-top:6px}
+#actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;padding-top:6px}
 #inventory section{display:grid;gap:3px}
 #count,#hint{padding:4px 0}
 .row{width:100%;background:var(--field);box-shadow:none;height:max(19px,1.5em);justify-content:flex-start;padding:0 4px;gap:5px}
@@ -120,7 +129,7 @@ dialog.trace pre{max-height:24vh;background:var(--field);padding:6px;box-shadow:
 :root[data-theme=dark] #tools #save svg{fill:#8494cc;color:#cedaff}
 :root[data-theme=dark] .row.start svg{color:#8bd78c}
 :root[data-theme=dark] fieldset{border-color:var(--light)}
-#tools{scrollbar-width:thin}
+#tools{scrollbar-width:thin;container-type:inline-size}
 #properties label:focus-within input{outline-offset:-2px}
 #status{white-space:pre;text-overflow:ellipsis}
 .preferences{width:min(560px,95vw);max-height:93vh}
@@ -140,6 +149,9 @@ dialog.trace pre{max-height:24vh;background:var(--field);padding:6px;box-shadow:
  #tools i{margin:0 2px}
  #tools button.icon{width:24px}
  #pos{min-width:17.5em;padding:3px 5px}
+}
+@container (max-width:94em){
+ #tools :is(#plan,#focus,#events,#script,#check,#play) span{display:none}
 }
 @media(max-width:1250px){
  #tools :is(#plan,#focus,#events,#script,#check,#play) span{display:none}

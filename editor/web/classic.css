@@ -49,16 +49,40 @@
  input[type=range]:active::-moz-range-thumb{background:var(--pressed)}
 }
 
-/* Classic caption controls use the same raised face in both themes. */
-dialog h2,#sculpt>strong:first-child{
- display:flex;align-items:center;justify-content:space-between;gap:8px;
- overflow-wrap:anywhere
+/* Shared caption metrics keep buttons clear of the drag area. */
+dialog h2,#scene-tools h2,#sculpt>strong:first-child{
+ display:flex;align-items:center;justify-content:flex-start;gap:2px;
+ flex:none;min-height:max(23px,1.85em);padding:2px 3px 2px 6px;
+ overflow-wrap:anywhere;user-select:none
 }
-.records h2{flex:1;padding-right:0}
-#sculpt>strong:first-child{background:var(--title);color:white;padding:2px 4px}
-button.window-close,#auxBar button.window-close{
+dialog:not(.records)>h2{margin-bottom:9px}
+.records>.rec-bar:first-child{padding:0}
+.records h2{flex:1}
+#sculpt>strong:first-child{background:var(--title);color:white}
+button.caption-button,#auxBar button.caption-button{
  flex:none;min-width:0;width:max(19px,1.5em);height:max(18px,1.4em);
  padding:0;margin:0;color:var(--ink);background:var(--face)
 }
-button.window-close::before{content:"×";font:bold max(16px,1.35em)/1 Arial,sans-serif}
-button.window-close:active::before{transform:translate(1px,1px)}
+.caption-button:first-of-type{margin-left:auto}
+button.caption-button:not(:disabled):active{padding:0}
+.caption-button:active::before{transform:translate(1px,1px)}
+.window-close::before{content:"×";font:bold max(16px,1.35em)/1 Arial,sans-serif}
+.caption-button[data-size]::before{content:"";box-sizing:border-box;width:10px;height:9px;border:1px solid;border-top-width:2px}
+.caption-button[data-size=minimize]::before{height:2px;width:8px;border:0;border-bottom:2px solid;margin:7px 3px 0 0}
+.caption-button[data-size=restore]::before{
+ width:8px;height:7px;background:var(--face);margin:3px 3px 0 0;
+ box-shadow:3px -3px 0 -1px var(--face),3px -3px currentColor
+}
+dialog.maximized{
+ position:fixed;inset:0!important;margin:0!important;
+ width:100%!important;height:100%;max-width:none;max-height:none;overflow:auto
+}
+dialog.maximized h2{cursor:default}
+dialog.maximized:not(.records)>h2{position:sticky;top:-9px;z-index:2}
+dialog.maximized:is(.assets,.animation,.textureLab,.sound){display:flex;flex-direction:column}
+.maximized>:is(.workspace,.panes,.sheet,.scope),.maximized .rec-form,.maximized .rec-body{flex:1 0 auto}
+.maximized .rec-form,.maximized .rec-body{flex-basis:0;min-height:0}
+.rec-script.maximized .rec-body{display:flex;flex-direction:column}
+.rec-script.maximized .rec-source{flex:1;min-height:10em;resize:none}
+.sound.maximized .scope{min-height:160px;flex-basis:0;position:relative}
+.sound.maximized .scope canvas{position:absolute;inset:2px;width:calc(100% - 4px);height:calc(100% - 4px)}

@@ -14,5 +14,5 @@
 .scene-row>*{flex:1}
 .scene-row strong{flex:2;white-space:nowrap}
 .scene-row :is(input,select){flex:3}
-.scene-grid{display:grid;grid-template-columns:1fr 1fr}
-.scene-grid label{display:grid;grid-template-columns:4.5em minmax(0,1fr);align-items:center}
+.scene-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}
+.scene-grid label{display:grid;grid-template-columns:4.5em minmax(0,1fr);align-items:center;gap:3px}

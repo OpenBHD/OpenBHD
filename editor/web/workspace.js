@@ -339,7 +339,9 @@ export function workspace({view,select,position,make}){
 document.addEventListener('pointerdown',e=>{
  const title=e.target.closest('dialog h2')
  if(!title||e.button||e.target.closest('button,input,select'))return
- const dialog=title.closest('dialog'),box=dialog.getBoundingClientRect()
+ const dialog=title.closest('dialog')
+ if(dialog.classList.contains('maximized'))return
+ const box=dialog.getBoundingClientRect()
  const dx=e.clientX-box.x,dy=e.clientY-box.y
  title.setPointerCapture(e.pointerId)
  title.onpointermove=event=>{

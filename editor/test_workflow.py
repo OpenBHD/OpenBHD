@@ -100,6 +100,11 @@ def run(game, output):
                 const field=dialog.querySelector('textarea')
                 field.value='; Patrol'
                 field.dispatchEvent(new Event('input',{bubbles:true}))
+                const height=field.offsetHeight
+                dialog.querySelector('[data-size=maximize]').click()
+                if(field.offsetHeight<=height||dialog.offsetWidth!==innerWidth)return false
+                dialog.querySelector('h2').dispatchEvent(new MouseEvent('dblclick'))
+                if(field.offsetHeight!==height||dialog.classList.contains('maximized'))return false
                 const button=dialog.querySelector('h2 .window-close')
                 const box=button.getBoundingClientRect()
                 const title=button.parentElement.getBoundingClientRect()
