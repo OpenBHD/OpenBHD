@@ -1231,3 +1231,9 @@ The scene and LAN tests start event 46 immediately. They keep the original fligh
 The TS04 network matrix also runs the original insertion without changing any events. Each peer requests an exit every half second while aboard. The test requires the landing event first, waits for the last jump to finish and checks that everyone is alive, on the ground and at least 70 centimetres apart. Each process reports all exit ticks and final positions for comparison.
 
 Before the fix, the first two passengers landed less than a centimetre apart at all three roster sizes. At tick 1806 the second passenger selected the same patch of ground while the first was still in the air. The exit search now reserves each jump destination until touchdown and checks the player's current position afterward. The solo check uses the same 100 ms frames and runs the exit action after movement, one tick earlier than the network test.
+
+## Attempted Arrest demolition
+
+Run the installed scene tests with Team Sabre. The controlled test in `arrest_replay.hpp` removes the starting ride and blinds enemy actors. It places the player at the original wreck and bridge, plants each charge using the equipment controls and retreats before detonation. The wreck must trigger event 38 and credit objective seven. The west span must disappear while the protected east span remains. Repeat with the second charge on the east span and require both spans to survive.
+
+The centre planks of span 1429 sit around 25.4 metres above datum. Its origin is at 6.57 metres. Check the supporting triangle under a settled charge. A blast at the origin would test the riverbed instead. Deck contact and wreck durability are provisional until compared with retail. This fixture skips the village and keeps the two enemy groups alive, so it must leave objective five open.

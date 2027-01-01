@@ -92,6 +92,20 @@ inline void Scene::Data::burst(Player &p, const Terrain &t, Vertex center, int s
             !v.visible)
             continue;
         int damage = exposed(v.point({0, v.type == 1232 ? -1.2 : 1., 0}), v.object);
+        // A rope bridge has its origin down in the river. Test the
+        // actual deck beneath the settled pack, including the far end
+        // of a span. A charge on the bank must not hit a submerged pivot.
+        if (v.type == 6274) {
+            damage = 0;
+            if (satchel) {
+                auto local = v.local(point - v.position);
+                for (const auto &tri : *v.mesh)
+                    if (intersect(local, {0, -1, 0}, tri) < .15) {
+                        damage = Rockets::damage(0);
+                        break;
+                    }
+            }
+        }
         // One charge in the BH18 emplacement takes out both tubes,
         // including the one behind the internal barricade. Keep the
         // wider demolition radius separate from personnel damage.

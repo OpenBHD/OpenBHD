@@ -4,10 +4,11 @@
 #include <set>
 
 namespace bhd {
-// The radio mast, mortar, drug boat and launcher require explosive damage.
+// These structures, wrecks and boats require explosive damage.
 // Keep them distinct from the generator and small radio sets.
-inline bool demolitionTarget(int type, bool boats = true) {
-    return type == 1615 || type == 1868 || type == 6325 || (boats && type == 6283);
+inline bool demolitionTarget(int type, bool current = true) {
+    return type == 1615 || type == 1868 || type == 6325 ||
+           (current && (type == 6283 || type == 6274 || type == 6333));
 }
 
 // Attribute bits checked with one-hot bmsi_attributes in MED 2.06b,
@@ -197,7 +198,7 @@ class Lifecycle {
             return false;
         // MED 2.06b Accuracy and Attack Distance. TS08 uses 0%,
         // TS10 sets a zero range, TS03 event 9 sets 450 metres.
-        // TS04 groups include two null markers. The flag is separate
+        // TS04 groups include two bridge sections. The flag is separate
         // from automatic fire: both values allowed hits in the range.
         if (a[1] == 3 && a[2] == 45 && (a[4] == 0 || a[4] == 1)) {
             bool shooter = false;
