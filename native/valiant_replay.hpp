@@ -9,12 +9,6 @@ inline void valiantRescue(const std::filesystem::path &root, const Mission &m, c
     s.begin(root, m, t, false);
     const auto &p = s.player;
     const auto &events = s.scene.missionEvents();
-    // Approach from the south. The wall directly west of spawn blocks a straight run.
-    constexpr std::pair<double, double> approach[] = {
-        {902.67, -2390}, {902.67, -2418.5}, {902, -2419.17}, {899.67, -2419.33},
-        {891.17, -2419}, {871.17, -2417.17}, {866.5, -2411.17}, {860.83, -2407.83},
-        {859.17, -2407.83}, {855.67, -2401.83}, {855.33, -2395.17}, {846.83, -2387.5},
-        {845.83, -2382.67}, {845.5, -2370.5}, {844.17, -2368.83}, {842.17, -2368.83}};
     int tick = 0;
     auto frame = [&](double heading, bool run) {
         auto c = combatFrame(s, m.actorStart, heading, run, true, 160, &t);
@@ -27,18 +21,78 @@ inline void valiantRescue(const std::filesystem::path &root, const Mission &m, c
         s.apply(t, c);
         ++tick;
     };
-    for (auto [x, y] : approach) {
-        while (!s.ended() && tick < 400 && std::hypot(x - p.x, y - p.y) >= .8)
-            frame(std::atan2(x - p.x, y - p.y) * 57.2957795, true);
-        assert(!s.ended() && tick < 400);
-    }
+    auto walk = [&](std::initializer_list<std::pair<double, double>> route, double radius = .8) {
+        for (auto [x, y] : route) {
+            const int deadline = tick + 180;
+            while (!s.ended() && tick < deadline && std::hypot(x - p.x, y - p.y) >= radius)
+                frame(std::atan2(x - p.x, y - p.y) * 57.2957795, true);
+            assert(!s.ended() && tick < deadline);
+        }
+    };
+    auto defend = [&](int frames) {
+        for (int i = 0; i < frames && !s.ended(); ++i)
+            frame(p.heading, false);
+        assert(!s.ended());
+    };
+    auto rescued = [&](int id) {
+        const auto *soldier = events.life.find(id);
+        assert(soldier && !soldier->dead && soldier->group == 1 && soldier->team == 1);
+    };
+
+    // Stop at the southern intersection to clear the approach to area 6.
+    walk({{902.67, -2390}, {902.67, -2418.5}, {902, -2419.17}, {899.67, -2419.33},
+          {891.17, -2419}, {871.17, -2417.17}, {866.5, -2411.17}, {860.83, -2407.83}});
+    defend(30);
+    walk({{859.17, -2407.83}, {855.67, -2401.83}, {855.33, -2395.17}, {846.83, -2387.5},
+          {845.83, -2382.67}, {845.5, -2370.5}, {844.17, -2368.83}, {842.17, -2368.83}});
     assert(events.triggered.at(18) && events.completed.at(0) && !events.triggered.at(22));
-    const int rescue = tick;
-    for (int i = 0; i < 160 && !s.ended(); ++i)
-        frame(p.heading, false);
-    const auto *soldier = events.life.find(125);
-    assert(soldier && !soldier->dead && soldier->group == 1 && soldier->team == 1);
-    assert(!s.ended() && events.triggered.at(22) && events.variables.at(99) == 1);
-    std::cout << "BH17 first rescue tick " << rescue << " follow-up checked at " << tick << " health " << p.health << std::endl;
+    const int first = tick;
+    defend(160);
+    rescued(125);
+    assert(events.triggered.at(22) && events.variables.at(99) == 1);
+
+    // Cross the streets to the south entrance of the second building.
+    walk({{840.83, -2370.5}, {840.67, -2374}, {839.83, -2375.5}, {830.83, -2377.33},
+          {830.33, -2377.83}, {829, -2377.83}, {827.67, -2377.5}, {827.5, -2377.33},
+          {823.33, -2363.33}, {806.67, -2346.67}, {805.33, -2330.33}, {798.33, -2326.17},
+          {797.17, -2326}, {796.33, -2325.67}, {785.83, -2292.33}, {773.67, -2280.17},
+          {771.33, -2272.83}, {771.17, -2269.67}, {771.33, -2259.5}, {769.33, -2257.67},
+          {764.5, -2257.67}, {761.67, -2238.83}, {751, -2228.17}, {746.67, -2228.17},
+          {746.33, -2227.83}, {741.5, -2210.83}, {737.33, -2206.67}, {737.83, -2180.5},
+          {740.67, -2177.67}, {742.45, -2172}});
+    // The trigger is upstairs. Check the landing before taking the second flight.
+    assert(!events.latched(54) && p.z < 36);
+    walk({{745, -2172}, {745, -2175.6}}, .32);
+    assert(p.z > 37 && p.z < 38);
+    walk({{747, -2175.6}, {747, -2169}, {743.5, -2165}, {743.5, -2163.67}, {745.5, -2159.17}}, .32);
+    assert(p.z >= 40 && !events.triggered.at(54));
+    const int upstairs = tick;
+    defend(30);
+    assert(events.latched(54) && !events.triggered.at(54));
+    defend(130);
+    assert(events.triggered.at(54) && events.completed.at(1) && events.triggered.at(55));
+    assert(events.variables.at(99) == 2);
+    rescued(123);
+    rescued(124);
+
+    // Descend the same stairwell and approach the third rescue along the side street.
+    walk({{743.5, -2163.67}, {743.5, -2165}, {747, -2169}, {747, -2175.6},
+          {745, -2175.6}, {745, -2172}, {742.45, -2172}, {740.3, -2178}}, .32);
+    assert(p.z < 36);
+    walk({{710, -2206.33}, {709.5, -2206.33}, {709.17, -2206.83}, {709.17, -2207.33},
+          {694.67, -2243.5}, {694.67, -2281.33}, {694.17, -2284.33}, {692.83, -2286.5},
+          {666.5, -2303}, {645, -2330.17}, {638.17, -2336.5}, {632.83, -2345.67},
+          {632.83, -2346.33}, {632.67, -2346.5}, {631.83, -2346.67}, {627.33, -2347},
+          {611.17, -2346.17}, {607.33, -2343.17}, {607, -2332}, {604.83, -2330.17},
+          {603, -2312.33}, {604.83, -2330.17}, {607, -2332}, {607, -2343.33},
+          {603.5, -2371.17}, {599.67, -2384.83}, {599.5, -2385.17}, {598.67, -2386},
+          {597.83, -2386.33}, {596.5, -2386.67}, {593.5, -2386.5}, {591.33, -2384.33},
+          {589.17, -2384.33}, {588.67, -2385.17}, {588.67, -2386.17}, {588.5, -2386.33},
+          {585.5, -2386.33}});
+    defend(50);
+    assert(events.triggered.at(86) && events.completed.at(2) && events.variables.at(99) == 3);
+    rescued(122);
+    std::cout << "BH17 first stop " << first << " upstairs " << upstairs << " third rescue "
+              << tick << " health " << p.health << std::endl;
 }
 } // namespace bhd::qa

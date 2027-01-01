@@ -1284,6 +1284,8 @@ The checkpoint fixture saves and restores both generations of the patrol boat ru
 
 ## Valiant Soldiers approach
 
-The BH17 scene test starts at spawn, follows the southern street and fights through to area 6. It checks the first rescue, delayed orders, variable 99 and soldier 125 joining the squad. Linux and Windows x64 under Wine reached the first stop at tick 293. Both had 46 health at tick 453.
+Run the scene suite with the combined 1.4.0.20 installation. The BH17 replay uses normal movement, combat and reloads. A three second stop at the southern intersection replaces the approach that died at tick 922. The test checks the first rescue in area 6, both flights of the stairs to area 5, the delay before the second rescue and the descent to the third pickup in area 7.
 
-A separate attempt to reach the upstairs pickup in area 5 ended at (738.3, -2204.6) on tick 922. The controlled zone test still covers the remaining pickups and extraction. Neither run counts as a mission finish.
+Linux and Windows x64 under Wine reached the first stop at tick 318 and the upstairs room at tick 1,065. At tick 2,085 both had three completed objectives, 10 health and an empty rifle. Soldier 120 died during the Linux approach. Soldier 125 remained near the first pickup. Joining the squad does not prove a soldier reached extraction.
+
+The fourth pickup and extraction still use controlled zone visits in the group order test. Event 119 remains unavailable while the script has unresolved rules. This run does not count as a completion.
