@@ -47,7 +47,7 @@ BMS coverage measures the share of nonempty event rules accepted at load time. A
 | TS03 | Jungle Raid | 83.0% | 9 | 2 | Check the river turn at tick 2383, the landing and both disabled voice lines. |
 | TS04 | Attempted Arrest | 100.0% | 0 | 0 | Compare player separation, bridge crossing and pilot pickup with retail. |
 | TS05 | Island Villa Assault | 73.5% | 13 | 2 | Check the landing order, release from the minigun and rear ramp exit. |
-| TS06 | Kharq Island Infiltration | 100.0% | 0 | 0 | Reach area 6 before crossing area 31. Clear groups 14, 15 and 39 and check the first objective. |
+| TS06 | Kharq Island Infiltration | 100.0% | 0 | 0 | Clear groups 14, 15 and 39, disable jeep 2050 through its gunner and check event 62 in area 13. |
 | TS07 | Kharq Island Oil Terminal | 72.4% | 34 | 0 | Trace the first rejected orders and check the terminal approach. |
 | TS08 | Doroud Oil Drilling Platform | 85.5% | 19 | 0 | Destroy all launchers and depart without disabling enemy sight. |
 | TS09 | Coastal Pipeline Pump Station | 83.7% | 16 | 0 | Check pump station objective order, demolition and retreat. |

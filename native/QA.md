@@ -156,7 +156,9 @@ In TS06 the ramp starts opening at 47.8 seconds. Three soldiers cross the deck a
 
 The scene test continues through the landing at 20 Hz. The player covers the approach with the bow gun. A moving RHIB must refuse the exit action. Once it stops, soldiers 264 and 265 leave the boat on foot route 2. At tick 3520 the player releases the gun, uses the board key to climb over the tube and swims around the bow. Turning straight back toward the hull can start another climb.
 
-On Linux and Windows x64 under Wine, the player reached area 16 and the RHIB left on route 65. Event 38 fired at tick 4049 with 46 health left. One squad member survived. The replay stops before the first inland objective.
+From tick 3840 the player covers the last swimmer against fire from the patrol boat. The RHIB leaves on route 65 after the player reaches area 16. Event 38 fires at tick 4049 with 64 health left.
+
+The replay switches to 10 Hz and heads south of the ridge, stopping to fire and moving during reloads. After 732 more steps the player reaches area 6 with 46 health and 90 rounds. Events 58 and 59 assign routes to 18 members of four groups and vehicle 2050. Soldier 265 must survive. The test checks route assignment, not arrival at the last waypoint. Objective one still requires clearing the defenders in area 13.
 
 The Breath gauge drains in about 45 seconds based on short retail clips. The five second recovery and ten health lost per second after depletion are estimates. The aircraft speed, stopping distance, hover clearance and boarding reach are approximate. Emplaced gun assignment covers nearby VBL and MH-53 sockets only.
 

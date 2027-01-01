@@ -119,6 +119,15 @@ inline void kharqLanding(const std::filesystem::path &root, const Mission &m, co
                         std::atan2(-420 - p.x, -273 - p.y) * 57.2957795;
             c.forward = std::hypot(-420 - p.x, -273 - p.y) > .7;
         }
+        if (tick >= 3840) {
+            // Cover the last swimmer against the patrol boat. The approach
+            // still runs at 20 Hz, half the normal combat replay interval.
+            c = combatFrame(run, m.actorStart, c.heading, c.forward, true, 220, &t, true);
+            c.dt = .05;
+            c.pitch += run.rifle.kick * (std::exp(-.8) - std::exp(-.4));
+            if (!run.rifle.magazine && !run.rifle.reload)
+                run.apply(t, run.input(Action::Reload));
+        }
         run.apply(t, c);
         if (tick == 3500)
             for (int id : {264, 265}) {
@@ -135,5 +144,39 @@ inline void kharqLanding(const std::filesystem::path &root, const Mission &m, co
         assert(events.triggered[i]);
     assert(!run.ended() && !events.triggered[143] && !p.carrier && p.z >= t.water);
     assert(boat.route == 65 && boat.y < -300);
+
+    // Take the southern approach. Stop to shoot and move during reloads.
+    int steps = 0;
+    while (!events.triggered[58] && !run.ended() && steps < 800) {
+        double dx = -157 - p.x, dy = -336 - p.y;
+        double heading = std::atan2(dx, dy) * 57.2957795;
+        auto c = combatFrame(run, m.actorStart, heading, false, true, 100, &t, true);
+        if (!c.held || run.rifle.reload || !run.rifle.magazine) {
+            c.heading = heading;
+            c.forward = std::hypot(dx, dy) > 2;
+        }
+        if (!run.rifle.magazine && !run.rifle.reload)
+            run.apply(t, run.input(Action::Reload));
+        run.apply(t, c);
+        ++steps;
+    }
+    assert(!run.ended() && events.triggered[58] && events.triggered[59]);
+    assert(!events.triggered[57] && !events.triggered[143] && events.life.alive(265));
+    auto dispatched = [&](int group, int route, int count) {
+        int assigned = 0;
+        for (const auto &o : scene.positions())
+            if (o.group == group && events.life.alive(o.id)) {
+                assert(o.route == route);
+                ++assigned;
+            }
+        assert(assigned == count);
+    };
+    dispatched(13, 11, 6);
+    dispatched(21, 17, 6);
+    dispatched(39, 60, 3);
+    dispatched(4, 31, 3);
+    assert(unit(2050).route == 61);
+    std::cout << "TS06 inland steps " << steps << " health " << p.health
+              << " ammo " << run.rifle.ammoText() << '\n';
 }
 } // namespace bhd::qa
