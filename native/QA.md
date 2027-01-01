@@ -1447,3 +1447,9 @@ Both native builds accepted all 145 BMS rules and 13 WAC blocks. The first unmod
 Run the scene tests on the original combined archives. The automated player aims from the Humvee gun camera. At 10 Hz, aiming from the current position missed the first rifleman and the player died at tick 471. The new replay extrapolates the last frame of vehicle movement before aiming. The mission, enemy sight and combat rules are unchanged.
 
 Linux x64 and Windows x64 under Wine both triggered the barrel ambush, credited the first objective at tick 1138 and allowed dismount at 1141. The player reached the ground with 46 health and two charges. The separate gunship test still uses an isolated route with enemy sight disabled.
+
+## Gasoline Alley garage
+
+Continue the convoy replay on the original BH04 map. The M16 needs a fresh press to start each burst. The player circles the western building for objective two, crouches through the low garage entrance and clears seven defenders for objective three. A charge goes beside vehicle 4214. Reload and take cover while the reinforcement vehicles arrive.
+
+The replay reached event 109 after 2134 more steps at 10 Hz with 46 health and one unused charge. It checks the vehicle transfers, all five credits and the protection change after event 108. The last objective must still be pending. No actors were moved by the test and no WAC variables were injected.

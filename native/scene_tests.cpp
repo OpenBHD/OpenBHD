@@ -928,6 +928,7 @@ int main(int argc, char **argv) {
             qa::alleyGunRun(root, m, t);
             Session convoy;
             qa::alleyConvoy(root, m, t, convoy);
+            qa::alleyGarage(m, t, convoy);
         }
         if (code == "TS04") {
             qa::arrestDemolition(root, m, t);

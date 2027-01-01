@@ -71,6 +71,96 @@ inline void alleyConvoy(const std::filesystem::path &root, const Mission &m, con
     }
     throw std::runtime_error("BH04 convoy did not release the player");
 }
+
+// Continue directly from the convoy replay without moving any actors.
+inline void alleyGarage(const Mission &m, const Terrain &t, Session &run) {
+    auto &scene = run.scene;
+    const auto &events = scene.missionEvents();
+    const auto &p = run.player;
+    int steps = 0;
+    std::vector<Vertex> previous;
+    auto advance = [&](double x, double y) {
+        double dx = x - p.x, dy = y - p.y;
+        double heading = std::atan2(dx, dy) * 57.2957795;
+        auto c = combatFrame(run, m.actorStart, heading, false, true, 140, &t, true, &previous);
+        auto &objects = scene.positions();
+        previous.resize(objects.size());
+        for (size_t i = m.actorStart; i < objects.size(); ++i)
+            previous[i] = {objects[i].x, objects[i].y, objects[i].z};
+        if (!c.held || run.rifle.reload || !run.rifle.magazine) {
+            c.heading = heading;
+            c.forward = std::hypot(dx, dy) > .45;
+        }
+        if (!run.rifle.magazine && !run.rifle.reload)
+            run.apply(t, run.input(Action::Reload));
+        // The M16 starts a burst on a fresh press, not a held button.
+        c.pressed = c.held;
+        run.apply(t, c);
+        ++steps;
+    };
+    auto go = [&](double x, double y, double radius, int limit) {
+        while (limit-- > 0 && !run.ended() && std::hypot(x - p.x, y - p.y) > radius)
+            advance(x, y);
+        assert(!run.ended());
+    };
+    go(-407, 431, 1, 60);
+    go(-425, 448, 1, 100);
+    go(-433.33, 443.5, .55, 46);
+    go(-438, 443.83, .55, 26);
+    go(-442.83, 452, .55, 46);
+    go(-449, 478, .9, 130);
+    go(-460, 493, 1, 65);
+    go(-462.17, 495, .55, 28);
+    go(-463.33, 508.17, .8, 80);
+    go(-472, 518, 1, 70);
+    go(-501, 521, .7, 100);
+    // Cross the western approach to credit the second objective.
+    go(-501.17, 505.8, .7, 80);
+    assert(events.completed[1]);
+    go(-496, 497, .65, 55);
+    go(-495, 492.7, .5, 38);
+    assert(run.apply(t, run.input(Action::Crouch)));
+    go(-491, 492.8, .5, 45);
+    assert(run.apply(t, run.input(Action::Crouch)));
+    go(-480.5, 495.5, .5, 62);
+    go(-479.67, 496.17, .47, 18);
+    go(-479.33, 498.33, .47, 25);
+    go(-476.5, 503.67, .55, 66);
+    go(-479.5, 498, .55, 37);
+    go(-479.8, 495.4, .55, 30);
+    go(-484, 494.7, .65, 40);
+    go(-487, 492, .55, 29);
+    assert(events.completed[2] && events.triggered[64]);
+    for (int id : {1062, 1063, 808, 810, 4346, 4360, 4362})
+        assert(!events.life.alive(id));
+    const auto &objects = scene.positions();
+    auto target = std::find_if(objects.begin(), objects.end(),
+                               [](const Object &o) { return o.id == 4214; });
+    assert(target != objects.end());
+    auto charge = run.input(Action::Charge);
+    charge.heading = std::atan2(target->x - p.x, target->y - p.y) * 57.2957795;
+    charge.pitch = -10;
+    assert(run.apply(t, charge));
+    assert(run.apply(t, run.input(Action::Use)));
+    assert(run.apply(t, run.input(Action::Primary)));
+    assert(scene.charges() == 1);
+    go(-483, 494, .65, 20);
+    go(-480, 495.4, .65, 30);
+    go(-479, 501, .65, 32);
+    // Hold behind the garage wall until the trucks reach the pickup.
+    run.apply(t, run.input(Action::Reload));
+    while (steps < 2413 && !events.triggered[109] && !run.ended())
+        advance(-477, 497.6);
+    assert(!run.ended() && events.triggered[109]);
+    for (int n : {100, 101, 102, 103, 104, 105, 108})
+        assert(events.triggered[n]);
+    for (int i = 0; i < 5; ++i)
+        assert(events.completed[i] && !events.failed[i]);
+    assert(!events.completed[5] && !events.life.indestructible(4214));
+    assert(events.life.alive(4214));
+    std::cout << "BH04 garage " << steps << " health " << p.health << std::endl;
+}
+
 // Start just the original gunship route. Isolate the waypoint orders
 // from the convoy ambush by disabling enemy sight and other scripts.
 inline void alleyGunRun(const std::filesystem::path &root, Mission m, const Terrain &t) {
