@@ -1237,3 +1237,9 @@ Before the fix, the first two passengers landed less than a centimetre apart at 
 Run the installed scene tests with Team Sabre. The controlled test in `arrest_replay.hpp` removes the starting ride and blinds enemy actors. It places the player at the original wreck and bridge, plants each charge using the equipment controls and retreats before detonation. The wreck must trigger event 38 and credit objective seven. The west span must disappear while the protected east span remains. Repeat with the second charge on the east span and require both spans to survive.
 
 The centre planks of span 1429 sit around 25.4 metres above datum. Its origin is at 6.57 metres. Check the supporting triangle under a settled charge. A blast at the origin would test the riverbed instead. Deck contact and wreck durability are provisional until compared with retail. This fixture skips the village and keeps the two enemy groups alive, so it must leave objective five open.
+
+## Attempted Arrest village replay
+
+The installed scene suite also runs `arrestApproach` on the unmodified mission. Stay aboard through touchdown, follow the ridge, clear the village and wait for the Black Hawk. After the ambush, head east to the wreck. Lead the pilot away before detonating the charge.
+
+The replay uses the original Barrett and satchels with 100 ms frames. It verifies events 31 and 64 for the village fight, the ambush sequence, the living pilot and credit for objectives one, two, three and seven. Linux x64 and Windows x64 under Wine reached tick 3936 with 64 health. The bridge, pilot handoff and final pickup are still outside this replay.

@@ -14,6 +14,7 @@
 #include "transport_replay.hpp"
 #include "harbor_finish.hpp"
 #include "arrest_replay.hpp"
+#include "arrest_approach.hpp"
 #include "harbor_replay.hpp"
 #include "weapon.hpp"
 #include <cassert>
@@ -965,8 +966,10 @@ int main(int argc, char **argv) {
             mortarOpening(root, m, t);
             demolition(root, m, t);
         }
-        if (code == "TS04")
+        if (code == "TS04") {
             qa::arrestDemolition(root, m, t);
+            qa::arrestApproach(root, m, t);
+        }
         if (code == "TS05")
             islandInsertion(root, m, t);
         if (code == "TS06")
