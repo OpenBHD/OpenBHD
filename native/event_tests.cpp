@@ -1203,6 +1203,33 @@ int main(int argc, char **argv) {
                 assert(runtime.unsupported && runtime.result == EventRuntime::Result::Running);
             }
             if (code == "TS06") {
+                EventRuntime orders(mission);
+                assert(!orders.unsupported && orders.implemented.at(128) && orders.implemented.at(132));
+                Player visitor(mission.start);
+                for (const auto &a : mission.areas)
+                    if (a[0] == 3) {
+                        visitor.x = (double(a[1]) + a[2]) / 131072;
+                        visitor.y = (double(a[3]) + a[4]) / 131072;
+                        visitor.z = (double(a[5]) + a[6]) / 131072;
+                    }
+                EventRuntime::Movement movement{mission.objects, [](size_t, int, int) { return false; }};
+                orders.step(.1, visitor, &movement);
+                assert(orders.latched(52) && !orders.triggered.at(52));
+                assert(!orders.life.find(759)->exclusive);
+                bool redirected = false;
+                movement.issue = [&](const auto &batch) {
+                    for (const auto &cmd : batch)
+                        if (mission.objects.at(cmd.index).group == 18 && cmd.route == 16)
+                            redirected = true;
+                    return true;
+                };
+                orders.step(.1, visitor, &movement);
+                assert(redirected);
+                assert(orders.triggered.at(52));
+                for (int id : {759, 760, 761, 765, 766, 767}) {
+                    auto unit = orders.life.find(id);
+                    assert(unit && unit->exclusive && unit->directOrder && unit->target == 1);
+                }
                 // Area 32 starts three dependent WAC timing markers.
                 for (auto &a : mission.areas)
                     if (a[0] == 32) {

@@ -157,6 +157,18 @@ static void individualTargeting() {
         assert(life.apply({0, kind, 0, kind >= 46 ? 31 : 2482, id, -1, -1, 0}));
     };
     assert(tick() == 4);
+    auto marked = m;
+    marked.objects.push_back({6001, 1, 0, 0, 0, 0, ""});
+    life = Lifecycle(marked);
+    order(47, 1);
+    assert(!life.known(1) && tick() == -1);
+    order(47, 10000);
+    assert(tick() == 4);
+    marked.objects.push_back(marked.objects.back());
+    const Record markerOrder{0, 47, 0, 31, 1, -1, -1, 0};
+    assert(!Lifecycle(marked).supports(markerOrder));
+    marked.objects.back().type = 6005;
+    assert(!Lifecycle(marked).supports(markerOrder));
     order(42, 1821);
     assert(tick() == 0);
     hidden = 0;

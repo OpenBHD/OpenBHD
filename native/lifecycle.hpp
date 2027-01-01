@@ -33,6 +33,17 @@ class Lifecycle {
     };
 
     explicit Lifecycle(const Mission &m, int playerCount = 1) {
+        // Start markers are not live actors. Keep only unambiguous marker
+        // IDs for exclusive group orders, including generated co-op starts.
+        if (m.profile == SimulationProfile::Current) {
+            for (const auto &o : m.objects)
+                if (o.type == 6001 && o.id > 0 && o.id < 10000)
+                    starts.insert(o.id);
+            auto unseen = starts;
+            for (const auto &o : m.objects)
+                if (starts.count(o.id) && !unseen.erase(o.id))
+                    starts.erase(o.id);
+        }
         for (const auto &o : m.objects) {
             if (o.id <= 0 || o.id == 10000 || (o.type >= 6000 && o.type <= 6010))
                 continue;
@@ -202,6 +213,10 @@ class Lifecycle {
                 return false;
             if (a[1] == 44 || a[1] == 45)
                 return playerGroup(a[4]) || roster(a[4]);
+            // TS06 event 52 targets marker 1. Retail retains the exclusive
+            // order without acquiring the player (10000) or a fallback.
+            if (a[1] == 47 && starts.count(a[4]))
+                return true;
             auto target = find(a[4]);
             return a[4] == 10000 || actor(a[4]) || (target && armedHumvee(target->type));
         }
@@ -325,7 +340,7 @@ class Lifecycle {
   private:
     std::map<int, Unit> units;
     std::map<int, std::vector<int>> groups;
-    std::set<int> ambiguous, awaitingMembers;
+    std::set<int> ambiguous, awaitingMembers, starts;
     bool validGroup(int id) const {
         auto it = groups.find(id);
         if (it == groups.end())

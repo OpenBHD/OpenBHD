@@ -1274,7 +1274,7 @@ The scene test keeps events 5, 51 and 52, starts the flight immediately, disable
 
 The MED 2.06b action labels identify three pairs of priority and exclusive orders. Actions 42 and 43 target one actor from another, 44 and 45 target a group from one actor, and 46 and 47 target one actor from a group. The combat tests cover replacement, target loss and selection between surviving players. The lifecycle test reproduces the seven deaths and two second delay in BH04 event 64, then checks all three orders and the objective state.
 
-Linux and Windows x64 under Wine produced matching event, combat and lifecycle reports. The compiler accepts 2,806 of 3,197 campaign events. This measures accepted rules, not mission completions. TS06 event 52 still targets a player start by its object ID. Treating that ID as a live player needs a retail trace.
+Linux and Windows x64 under Wine produced matching event, combat and lifecycle reports. The compiler accepts 2,806 of 3,197 campaign events. This measures accepted rules, not mission completions. The player target test below distinguishes the start marker from the live player in TS06 event 52.
 
 ## Kharq Island patrol boats
 
@@ -1371,3 +1371,11 @@ Each process steers one player from the campaign start. The players cover the fi
 These runs use separate processes on loopback. The two player guest finished with an empty rifle. Players follow the same route and can overlap. The test does not measure latency or packet loss.
 
 A Linux x64 host and Windows x64 guest under Wine also finished together at tick 3,481. Their reports matched the two player Linux run. This checks the native builds together. It does not establish compatibility with the original 32-bit network protocol.
+
+## Kharq Island Infiltration player target
+
+Run `python3 -B native/probe_player_target.py "$game" "$probe"`. Copy the generated files into an isolated installation and save on Weapons Range South. Run the same command with the save path in place of the output directory to verify the sight and targeting flags. Repeat with a fresh directory and `--reverse` on both commands.
+
+On 1.4.0.20 the shooter assigned to player start 1 acquired neither the player nor the nearer decoy. The live target 10000 selected the player. An absent target acquired neither and the unordered shooter selected the decoy. This held at ticks 279 and 478 and at ticks 205 and 540 with the positions reversed. The test checks acquisition, not where a stray round lands.
+
+The native combat test checks that an exclusive start marker order suppresses fallback and a later live player order replaces it. The TS06 event test checks that no targeting change takes effect until the movement batch can run. The route to list 16 and the orders to all six members of group 17 then take effect together. This enables both terminal events without proving a playthrough.
