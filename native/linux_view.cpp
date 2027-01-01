@@ -411,7 +411,7 @@ int view(const fs::path &root, const std::vector<std::string> &codes, size_t ini
         w = std::max(1, int(w / ratio));
         h = std::max(1, int(h / ratio));
         pixels.resize(size_t(w) * h);
-        if (!lan && state->results()) {
+        if (!lan && state->failure && (state->results() || !s.player.alive)) {
             display.beginFrame();
             if (!state->failure->closing(s.scene, state->ground, state->map, state->endAge,
                                          w, h, pixels.data(), &s.player))
