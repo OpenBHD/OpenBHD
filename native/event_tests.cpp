@@ -1102,6 +1102,26 @@ int main(int argc, char **argv) {
                     assert(pickup.triggered[41] && pickup.completed[2] && pickup.variables[23] == 1);
             }
             if (code == "TS04") {
+                assert(!runtime.unsupported);
+                EventRuntime engagement(mission);
+                EventRuntime::Movement flight{mission.objects, [&](size_t i, int route, int wp) {
+                    return mission.objects.at(i).id == 1449 && route == 2 && wp == 1;
+                }};
+                flight.issue = [](const auto &) { return true; };
+                engagement.step(0, player, &flight);
+                assert(engagement.triggered[0] && !engagement.triggered[43]);
+                for (int id : {1856, 2273, 2274}) {
+                    auto *unit = engagement.life.find(id);
+                    assert(unit && unit->firing && unit->target == 1449);
+                }
+                assert(engagement.life.damageStructure(1449, 100));
+                engagement.step(0, player, &flight);
+                engagement.step(3.99, player, &flight);
+                assert(!engagement.completed[1]);
+                engagement.step(.01, player, &flight);
+                assert(engagement.triggered[43] && engagement.completed[1]);
+                for (int id : {1449, 1856, 2273, 2274, 1559, 1560})
+                    assert(!engagement.life.active(id));
                 assert(runtime.implemented[32]);
                 assert(runtime.implemented[6] && !runtime.latched(6));
                 runtime.step(1.99, player);

@@ -1200,3 +1200,28 @@ Spacing 23 uses 57 rows and was recorded after the timing model was chosen. The 
 For the countdown alone, replace the spacing option with `--timers 181`, `--timers 53` or `--timers 60`. Each row has the same long delay. The low 16 bits of its live delay record count down in steps of 64. At ticks 408, 614 and 820 the 181-row save had advanced the first 47, 94 and 141 rows by an extra step. The smaller tables advanced in groups of 15 and 16.
 
 The native model scans one batch every 16 ticks and includes empty rows when computing batch size. It applies to unconditional, nonrepeating startup delays in compiled missions. Conditional delays, repeat intervals and exact scan boundaries still need separate measurements. For Bandit's Crossing, retest the delayed departure at tick 144, the soldier at tick 1900 and the truck at tick 5592. Keep the earlier clock available for checkpoint replay.
+
+## Attempted Arrest helicopter ambush
+
+Use Team Sabre 1.4.0.20. Generate each variant in a separate empty directory outside the installation. Run the loose Weapons Range map in a disposable game copy. Leave the player still and save at intervals with F5. Use each save with its own BMS.
+
+```sh
+python3 -B native/probe_aircraft.py "$game" --write "$work/control"
+python3 -B native/probe_aircraft.py "$game" --explicit --write "$work/flag"
+python3 -B native/probe_aircraft.py "$game" --foliage --write "$work/trees"
+python3 -B native/probe_aircraft.py "$game" --flight --write "$work/flight"
+compare_events --map "$work/flight/spbhd_00.bms" --actor 100 --actor 101 --actor 102 --actor 103 "$game" "$saves"/*.bmx
+```
+
+Each contact lane checks dispatch, sight, targeting, hit and death in that order. Lanes 1 and 3 set flag 45 to one. Lanes 2 and 3 name the aircraft. The explicit variant sets the flag to zero in lanes 0 and 2. All four shooters hit in both variants. With tree 1916 placed at the same relative muzzle offset, all four recorded hits by tick 576. Treating every leaf polygon as solid prevented the ambush.
+
+| Variant | Retail save ticks | Matching event states |
+| --- | --- | ---: |
+| Control | 351, 573, 795, 1735 | 79 of 80 |
+| Explicit zero | 255, 576, 961, 1592 | 75 of 80 |
+| Foliage | 354, 576, 798, 1214 | 79 of 80 |
+| Flight | 340, 562, 783 | 12 of 12 |
+
+The seven differences concern hit and death timing. Damage, aim and the descent after a fatal hit still need work. Event counts exclude position differences. At tick 783 the default flight covered 341.36 metres in retail and 343.86 metres in the native build. Speed zero held position. Speeds 25 and 110 differed by 2.62 and 15.66 metres.
+
+The scene and LAN tests start event 46 immediately. They keep the original flight path and require the shooters to bring down aircraft 1449 before event 43 awards the second objective. Run `sh native/coop_test.sh "$game" TS04` to compare the order, destruction and credit ticks across peers. These tests skip the preceding fight and arrest. They do not count as campaign completions.

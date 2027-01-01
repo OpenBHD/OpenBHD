@@ -255,7 +255,7 @@ struct Scene::Data {
                 Vertex *normal = nullptr) const;
 
     bool strike(int index, Vertex point, Vertex normal, int points, int team,
-                bool explosive = false);
+                bool explosive = false, int weaponSource = 0);
     void burst(Player &p, const Terrain &t, Vertex center, int source, int hit, Vertex point,
                Vertex ray, bool satchel = false);
     void artillery(Player &p, const Terrain &t, const WacRuntime::Strike &order);

@@ -1083,6 +1083,20 @@ int main(int argc, char **argv) {
                 assert(!scene.dismount(p, t));
             }
             if (code == "TS04") {
+                // Isolate the approach after the arrest. Start event 46
+                // immediately, keeping the aircraft, crew, trees, shooters,
+                // downstream events and damage model intact.
+                Mission approach = m;
+                approach.events.at(46).triggers.clear();
+                approach.events[46].delay = 0;
+                Scene ambush;
+                ambush.load(root, approach, t);
+                Player observer(approach.start);
+                for (int i = 0; i < 1200 && !ambush.missionEvents().triggered[43]; ++i)
+                    ambush.move(observer, t, .05, 0, 0, 0);
+                const auto &outcome = ambush.missionEvents();
+                assert(outcome.triggered[46] && outcome.triggered[0] && outcome.triggered[43]);
+                assert(outcome.completed[1] && !ambush.health(1449));
                 assert(scene.actorCount() >= 2);
                 auto seat = [&](int id) {
                     auto a = std::find_if(scene.positions().begin(), scene.positions().end(),

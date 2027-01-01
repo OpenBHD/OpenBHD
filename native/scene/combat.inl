@@ -1,6 +1,6 @@
 namespace bhd {
 inline bool Scene::Data::strike(int index, Vertex point, Vertex normal, int points, int team,
-                                bool explosive) {
+                                bool explosive, int weaponSource) {
     if (index >= 0) {
         const auto &obj = routes.objects[index];
         // Provisional hull armour. Rifle fire chips a Humvee but cannot
@@ -12,7 +12,12 @@ inline bool Scene::Data::strike(int index, Vertex point, Vertex normal, int poin
         // hit directly. Lifecycle enforces the mission protection flag.
         if (obj.type == 1239 && !explosive)
             points /= 5;
-        if ((obj.type == 1048 || obj.type == 1631 || obj.type == 1632 ||
+        // Provisional attrition for the TS04 riflemen. Limit this to
+        // their direct hits, leaving passenger and player fire unchanged.
+        bool airHit = weaponSource == 6305 && obj.type == 1272 && obj.team != team;
+        if (airHit)
+            points = 2;
+        if ((airHit || obj.type == 1048 || obj.type == 1631 || obj.type == 1632 ||
              (obj.type == 1239 && obj.team != team) ||
              (explosive && demolitionTarget(obj.type)) ||
              ((hull || obj.type == 1232) && obj.team != team)) &&
@@ -258,7 +263,8 @@ inline void Scene::Data::fight(Player &p, const Terrain &t, double dt) {
         if (i >= 0)
             events.contact(EventRuntime::Contact::Hit, routes.objects[source].id,
                            routes.objects[i].id);
-        strike(i, o + ray * end, normal, 25, routes.objects[source].team);
+        strike(i, o + ray * end, normal, 25, routes.objects[source].team, false,
+               routes.objects[source].type);
         return false;
     };
     combat.step(dt, p, eye(camera(p), t), routes.objects, active, visible, shot, &events.life, &events.members);

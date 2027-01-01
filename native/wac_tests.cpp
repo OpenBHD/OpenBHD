@@ -930,6 +930,17 @@ static void dialoguePreflight() {
         EventRuntime events(m);
         return events.implemented[1] && WacRuntime::validatedEffects(m, events);
     };
+    m.objects.resize(1);
+    m.objects[0].id = 58;
+    m.objects[0].model = "H_BHawk";
+    m.actorStart = 1;
+    assert(valid("meride(58)", "set seatbelt 1"));
+    assert(!valid("meride(59)", "set seatbelt 1"));
+    assert(!valid("meride(58)", "set seatbelt v2"));
+    assert(!valid("meride(58)", "set seatbelt 2"));
+    assert(!valid("area(999)", "set seatbelt 0"));
+    m.objects[0].model.clear();
+    assert(!valid("meride(58)", "set seatbelt 1"));
     const std::string radio = "ssnradio(10000, \"test.wav\")";
     assert(valid("waveready() and event(0)", radio));
     assert(valid("eq(v4,1)", "text \"Warning\"\nset v4, 0"));

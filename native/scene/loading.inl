@@ -116,7 +116,10 @@ inline Scene::Data::Data(const std::filesystem::path &root, const Mission &m, co
         double floor = terrain.height(o.x, o.y);
         // In TS01 the ground patrols at Foxtrot and the village have
         // marker heights up to 2.49 m below the rendered terrain.
-        if (harborCrossing && o.team == 2 && o.route == 0 && o.z < floor &&
+        // The eastern 6305 in the aircraft range is 4.62 m below
+        // grade. A buried muzzle cannot see the helicopter overhead.
+        bool groundShooter = o.type == 6305 && m.profile == SimulationProfile::Current;
+        if ((harborCrossing || groundShooter) && o.team == 2 && o.route == 0 && o.z < floor &&
             floor >= terrain.water && initialCarrier(m, o) < 0) {
             actor.position.z = o.z = floor;
             continue;

@@ -151,6 +151,32 @@ static void closingTest(Match &game, const Terrain &terrain) {
     std::cout << "closing " << game.count << " " << game.tick << " " << events.fired << std::endl;
 }
 
+// Start the TS04 flight on each peer. The wire test compares the
+// acquisition, destruction and credit ticks across independent processes.
+static void ambushTest(Match &game, const Terrain &terrain) {
+    const auto &scene = game.players[game.local].scene;
+    const auto &events = scene.missionEvents();
+    auto limit = std::chrono::steady_clock::now() + std::chrono::seconds(60);
+    unsigned ordered = 0, down = 0;
+    while (game.tick < 700 && !events.completed[1]) {
+        bool fired = false;
+        double dt = .1;
+        while (!game.update(terrain, dt, Input{}, fired)) {
+            require(std::chrono::steady_clock::now() < limit, "Ambush frame timeout");
+            dt = 0;
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        if (!ordered && events.triggered[0])
+            ordered = game.tick;
+        if (!down && !scene.health(1449))
+            down = game.tick;
+    }
+    require(ordered && down > ordered && events.triggered[43] && events.completed[1] &&
+            game.tick >= down + 39, "Missing or premature ambush credit");
+    std::cout << "ambush " << game.count << " " << ordered << " " << down << " "
+              << game.tick << std::endl;
+}
+
 int main(int argc, char **argv) try {
     areaChecks();
     if (argc < 5) return 2;
@@ -162,7 +188,8 @@ int main(int argc, char **argv) try {
     bool enabled = args.back() == "--casualty-on";
     bool legacy = args.back() == "--closing-legacy";
     bool closing = legacy || args.back() == "--closing";
-    if (fixture || closing) args.pop_back();
+    bool ambush = args.back() == "--ambush";
+    if (fixture || closing || ambush) args.pop_back();
     if (host && enabled) args.emplace_back("--revive");
     Match game(root, host, args, true);
     std::cout << "loading " << game.local << std::endl;
@@ -175,7 +202,16 @@ int main(int argc, char **argv) try {
         game.map.events = {{{}, {{0, 14, 0, 5, -1, -1, -1, 0}}, 0, 0, 4 * second},
                            {{}, {{0, 8, 0, -1, -1, -1, -1, 0}}, 0, 0, second}};
     }
+    if (ambush) {
+        require(game.map.code == "TS04", "Expected Attempted Arrest");
+        game.map.events.at(46).triggers.clear();
+        game.map.events[46].delay = 0;
+    }
     game.begin(root, terrain);
+    if (ambush) {
+        ambushTest(game, terrain);
+        return 0;
+    }
     if (game.generatedStarts && game.map.code == "BH18" && game.count >= 3) {
         const auto &leader = game.players[0];
         for (const auto &o : game.map.objects) {

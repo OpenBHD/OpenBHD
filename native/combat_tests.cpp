@@ -208,7 +208,64 @@ static void launcherCadence(SimulationProfile profile) {
     }
     assert(shots == 3 && p.health == 100);
 }
+static void aircraftOrders() {
+    Mission m;
+    m.actorStart = 2;
+    m.objects.resize(3);
+    for (int i = 0; i < 3; ++i) {
+        auto &o = m.objects[i];
+        o.id = 100 + i;
+        o.type = i == 2 ? 6305 : 1272;
+        o.group = i + 1;
+        o.team = i == 2 ? 2 : 1;
+        o.y = i == 2 ? 0 : 60 + i * 35;
+        o.z = i == 2 ? 0 : 25;
+        o.attackDistance = 180;
+        o.fov = 36;
+    }
+    Player p(m.start);
+    auto acquire = [&](int flag, int requested) {
+        Lifecycle life(m);
+        Combat combat(m);
+        combat.arm(2);
+        if (flag >= 0)
+            assert(life.apply({0, 3, 45, 3, flag, -1, -1, 0}));
+        if (requested)
+            assert(life.apply({0, 3, 44, 3, requested, -1, -1, 0}));
+        int fired = 0;
+        for (int i = 0; i < 80; ++i)
+            combat.step(
+                .05, p, {300, 0, 0}, m.objects, [](size_t) { return true; },
+                [](int, int, Vertex, Vertex) { return true; },
+                [&](int, Vertex, Vertex, double, bool) {
+                    ++fired;
+                    return false;
+                }, &life);
+        assert(bool(fired) == (combat.target(2) >= 0));
+        return combat.target(2);
+    };
+    assert(acquire(-1, 0) == 0);
+    assert(acquire(0, 101) == 1);
+    assert(acquire(1, 101) == 1);
+    m.objects[1].y = 200;
+    assert(acquire(1, 101) == 0);
+    m.objects[0].group = 3;
+    assert(!Lifecycle(m).supports({0, 3, 45, 3, 1, -1, -1, 0}));
+    m.objects[0].type = 6274;
+    Lifecycle mixed(m);
+    assert(mixed.apply({0, 3, 45, 3, 1, -1, -1, 0}));
+    assert(!mixed.find(100)->firing && mixed.find(102)->firing);
+    assert(!mixed.apply({0, 3, 45, 3, 2, -1, -1, 0}));
+    m.objects[1].y = 95;
+    m.objects[2].type = 1696;
+    assert(acquire(-1, 101) == -1);
+    m.objects[2].type = 6305;
+    m.profile = SimulationProfile::Squad;
+    assert(acquire(-1, 101) == -1);
+}
+
 int main() {
+    aircraftOrders();
     launcherCadence(SimulationProfile::Current);
     launcherCadence(SimulationProfile::Acquisition);
     groupTargeting();

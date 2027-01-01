@@ -1016,6 +1016,14 @@ bool WacRuntime::validatedEffects(const Mission &mission, const EventRuntime &in
                     }))
                     continue;
             }
+            if (mission.profile == SimulationProfile::Current && c.op == "meride") {
+                int id = number(c.args[0]).value_or(-1);
+                auto subject = probe.code->subjects.find(id);
+                if (id <= 0 || !initial.life.active(id) || subject == probe.code->subjects.end() ||
+                    !subject->second.vehicle)
+                    return false;
+                continue;
+            }
             if (c.op == "waveready" || (c.op == "previous" && b.predecessor))
                 continue;
             if (c.op == "event") {
@@ -1064,6 +1072,16 @@ bool WacRuntime::validatedEffects(const Mission &mission, const EventRuntime &in
                     if (!id || (*id != 10000 && !initial.life.active(*id)) ||
                         (c.op == "ssnwave" && !number(c.args[2])) ||
                         !probe.code->command(c, probe, scratch, player, nullptr))
+                        return false;
+                    continue;
+                }
+                // TS04 locks the player aboard and releases the belt
+                // within the landing area. Require literal switches.
+                if (mission.profile == SimulationProfile::Current && c.op == "set" &&
+                    c.args[0] == "seatbelt" && (c.args[1] == "0" || c.args[1] == "1") &&
+                    branch == &b.yes && b.condition.size() == 1 && !b.condition[0].invert &&
+                    (b.condition[0].op == "meride" || b.condition[0].op == "area")) {
+                    if (!probe.code->command(c, probe, scratch, player, nullptr))
                         return false;
                     continue;
                 }

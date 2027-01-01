@@ -68,6 +68,11 @@ class RouteRuntime {
             landing.erase(cmd.index);
         if (cmd.waypointZ >= 0)
             d.waypointZ = cmd.waypointZ;
+        // TS04 sends a Black Hawk onto a waypoint-altitude path
+        // without a speed. A separate zero-speed order holds it still.
+        if (currentRules && cmd.waypointZ == 1 && objects[cmd.index].type == 1272 &&
+            !d.airfield && !d.explicitSpeed)
+            d.patrol = 70;
         if (cmd.patrol >= 0) {
             d.explicitSpeed = true;
             d.patrol = cmd.patrol;

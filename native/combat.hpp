@@ -25,7 +25,7 @@ class Combat {
     std::vector<size_t> vehicles;
     double time = 0;
     size_t begin;
-    bool limitHumveeAcquisition, timedLauncher;
+    bool limitHumveeAcquisition, timedLauncher, airTargets;
     static double angle(Vertex a) { return std::fmod(360. + std::atan2(a.x, a.y) / radians, 360.); }
     static void hurt(Player &p, int damage, Vertex source) {
         if (!p.alive)
@@ -39,14 +39,15 @@ class Combat {
   public:
     explicit Combat(const Mission &m) : units(m.objects.size()), begin(m.actorStart),
         limitHumveeAcquisition(m.acquisitionRules()),
-        timedLauncher(m.launcherRules()) {
+        timedLauncher(m.launcherRules()), airTargets(m.profile == SimulationProfile::Current) {
         for (size_t i = 0; i < begin; ++i) {
             const auto &o = m.objects[i];
             // In addition to ordinary convoy targets, MED can explicitly
             // name aircraft (BH11 and BH16) and technicals (BH04, TS05).
             if (o.group > 0 &&
                 (armedHumvee(o.type) || o.type == 1216 || o.type == 1226 || o.type == 1236 ||
-                 o.type == 1243 || o.type == 1239 || o.type == 2135))
+                 o.type == 1243 || o.type == 1239 || o.type == 2135 ||
+                 (o.type == 1272 && airTargets)))
                 vehicles.push_back(i);
         }
         for (size_t i = begin; i < units.size(); ++i) {
@@ -110,7 +111,10 @@ class Combat {
             double range = scripted ? order->attackDistance : std::clamp(o.attackDistance, 1, 320);
             // Keep the local simulation limit unless the script extends it.
             double radius = scripted ? std::max(240., range) : 240.;
-            if (!range || dot(fromPlayer, fromPlayer) > radius * radius) {
+            // A distant observer still sees the aircraft engagement. Keep
+            // the ordinary acquisition cutoff for unrelated targets.
+            bool distant = dot(fromPlayer, fromPlayer) > radius * radius;
+            if (!range || (distant && !(airTargets && o.type == 6305))) {
                 u.target = -1;
                 continue;
             }
@@ -125,6 +129,8 @@ class Combat {
             int preferred = -1;
             auto candidate = [&](int id, Vertex point) {
                 bool player = id == int(units.size());
+                if (distant && (player || objects[id].type != 1272))
+                    return;
                 int ssn = player ? 10000 : objects[id].id;
                 bool member = group > 0 && group == (player ? 1 : objects[id].group);
                 if (order && order->exclusive && !member)
@@ -167,11 +173,12 @@ class Combat {
                 const auto &other = objects[j];
                 bool convoy = armedHumvee(other.type) || other.type == 1216 || other.type == 1226;
                 bool ordered = group && other.group == group;
-                if (other.team != 3 - o.team || (!convoy && !ordered) ||
+                bool blackHawk = other.type == 1272;
+                if (other.team != 3 - o.team || (blackHawk ? o.type != 6305 : !convoy && !ordered) ||
                     (p.carrier == other.id && !ordered && requested != other.id) || !active(j))
                     continue;
                 // Helicopter origins sit at the rotor, above the cabin.
-                bool aircraft = other.type == 1236 || other.type == 1243;
+                bool aircraft = blackHawk || other.type == 1236 || other.type == 1243;
                 candidate(int(j), {other.x, other.y, other.z + (aircraft ? -1.5 : 1.25)});
             }
             for (size_t j = begin; j < units.size(); ++j) {

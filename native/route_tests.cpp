@@ -7,6 +7,39 @@
 
 using namespace bhd;
 namespace {
+void altitudeOrders() {
+    Mission m;
+    m.objects = {{1272, 100, 0, 285, 80, 0, "H_BHawk", 20},
+                 {6005, 211, 0, 580, 80, 0, "", 0, 2, 0},
+                 {6005, 212, 0, 880, 80, 0, "", 0, 2, 1}};
+    m.actorStart = m.objects.size();
+    EventRuntime events(m);
+    Player player(m.start);
+    auto distance = [&](int speed, bool before) {
+        RouteRuntime routes(m);
+        EventRuntime::Command order{0, 100, true};
+        order.patrol = speed;
+        if (before)
+            routes.command(order);
+        EventRuntime::Command flight{0, 100, true};
+        flight.route = 2;
+        flight.point = 0;
+        flight.waypointZ = 1;
+        routes.command(flight);
+        if (!before)
+            routes.command(order);
+        routes.step(783. / 62, player, events);
+        return routes.objects[0].y - 285;
+    };
+    // probe_aircraft.py --flight, third save at tick 783.
+    assert(std::abs(distance(-1, false) - 341.36) < 3);
+    assert(distance(0, false) == 0 && distance(0, true) == 0);
+    assert(std::abs(distance(25, true) - 120.19) < 3);
+    assert(std::abs(distance(110, false) - 524.69) < 16);
+    m.profile = SimulationProfile::Squad;
+    assert(distance(-1, false) == 0);
+}
+
 void testOrders() {
     Mission m;
     m.objects = {{1286, 19, 0, 0, 0, 0, "G_Jeep", 3},
@@ -515,6 +548,7 @@ void retail(const std::filesystem::path &root) {
 }
 } // namespace
 int main(int argc, char **argv) {
+    altitudeOrders();
     testOrders();
     vehicleLists();
     emptyDispatch();

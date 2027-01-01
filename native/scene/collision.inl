@@ -63,6 +63,9 @@ inline void Scene::Data::indexWorld() {
 
 inline double Scene::Data::trace(Vertex origin, Vertex ray, double limit, int *index, int exclude,
                                  Vertex *normal, bool sceneryOnly) const {
+    const auto *shooter = !sceneryOnly && exclude >= 0 && size_t(exclude) < routes.objects.size()
+                              ? events.life.find(routes.objects[exclude].id)
+                              : nullptr;
     auto test = [&](const Instance &obj) {
         if (!obj.visible || obj.object == exclude ||
             (sceneryOnly && size_t(obj.object) >= actorStart))
@@ -74,7 +77,13 @@ inline double Scene::Data::trace(Vertex origin, Vertex ray, double limit, int *i
         if (dot(closest, closest) > obj.radius * obj.radius)
             return;
         auto local = obj.local(off), dir = obj.local(ray);
+        // The TS04 ambush sits inside the crossed leaf cards of tt03a.
+        // Keep its solid branches and trunk. Only combat rays from the
+        // riflemen pass through the foliage, never ground/support traces.
+        bool leaves = obj.type == 6194 && shooter && shooter->type == 6305;
         for (const auto &tri : *obj.mesh) {
+            if (leaves && tri.cutout)
+                continue;
             auto dist =
                 tri.joint ? intersect(local, dir, obj.posed(tri)) : intersect(local, dir, tri);
             if (dist < limit) {

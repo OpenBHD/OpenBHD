@@ -25,6 +25,7 @@ class Lifecycle {
         int targetGroup = 0, group = 0;
         bool exclusive = false;
         int structureHealth = -1, firingAngle = 0;
+        int type = 0;
         bool gunship = false, firing = false, land = false;
     };
 
@@ -38,8 +39,11 @@ class Lifecycle {
             auto &u = it->second;
             u.team = o.team;
             u.group = o.group;
+            u.type = m.profile == SimulationProfile::Current ? o.type : 0;
             u.gunship = o.type == 1232;
-            if (armedHumvee(o.type) || o.type == 1216)
+            if (u.type == 1272)
+                u.structureHealth = 100;
+            else if (armedHumvee(o.type) || o.type == 1216)
                 u.structureHealth = armedHumvee(o.type) ? 100 : 200;
             else if (o.type == 1239 || o.type == 1631 || o.type == 1632)
                 u.structureHealth = o.type == 1239 ? 100 : 50;
@@ -193,6 +197,19 @@ class Lifecycle {
             return false;
         // MED 2.06b Accuracy and Attack Distance. TS08 uses 0%,
         // TS10 sets a zero range, TS03 event 9 sets 450 metres.
+        // TS04 groups include two null markers. The flag is separate
+        // from automatic fire: both values allowed hits in the range.
+        if (a[1] == 3 && a[2] == 45 && (a[4] == 0 || a[4] == 1)) {
+            bool shooter = false;
+            for (int id : groups.at(a[3])) {
+                int type = find(id)->type;
+                if (type == 6305)
+                    shooter = true;
+                else if (type != 6274 && type != 6275)
+                    return false;
+            }
+            return shooter;
+        }
         if (a[1] == 21 && find(a[3])->gunship) {
             if (a[2] == 45)
                 return a[4] == 0 || a[4] == 1;
@@ -231,7 +248,7 @@ class Lifecycle {
             } else if (a[2] == 2)
                 u.guarding = a[4];
             else if (a[2] == 45)
-                u.firing = a[4];
+                u.firing = (u.gunship || u.type == 6305) && a[4];
             else if (a[2] == 46)
                 u.firingAngle = a[4];
             else if (a[2] == 28) {

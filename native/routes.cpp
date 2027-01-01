@@ -325,7 +325,9 @@ void RouteRuntime::advance(size_t index, Driver &driver, double dt) {
     double remaining = driver.patrol * dt / 3.6;
     const bool airfield = driver.airfield && (o.route == 1 || o.route == 4 || o.route == 7);
     const bool embassy = driver.embassy && (o.route == 19 || o.route == 31) && driver.patrol == 110;
-    const bool hawk = !legacyReplay && (o.type == 1287 || o.type == 1289);
+    const bool altitudeFlight = currentRules && o.type == 1272 && !driver.airfield &&
+                                driver.waypointZ == 1;
+    const bool hawk = altitudeFlight || (!legacyReplay && (o.type == 1287 || o.type == 1289));
     const bool aircraft = hawk || airfield || o.type == 1269 || o.type == 1236 || o.type == 1232;
     const double scale = airfield                         ? 1.52
                          : (o.route == 2 || o.route == 14) ? driver.approach
@@ -349,6 +351,11 @@ void RouteRuntime::advance(size_t index, Driver &driver, double dt) {
         // The Little Birds cover 476 m between retail ticks 215 and
         // 1218. Starting at cruise would put both about 32 m ahead.
         double goal = driver.patrol * .429;
+        // Stationary 1272 on a straight path, ticks 340 to 783.
+        // MED 25 covered 77.93 m. The default covered 209.58 m
+        // including the slowdown at the first waypoint.
+        if (altitudeFlight)
+            goal = driver.patrol * .436;
         if (embassy) {
             // Slow inside the authored radius. Only crossing the
             // marker counts as arrival for the event clock.
@@ -362,6 +369,8 @@ void RouteRuntime::advance(size_t index, Driver &driver, double dt) {
         }
         const double before = driver.velocity;
         double acceleration = o.type == 1287 ? 9. : 7.6;
+        if (altitudeFlight)
+            acceleration = goal / 2.7;
         if (embassy)
             acceleration = o.id == 761 ? 13.25 : (o.waypoint == 0 ? 14. : 10.5);
         driver.velocity = goal > 0 ? before + std::clamp(goal - before, -10.5 * dt, acceleration * dt)
