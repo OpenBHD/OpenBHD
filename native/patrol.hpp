@@ -18,6 +18,7 @@ class Patrol {
         std::set<Point> visits;
         int circuit = 0;
         double pause = 0;
+        bool walkToStart = false;
         bool moved = false, leavingSeat = false, orderedPath = false;
         size_t destination = SIZE_MAX;
         // Group 1 can have the local player as its leader. Follow the
@@ -44,7 +45,8 @@ class Patrol {
     std::vector<bool> dispatched;
     size_t count;
     double elapsed = 0;
-    bool currentRules, squadRules, escortRules, patrolBoats;
+    bool currentRules, squadRules, currentProfile, patrolBoats;
+    Vertex start;
     size_t rosterRevision = 0;
 
     const std::vector<size_t> *targets(bool group, int id) const {
@@ -65,7 +67,7 @@ class Patrol {
         const auto &o = objects[i];
         // A rescued pilot follows the centre of the trail. A direct line
         // to the player cuts the corner at the TS04 bridge approach.
-        bool escort = escortRules && o.type == 6368 && o.route == 127;
+        bool escort = currentProfile && o.type == 6368 && o.route == 127;
         if (!escort && o.group != 1 && walker.trail.empty())
             return;
         const auto *unit = events.life.find(o.id);
@@ -215,6 +217,7 @@ class Patrol {
                         continue;
                 }
                 walker.orderedPath = currentRules && a[4] > 0 && a[4] < 125;
+                walker.walkToStart = false;
                 walker.destination = destination;
                 o.route = a[4];
                 o.waypoint = n;
@@ -321,6 +324,12 @@ class Patrol {
                     c.route <= 0 || c.route >= 125)
                     return false;
             }
+            if (c.walkToStart) {
+                if (c.vehicle || !currentProfile || c.route <= 0 || c.route >= 125 || c.point <= 0 ||
+                    markers.count({c.route, c.point}))
+                    return false;
+                continue;
+            }
             if (!c.route)
                 continue;
             if (c.route == 125 || followOrder(c.route, c.point)) {
@@ -367,6 +376,7 @@ class Patrol {
                 if (auto it = walkers.find(c.index); it != walkers.end()) {
                     it->second.gate = -1;
                     it->second.destination = SIZE_MAX;
+                    it->second.walkToStart = false;
                 }
                 continue;
             }
@@ -385,6 +395,7 @@ class Patrol {
                 objects[c.index].waypoint = c.point;
                 walker.leavingSeat = exiting.count(c.index) && c.route < 125;
                 walker.orderedPath = currentRules && !walker.leavingSeat && c.route < 125;
+                walker.walkToStart = c.walkToStart;
                 walker.destination = c.route == 125 ? c.destination : SIZE_MAX;
                 walker.gate = -1;
             }
@@ -423,7 +434,8 @@ class Patrol {
     explicit Patrol(const Mission &m)
         : dispatched(m.events.size()), count(m.objects.size()),
           currentRules(m.patrolRules()), squadRules(m.squadRules()),
-          escortRules(m.profile == SimulationProfile::Current), patrolBoats(m.patrolBoatRules()) {
+          currentProfile(m.profile == SimulationProfile::Current), patrolBoats(m.patrolBoatRules()),
+          start{m.start.x, m.start.y, m.start.z} {
         for (const auto &a : m.areas)
             if (!areas.emplace(a[0], a).second)
                 areas[a[0]] = {};
@@ -549,6 +561,9 @@ class Patrol {
                 bool exiting = squadRules && walker.leavingSeat && squadRunner(o);
                 bool run = red || (squadRules && o.group == 1 && squadRunner(o));
                 double speed = ordered ? (run ? 5.45 : 2.04) : (red ? 3.5 : 1.5);
+                // BH17 soldier 4235 covers 19.3 m between retail ticks 1018 and 1654.
+                if (walker.walkToStart && !run)
+                    speed = 1.88;
                 if (walker.trailing)
                     speed = 5.5;
                 if (kmh >= 0)
@@ -608,6 +623,10 @@ class Patrol {
                             continue;
                         }
                         clearance = 0;
+                    } else if (walker.walkToStart) {
+                        dx = start.x - o.x;
+                        dy = start.y - o.y;
+                        clearance = .25;
                     } else if (follow && o.route == 127) {
                         if (!p.alive)
                             break;

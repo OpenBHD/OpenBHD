@@ -34,7 +34,7 @@ class EventRuntime {
         double partAnimation = 0; // signed duration in seconds
         int waypointZ = -1;
         enum Flight { None, Land, Takeoff, UnloadThenTakeoff } flight = None;
-        bool emplace = false;
+        bool emplace = false, walkToStart = false;
         int roster = 0;
         size_t action = 0;
     };

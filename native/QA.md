@@ -1286,7 +1286,7 @@ The checkpoint fixture saves and restores both generations of the patrol boat ru
 
 Run the scene suite with the combined 1.4.0.20 installation. The BH17 replay uses normal movement, combat and reloads. A three second stop at the southern intersection replaces the approach that died at tick 922. The test checks the first rescue in area 6, both flights of the stairs to area 5, the delay before the second rescue and the descent to the third pickup in area 7.
 
-Linux and Windows x64 under Wine reached the first stop at tick 318 and the upstairs room at tick 1,065. At tick 2,085 both had three completed objectives, 10 health and an empty rifle. Soldier 120 died during the Linux approach. Soldier 125 remained near the first pickup. Joining the squad does not prove a soldier reached extraction.
+Linux and Windows x64 under Wine reached the first stop at tick 318 and the upstairs room at tick 1,127. Both passed the ammunition pickup and triggered events 68, 87 and 88. At tick 2,332 both had three completed objectives and 10 health. The Linux player had 26 rounds loaded and 157 in reserve. Soldier 120 died during the Linux approach. Soldier 125 remained near the first pickup. Joining the squad does not prove a soldier reached extraction.
 
 The fourth pickup and extraction still use controlled zone visits in the group order test. Event 119 remains unavailable while the script has unresolved rules. This run does not count as a completion.
 
@@ -1294,10 +1294,29 @@ The fourth pickup and extraction still use controlled zone visits in the group o
 
 Run the event suite against the combined 1.4.0.20 archives. In the BH17 fixture only the five squad loss events retain their original conditions, delay and actions. Controlled rosters and stage markers put each event at its casualty threshold. Only the matching stage may end the mission after two seconds. Invalid actors, positive cycles and invalid actions must still block dependent events.
 
-The full BH17 map still has unresolved triggers and orders. In particular, event 68 asks actor 4235 to reach point 12 on list 23, which ends at point 11. Do not infer a win from the isolated test. Linux and Windows x64 under Wine agreed on the event reports and the three rescue replay.
+The full BH17 map still has unresolved triggers. Do not infer a win from the isolated test. Linux and Windows x64 under Wine agreed on the event reports and the three rescue replay.
 
 ## Valiant Soldiers truck gun
 
 In the combined 1.4.0.20 installation, event 87 sends soldier 41 to list 33. Event 88 orders him onto the gun after waypoint 1 beside pickup 3616. The scene test places the player inside area 16 and lets the soldier walk. The mount fired after 27 frames at 10 Hz. The next frame placed his feet at (570.97, -2421.15, 35.615). A second fixture duplicates the soldier a metre behind him and checks that the occupied seat stays unavailable.
 
-The emplacement test checks the installed gun controls, muzzle rotation, height and visibility. The full three-rescue replay remained at 10 health on tick 2,085 on Linux and Windows x64 under Wine. The activation distance is an estimate based on the marker and truck geometry.
+The emplacement test checks the installed gun controls, muzzle rotation, height and visibility. The activation distance is an estimate based on the marker and truck geometry.
+
+## One point past a foot route
+
+BH17 event 68 teleports soldier 4235 before sending him to point 12 of list 23. Its numbered markers stop at 11. Generate a controlled Weapons Range South mission from an owned 1.4.0.20 installation. Use a fresh output directory for each run.
+
+```sh
+python3 -B native/probe_foot_orders.py "$game" "$probe" --delayed
+cp "$probe"/spbhd_00.* "$copy/"
+```
+
+In a disposable copy, start Instant Action and strafe right before the twelve second delay expires. Save before the order, twice on approach and once after the soldier stops. Repeat without the delay, once stationary and once moving after the first save. Compare each set against its own map.
+
+```sh
+compare_events --map "$probe/spbhd_00.bms" --actor 4235 "$game" "$copy"/0spbhd_00?.bmx
+```
+
+Soldier 4242 follows the valid first point. Soldier 4240 has no order and remains within a metre of his placement. Soldier 4235 walks toward the original player start. In the delayed run the player was at (1268.25, 152.72) before dispatch. At tick 3,103 the soldier stood at (1253.85, 161.25), within 0.25 m of the start.
+
+All six event states matched at each of twelve saves. Across the three runs, the largest horizontal difference for soldier 4235 was 2.231 m. The delayed run ended 0.119 m apart. The comparison replays a stationary player and measures the soldier separately. His starting turn and final facing still differ. Gaps inside a route, duplicate markers and vehicle orders are outside this test.

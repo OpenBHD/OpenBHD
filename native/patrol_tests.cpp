@@ -374,6 +374,46 @@ void coordinated() {
     assert(!patrol.fired && patrol.moving == 2);
     assert(routes.objects[2].x > 0 && routes.objects[3].x < 5);
 }
+void beyondLastPoint() {
+    Mission m;
+    m.start = object(6001, 90, 15);
+    m.actorStart = 3;
+    m.objects = {object(6005, 10, -20, 23), object(6005, 11, -40, 23, 1),
+                 object(6088, 12, 3, 0, 1), object(1765, 4235, 0)};
+    m.events = {{{}, {{0, 26, 0, 4235, 1, -1, -1, 0}, {0, 19, 0, 4235, 23, 2, -1, 0},
+                      {0, 5, 1, 1, 2, -1, -1, 0}}}};
+    RouteRuntime routes(m);
+    Patrol patrol(m);
+    EventRuntime events(m);
+    events.manageOrders();
+    Player p(m.start);
+    p.x = -50;
+    EventRuntime::Movement movement{routes.objects, {}};
+    movement.issue = [&](const auto &orders) { return patrol.issue(routes, orders); };
+    events.step(.1, p, &movement);
+    auto &soldier = routes.objects.back();
+    assert(events.triggered[0] && events.variables.at(1) == 2 && soldier.x == 3);
+    patrol.step(10, routes.objects, p, events, freeToMove, level);
+    assert(std::abs(soldier.x - m.start.x) < .3 && !patrol.visited(3, 23, 2));
+    assert(patrol.issue(routes, {{3, 4235, false, 23, 0}}));
+    patrol.step(1, routes.objects, p, events, freeToMove, level);
+    assert(soldier.x < 14);
+    auto bad = m;
+    bad.profile = SimulationProfile::Squad;
+    assert(!EventRuntime(bad).implemented[0]);
+    bad = m;
+    bad.objects[1].waypoint = 0;
+    assert(!EventRuntime(bad).implemented[0]);
+    bad.objects[1].waypoint = 3;
+    assert(!EventRuntime(bad).implemented[0]);
+    bad = m;
+    bad.events[0].actions[1][5] = 3;
+    assert(!EventRuntime(bad).implemented[0]);
+    bad = m;
+    bad.objects.back().type = 1276;
+    bad.objects.back().model = "G_Jeep";
+    assert(!EventRuntime(bad).implemented[0]);
+}
 void teleportBatch() {
     Mission m;
     m.actorStart = 4;
@@ -413,6 +453,7 @@ int main(int argc, char **argv) {
     redirects();
     following();
     teleportBatch();
+    beyondLastPoint();
     coordinated();
     groupFollow();
     playerSquad();

@@ -679,7 +679,7 @@ EventRuntime::EventRuntime(const Mission &mission)
                 return true;
             }
             const bool redirect = a[1] == 1 || a[1] == 19;
-            bool footOnly = false, vehicleOnly = false;
+            bool footOnly = false, vehicleOnly = false, walkToStart = false;
             const bool velocity = a[1] == 11 || a[1] == 23;
             size_t destination = SIZE_MAX;
             if (redirect && a[4] == 125) {
@@ -720,7 +720,21 @@ EventRuntime::EventRuntime(const Mission &mission)
                                                       initialCarrier(mission, o) < 0;
                                            });
                     }
-                    if (it == waypoints.end()) {
+                    // BH17 event 68 sends one soldier one past the last
+                    // marker. Retail walks to the original start, even if
+                    // the player moved before the order (probe_foot_orders.py).
+                    if (it == waypoints.end() && a[1] == 19 && a[5] > 0 && a[5] <= 255 &&
+                        mission.profile == SimulationProfile::Current && mission.start.type == 6001 &&
+                        vehicleMarkers[a[4]] == 0) {
+                        auto point = waypoints.lower_bound({a[4], 0});
+                        for (int n = 0; n < a[5]; ++n, ++point)
+                            if (point == waypoints.end() || point->first != std::make_pair(a[4], n) ||
+                                point->second != 1)
+                                return false;
+                        if (point != waypoints.end() && point->first.first == a[4])
+                            return false;
+                        walkToStart = footOnly = true;
+                    } else if (it == waypoints.end()) {
                         if (!mission.vehiclePathRules() || a[1] != 1 || a[5] ||
                             !mission.emptyOneWay[a[4]] || !targets.count({1, a[3]}))
                             return false;
@@ -790,6 +804,7 @@ EventRuntime::EventRuntime(const Mission &mission)
                     if (vehicle && a[4] >= 125)
                         return false;
                     command.destination = destination;
+                    command.walkToStart = walkToStart;
                     command.clearRoute = a[4] == 0;
                     command.route = a[4];
                     command.point = a[5];
