@@ -756,16 +756,20 @@ EventRuntime::EventRuntime(const Mission &mission)
                     if (it == waypoints.end() && !a[5] && a[1] == 1 && (alert || single)) {
                         auto first = waypoints.lower_bound({a[4], 0});
                         auto group = targets.find({1, a[3]});
-                        return (first == waypoints.end() || first->first.first != a[4]) &&
-                               group != targets.end() &&
-                               std::all_of(group->second.begin(), group->second.end(),
-                                           [&](auto member) {
-                                               const auto &o = mission.objects[member.first];
-                                               return member.first >= mission.actorStart &&
-                                                      life.known(o.id) && o.type != 1550 &&
-                                                      !actorModel(o.type).empty() &&
-                                                      initialCarrier(mission, o) < 0;
-                                           });
+                        auto soldier = [&](auto member) {
+                            const auto &o = mission.objects[member.first];
+                            return member.first >= mission.actorStart && life.known(o.id) &&
+                                   o.type != 1550 && !actorModel(o.type).empty() &&
+                                   initialCarrier(mission, o) < 0;
+                        };
+                        if ((first == waypoints.end() || first->first.first != a[4]) &&
+                            group != targets.end() && !group->second.empty() &&
+                            std::all_of(group->second.begin(), group->second.end(), soldier))
+                            return true;
+                        // A single vehicle order still has to pass the
+                        // directory and recipient checks below.
+                        if (alert)
+                            return false;
                     }
                     // BH17 event 68 sends one soldier one past the last
                     // marker. Retail walks to the original start, even if
