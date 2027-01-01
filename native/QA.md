@@ -1499,6 +1499,7 @@ Run the installed scene test against the combined 1.4.0.20 game. The solo replay
 The helicopter stops on its wheels without a scripted landing order. The player has no previous seat. Boarding from six metres away must fail. Approach the side of the cabin and board. The first frame of the climb must leave the player on foot. Event 78 credits the ride, event 98 credits the convoy and event 108 ends the mission.
 
 Linux x64 and Windows x64 under Wine both finished aboard aircraft 245 with 28 health after 6,146 frames on the replay counter following dismount. The test uses 100 ms frames and checks six credits and no casualty failure. It keeps the original actors, scripts and enemy sight. Native LAN extraction, Windows hardware and a complete retail comparison remain untested for this route.
+
 ## Campaign script diagnostics
 
 Reference checkout 376e315, combined 1.4.0.20 installation. Run the [mission checker](tools/README.md#check-installed-campaigns) with `--campaign-wac` and the game directory. No simulation ticks run. The previous loose-file checker reported a generic invalid condition at BH03 line 239. The compiler identifies the rejected `ssndead` predicate in block 11.
@@ -1509,9 +1510,16 @@ The initial scan found 20 rejected statements in 18 distinct blocks across 28 ma
 
 The installed WAC test supplies the signals for events 13 and 15 at time zero. It reads six clips from the game archives and checks the request order, speaker, duration and reply timing. The two calls without a range use 1,000, the value on all 13 explicit calls for those speakers. Compare their audible range with retail before treating that value as confirmed.
 
-The test isolates the script. Both events depend on event 11, which checks player condition 11 with argument 18 and entry into area 30. The engine still rejects that condition. A passing audio test gives no credit for reaching the objective.
+The test isolates the script. Both events depend on event 11, which checks player condition 11 with argument 18 and entry into area 30. The pickup test covers the item check separately. A passing audio test gives no credit for reaching the objective.
+
 ## Campaign event diagnostics
 
-On the combined 1.4.0.20 installation, the [BMS scan](tools/README.md#check-installed-campaigns) reported 467 disabled events in 3,733 slots across 28 maps. The first rejection was an action in 170 events, a trigger in 66 and a schedule in eight. Unresolved dependencies accounted for 133 more. The outcome guard withheld the remaining 90.
+On the combined 1.4.0.20 installation, the [BMS scan](tools/README.md#check-installed-campaigns) reported 330 disabled events in 3,733 slots across 28 maps. The first rejection was an action in 126 events, a trigger in 48 and a schedule in four. Unresolved dependencies accounted for 77 more. The outcome guard withheld the remaining 75.
 
-In Drug Smuggling Harbor, events 26 and 28 reject action zero. Events 48, 56 and 57 depend on 26. The result guard withholds events 15 and 19. This identifies where to test the squad orders. It does not establish their meaning in the original game.
+In Jungle Raid the scan rejects action two in events 1 and 2. Both use opcode 48. Compare the order with the original game before changing its interpretation.
+
+## Coastal Pipeline vehicle targeting
+
+Run the combat test with the 1.4.0.20 game directory. It reads TS09 event 47 and applies the original orders for infantry 39 and 25 using controlled positions and visibility. Before the fix both kept targeting the nearer player on the first update after the order. They now select Black Hawk 60, fall back when it is hidden, friendly or out of range, and drop the order when cleared. The test does not simulate vehicle shooter 58.
+
+BH01 event 15 already selected Humvee 5 through the convoy rules. The same checks cover it as a regression. Both fixtures passed on Linux x64 and Windows x64 under Wine. The cabin aim point is an estimate. These checks establish target selection and do not measure retail hit rates.

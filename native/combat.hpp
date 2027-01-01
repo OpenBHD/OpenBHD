@@ -48,7 +48,7 @@ class Combat {
             }
             // In addition to ordinary convoy targets, MED can explicitly
             // name aircraft (BH11 and BH16) and technicals (BH04, TS05).
-            if ((o.group > 0 || (airTargets && armedHumvee(o.type))) &&
+            if ((o.group > 0 || (airTargets && (armedHumvee(o.type) || o.type == 1272))) &&
                 (armedHumvee(o.type) || o.type == 1216 || o.type == 1226 || o.type == 1236 ||
                  o.type == 1243 || o.type == 1239 || o.type == 2135 ||
                  (o.type == 1272 && airTargets)))
@@ -186,10 +186,12 @@ class Combat {
                 if (other.group <= 0 && !(order && order->directOrder && requested == other.id))
                     continue;
                 bool convoy = armedHumvee(other.type) || other.type == 1216 || other.type == 1226;
+                bool direct = requested > 0 && requested == other.id;
                 bool ordered = group && other.group == group;
                 bool blackHawk = other.type == 1272;
-                if (other.team != 3 - o.team || (blackHawk ? o.type != 6305 : !convoy && !ordered) ||
-                    (p.carrier == other.id && !ordered && requested != other.id) || !active(j))
+                if (other.team != 3 - o.team ||
+                    (!direct && (blackHawk ? o.type != 6305 : !convoy && !ordered)) ||
+                    (p.carrier == other.id && !ordered && !direct) || !active(j))
                     continue;
                 // Helicopter origins sit at the rotor, above the cabin.
                 bool aircraft = blackHawk || other.type == 1236 || other.type == 1243;

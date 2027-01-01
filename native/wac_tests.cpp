@@ -217,8 +217,7 @@ static void jungleDialogue(const std::filesystem::path &root, const Mission &m) 
     Player p(m.start);
     EventRuntime e(m);
     WacRuntime w(m, root);
-    // Supply just the two start signals. BMS event 11, their common
-    // prerequisite, still depends on an unsupported player condition.
+    // Isolate dialogue timing from the pickup and area checks in event 11.
     e.implemented.at(13) = e.implemented.at(15) = true;
     e.triggered.at(13) = e.triggered.at(15) = true;
     const std::array<const char *, 6> names = {"TDltC103.wav", "Tplay335.wav", "TDltD010.wav",
