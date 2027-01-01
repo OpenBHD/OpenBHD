@@ -1441,3 +1441,9 @@ Run the WAC tests against the combined 1.4.0.20 archives. The test injects playe
 Check the five numbered sound requests and the engine sound on 261. Two emitters share number 20. The sound request preserves that number. Artillery still requires a unique position. The test does not establish which emitter plays in retail. The garage music cue references missing actor 1766. Its isolated write never runs here. No gameplay command may use that exception.
 
 Both native builds accepted all 145 BMS rules and 13 WAC blocks. The first unmodified Linux x64 run with automatic aiming ended at tick 471 at 10 Hz. The player died on the Humvee before the first objective.
+
+## Gasoline Alley convoy
+
+Run the scene tests on the original combined archives. The automated player aims from the Humvee gun camera. At 10 Hz, aiming from the current position missed the first rifleman and the player died at tick 471. The new replay extrapolates the last frame of vehicle movement before aiming. The mission, enemy sight and combat rules are unchanged.
+
+Linux x64 and Windows x64 under Wine both triggered the barrel ambush, credited the first objective at tick 1138 and allowed dismount at 1141. The player reached the ground with 46 health and two charges. The separate gunship test still uses an isolated route with enemy sight disabled.

@@ -29,7 +29,7 @@ BMS coverage measures the share of nonempty event rules accepted at load time. A
 | BH01 | Marka Breakdown | 92.0% | 13 | 0 | Check event 115, the first casualty and event 35 in the ambush. |
 | BH02 | Bandit's Crossing | 93.8% | 11 | 0 | Check group 59 after its last marker and the truck turn after tick 5592. |
 | BH03 | River Raid | 73.5% | 39 | 1 | Trace each boat and passenger order through dismount and extraction. |
-| BH04 | Gasoline Alley | 100.0% | 0 | 0 | Trace mounted fire and the gunner death at tick 471, then check both pickup vehicles. |
+| BH04 | Gasoline Alley | 100.0% | 0 | 0 | Clear the garage after dismount, then check demolition and boarding both pickup vehicles. |
 | BH06 | Besieged | 87.2% | 15 | 0 | Survive the opening ride with normal enemy sight. Record civilian losses. |
 | BH08 | Radio Aidid | 100.0% | 0 | 0 | Compare ladder speed, tower damage and extraction timing with retail. |
 | BH10 | Russian Underground | 86.3% | 20 | 7 | Resolve the seven disabled script blocks and follow the door gun transfer. |

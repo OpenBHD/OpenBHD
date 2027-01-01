@@ -924,8 +924,11 @@ int main(int argc, char **argv) {
             mortarOpening(root, m, t);
             demolition(root, m, t);
         }
-        if (code == "BH04")
+        if (code == "BH04") {
             qa::alleyGunRun(root, m, t);
+            Session convoy;
+            qa::alleyConvoy(root, m, t, convoy);
+        }
         if (code == "TS04") {
             qa::arrestDemolition(root, m, t);
             qa::arrestApproach(root, m, t);
