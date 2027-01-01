@@ -1,3 +1,5 @@
+#include "areas.hpp"
+#include "coop_last_stand.hpp"
 #include "coop.hpp"
 #include "replay_combat.hpp"
 #include <iostream>
@@ -72,31 +74,43 @@ class Escort {
 };
 
 int main(int argc, char **argv) try {
-    if (argc != 5 || (std::string(argv[2]) != "host" && std::string(argv[2]) != "join")) return 2;
+    if ((argc != 5 && argc != 6) || (std::string(argv[2]) != "host" && std::string(argv[2]) != "join")) return 2;
     bool host = std::string(argv[2]) == "host";
     std::filesystem::path root = argv[1];
     using Paths = std::vector<std::filesystem::path>;
-    Match game(root, host, host ? Paths{"BH19", argv[3], argv[4]} : Paths{"127.0.0.1", argv[4]}, true);
+    std::string code = argc == 6 ? argv[5] : "BH19";
+    bool last = code == "BH18";
+    require(last || code == "BH19", "Unsupported route");
+    Match game(root, host, host ? Paths{code, argv[3], argv[4]} : Paths{"127.0.0.1", argv[4]}, true);
     std::cout << "loading " << game.local << std::endl;
+    require(game.map.code == code, "Unexpected host mission");
     auto terrain = loadTerrain(root, game.map);
     game.begin(root, terrain);
     const auto &scene = game.players[game.local].scene;
     const auto &ev = scene.missionEvents();
-    Escort controller(game.map, scene);
+    std::optional<Escort> escort;
+    if (!last) escort.emplace(game.map, scene);
+    qa::LastStandPeer stand;
     using Result = EventRuntime::Result;
     auto &me = game.players[game.local];
     bool live = true;
-    while (game.tick <= 4500 && ev.result == Result::Running && live) {
+    auto running = [&] {
+        return ev.result == Result::Running ||
+               (last && ev.result == Result::BlueWin && !ev.completed[4]);
+    };
+    int shots = 0;
+    while (game.tick <= (last ? 3200 : 4500) && running() && live) {
         bool wasAlive = me.player.alive;
-        Input c = controller.controls(game);
+        Input c = last ? stand.controls(game) : escort->controls(game);
         double dt = .1;
         bool fired = false;
         auto limit = std::chrono::steady_clock::now() + std::chrono::seconds(60);
         while (!game.update(terrain, dt, c, fired)) {
-            require(std::chrono::steady_clock::now() < limit, "BH19 synchronization timeout");
+            require(std::chrono::steady_clock::now() < limit, "Co-op synchronization timeout");
             dt = 0;
             std::this_thread::sleep_for(std::chrono::microseconds(150));
         }
+        shots += fired;
         if (wasAlive && !me.player.alive) {
             std::cout << "Player " << game.local + 1 << " died on tick " << game.tick;
             for (const auto &o : scene.shots())
@@ -108,34 +122,47 @@ int main(int argc, char **argv) try {
         live = false;
         for (unsigned i = 0; i < game.count; ++i) live |= game.players[i].player.alive;
         if (game.tick % 300 == 0)
-            std::cout << "tick " << game.tick << " road " << controller.marker() << " position "
+            std::cout << "tick " << game.tick << " road " << (last ? stand.marker() : escort->marker()) << " position "
                       << me.player.x << " " << me.player.y << " health " << me.player.health
                       << " ammo " << me.rifle.ammoText() << " events " << ev.fired << std::endl;
     }
-    bool passed = ev.result == Result::BlueWin && !ev.triggered.at(34);
-    std::cout << "BH19 " << game.count << " players " << game.tick << " ticks "
+    bool passed = last ? qa::last_stand::complete(scene) && shots > 0 && stand.marker() > 2
+                       : ev.result == Result::BlueWin && !ev.triggered.at(34);
+    if (last && !passed)
+        std::cout << "Player " << game.local + 1 << " marker " << stand.marker()
+                  << " firing frames " << shots << std::endl;
+    std::cout << code << " " << game.count << " players " << game.tick << " ticks "
               << (ev.result == Result::BlueWin ? "victory" : ev.result == Result::RedWin
                         ? "defeat" : !live ? "team lost" : "timeout") << " objectives";
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < (last ? 5 : 3); ++i) {
         passed &= ev.completed[i] && !ev.failed[i];
         std::cout << ' ' << (ev.completed[i] ? "done" : ev.failed[i] ? "failed" : "open");
     }
-    std::cout << " vehicles";
-    for (int id : {171, 156, 158, 159, 170}) {
-        passed &= scene.health(id) > 0;
-        std::cout << ' ' << id << '=' << scene.health(id);
+    if (last) {
+        auto &areas = game.map.areas;
+        auto pickup = std::find_if(areas.begin(), areas.end(), [](const auto &a) { return a[0] == 8; });
+        require(pickup != areas.end(), "Missing pickup zone");
+        passed &= !me.player.alive || contains(*pickup, me.player);
+        std::cout << " mortars " << scene.health(3157) << ' ' << scene.health(3161);
+    } else {
+        std::cout << " vehicles";
+        for (int id : {171, 156, 158, 159, 170}) {
+            passed &= scene.health(id) > 0;
+            std::cout << ' ' << id << '=' << scene.health(id);
+        }
     }
     std::cout << " players";
     for (unsigned i = 0; i < game.count; ++i) {
         const auto &s = game.players[i];
-        std::cout << ' ' << s.player.health << ',' << s.rifle.ammoText();
+        std::cout << ' ' << s.player.health << ',' << s.rifle.ammoText() << ',' << s.player.x << ',' << s.player.y;
     }
     std::cout << " events";
     for (size_t i = 0; i < ev.triggered.size(); ++i)
         if (ev.triggered[i]) std::cout << ' ' << i;
     std::cout << std::endl;
-    for (int i : {3, 4, 7, 8, 35, 42, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 57})
-        passed &= ev.triggered.at(i);
+    if (!last)
+        for (int i : {3, 4, 7, 8, 35, 42, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 57})
+            passed &= ev.triggered.at(i);
     return passed ? 0 : 1;
 } catch (const std::exception &e) {
     std::cerr << e.what() << std::endl;
