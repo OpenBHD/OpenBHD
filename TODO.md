@@ -12,7 +12,7 @@ The reference is the 32-bit game with Team Sabre installed. Compare the default 
 | Native co-op automated completions by roster size | 15 of 81 | 18.5% |
 | Campaign Co-op start markers read | 109 of 109 | 100.0% |
 | Opening checkpoints exchanged between Linux x64 and Windows x64 under Wine | 28 of 28 | 100.0% |
-| BMS rules accepted | 2,780 of 3,197 | 87.0% |
+| BMS rules accepted | 2,782 of 3,197 | 87.0% |
 | WAC blocks enabled | 1,382 of 1,397 | 98.9% |
 | Campaign missions completed by the automated player | 5 of 27 | 18.5% |
 | Full campaign missions verified against retail from start to finish | 0 of 27 | 0.0% |
@@ -29,7 +29,7 @@ BMS coverage measures the share of nonempty event rules accepted at load time. A
 | BH01 | Marka Breakdown | 88.3% | 19 | 0 | Check event 115, the first casualty and event 35 in the ambush. |
 | BH02 | Bandit's Crossing | 91.5% | 15 | 0 | Check group 59 after its last marker and the truck turn after tick 5592. |
 | BH03 | River Raid | 66.7% | 49 | 1 | Trace each boat and passenger order through dismount and extraction. |
-| BH04 | Gasoline Alley | 93.8% | 9 | 0 | Compare the Humvee ambush, vehicle damage and squad regrouping. |
+| BH04 | Gasoline Alley | 95.2% | 7 | 0 | Compare the Humvee ambush, vehicle damage and squad regrouping. |
 | BH06 | Besieged | 87.2% | 15 | 0 | Survive the opening ride with normal enemy sight. Record civilian losses. |
 | BH08 | Radio Aidid | 100.0% | 0 | 0 | Compare ladder speed, tower damage and extraction timing with retail. |
 | BH10 | Russian Underground | 86.3% | 20 | 7 | Resolve the seven disabled script blocks and follow the door gun transfer. |

@@ -31,6 +31,29 @@ static void engagementOrders() {
     assert(!life.supports({0, 3, 8, 8, 50, -1, -1, 0}));
 }
 
+static void gunshipOrders() {
+    Mission m;
+    m.objects = {{1232, 10, 0, 0, 0, 0, "", 6}, {1232, 11, 0, 0, 0, 0, "", 6}};
+    Lifecycle life(m);
+    Record angle{0, 3, 46, 6, -4, -1, -1, 0};
+    Record fire{0, 3, 45, 6, 1, -1, -1, 0};
+    assert(life.apply(angle) && life.apply(fire));
+    for (int id : {10, 11})
+        assert(life.find(id)->firing && life.find(id)->firingAngle == -4);
+    assert(!life.apply({0, 3, 46, 6, -91, -1, -1, 0}));
+    assert(!life.apply({0, 3, 45, 6, 2, -1, -1, 0}));
+    assert(life.apply({0, 3, 45, 6, 0, -1, -1, 0}));
+    assert(!life.find(10)->firing && !life.find(11)->firing);
+    life.reserveGroup(9);
+    assert(!life.supports({0, 3, 45, 9, 1, -1, -1, 0}));
+    m.profile = SimulationProfile::Squad;
+    assert(!Lifecycle(m).supports(fire) && !Lifecycle(m).supports(angle));
+    m.profile = SimulationProfile::Current;
+    m.objects.back().type = 6305;
+    Lifecycle mixed(m);
+    assert(!mixed.apply(fire) && !mixed.apply(angle) && !mixed.find(10)->firing);
+}
+
 static void groupOrders() {
     Mission m;
     m.objects = {{1696, 10, 0, 0, 0, 0, "", 31}, {1696, 11, 0, 0, 0, 0, "", 31},
@@ -88,6 +111,7 @@ static void retailOrders(const std::filesystem::path &root) {
 
 int main(int argc, char **argv) {
     engagementOrders();
+    gunshipOrders();
     groupOrders();
     Mission m;
     Player p(m.start);

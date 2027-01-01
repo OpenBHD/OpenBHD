@@ -1,5 +1,6 @@
 #pragma once
 #include "group_orders.hpp"
+#include <algorithm>
 #include <map>
 #include <set>
 
@@ -196,6 +197,14 @@ class Lifecycle {
             return !a[2] && a[4] >= 0 && a[4] <= 2;
         if (a[1] != 3 && a[1] != 21)
             return false;
+        // BH04 group 6 addresses the AH-6 at route 4 point 11.
+        // Only accept a group order when every recipient has these guns.
+        if (a[1] == 3 && (a[2] == 45 || a[2] == 46)) {
+            const auto &members = groups.at(a[3]);
+            if (!members.empty() && std::all_of(members.begin(), members.end(),
+                                                [&](int id) { return find(id)->type == 1232; }))
+                return a[2] == 45 ? (a[4] == 0 || a[4] == 1) : (a[4] >= -90 && a[4] <= 90);
+        }
         // MED 2.06b Accuracy and Attack Distance. TS08 uses 0%,
         // TS10 sets a zero range, TS03 event 9 sets 450 metres.
         // TS04 groups include two bridge sections. The flag is separate

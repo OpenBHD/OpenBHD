@@ -1263,3 +1263,9 @@ The three-player and four-player routes bring two guests within a few centimetre
 The isolated TS04 demolition test places the player over a gap at (363.1, -826) on the west span. Before the fix a standing player fell from 25.9 m to 14.8 m in 15 frames at 10 Hz. Check the adjacent planks within 25 cm of the player. The test also walks east across the gap at 10, 20 and 40 Hz, then checks that destroying the west span removes its support.
 
 A separate co-op fall near the east bank started at tick 5051. The player drifted south while aiming and left the deck near (423, -828.3). The replay needs to stay on the bridge. The footprint check does not extend the deck to cover that route.
+
+## Gasoline Alley gunship orders
+
+On the combined 1.4.0.20 installation, BH04 events 51 and 52 command group 6 at route 4 point 11. The only member is AH-6 SSN 623. The engine accepted individual firing orders but skipped both group events. The lifecycle tests cover both orders on two gunships and reject invalid values, empty groups and mixed groups.
+
+The scene test keeps events 5, 51 and 52, starts the flight immediately, disables enemy sight and clears the other scripts. The helicopter follows the original route. Linux x64 and Windows x64 under Wine both started the pass at tick 1748, fired 24 salvos at minus four degrees and stopped at tick 1767. The test also checks the exclusive target group and scripted deaths. These are native results at 10 Hz. The unattended original mission ended in player death before the pass. Its full convoy sequence and retail timing remain unverified.
