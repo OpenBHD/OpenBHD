@@ -23,7 +23,7 @@ The Windows and Linux clients share a Vulkan renderer. Software rendering is ava
 ## Features
 
 - **Campaigns**. Load 27 missions and the training range. Use the title and pause menus, save slots and checkpoint previews. See the [campaign test results](TODO.md#progress) for solo and co-op completions.
-- **Display and audio**. Choose Vulkan, software display or OpenGL presentation with CPU rendering. Sound settings include spatial playback and headphones.
+- **Display and audio**. Choose Vulkan, software display or OpenGL presentation with CPU rendering. Sound settings include spatial playback, headphones and music from the installed game.
 - **LAN play**. Start a fixed roster of two to four in co-op or up to 32 in competitive modes. The dedicated host supports bots for practice.
 - **Crash review**. Inspect a short fault summary before sharing it. [Privacy and disable switches](CRASHES.md)
 
