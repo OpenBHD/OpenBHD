@@ -178,9 +178,14 @@ void Scene::move(Player &p, const Terrain &t, double dt, double f, double s, dou
                 return;
             Vertex ray{a / step, b / step, 0};
             double head = std::max(p.eyeHeight(), Player::height(p.posture));
-            for (double height : {std::min(.48, head * .5), head * (1.1 / 1.68), head})
-                if (d.trace({p.x, p.y, p.z + height}, ray, step + .3) < step + .3)
+            for (double height : {std::min(.48, head * .5), head * (1.1 / 1.68), head}) {
+                int obstacle = -1;
+                if (d.trace({p.x, p.y, p.z + height}, ray, step + .3, &obstacle) >= step + .3)
+                    continue;
+                if (height != .48 || !d.stairStep(p, ray, step, head, obstacle))
                     return;
+                break;
+            }
             p.x += a;
             p.y += b;
         };

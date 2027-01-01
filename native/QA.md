@@ -188,6 +188,14 @@ The BH19 scene test briefly places the player in areas 75, 76 and 77 and returns
 
 The BH19 detail capture uses an observer camera and triggers the first pass. The BH08 capture enters area 21 and positions the player near the generator. Shooting the generator completes objective two and shows objective three. BH00 also switches off its default lamps and removes target 4882. The BH08 Windows run under Wine checked night vision at launch, after pressing N and after restarting. These runs do not establish campaign completion.
 
+## Radio Aidid stairs
+
+Run `sh native/test.sh "$game"` with Black Hawk Down 1.4.0.20 and Team Sabre. The BH08 collision fixture starts the player at (488.87, -1713.76, 35.055) and disables enemy vision. It tests movement alone.
+
+Before the fix, walking west stopped at X 487.87 with 100 ms frames. The leg collision ray reached the next riser before the floor check could lift the player onto the first step. The same approach stopped at X 487.62 with 50 ms frames and X 487.41 with 16 ms frames.
+
+On Linux x64 and Windows x64 under Wine, the player now climbs the three flights to heights 39.855, 44.655 and 49.446, then walks back to 35.055 at all three frame times. A second fixture places the generator over the first tread to test low clearance. The player must stop before stepping up. The separate shuttered building test checks wall collision.
+
 ## Humvee convoy
 
 The BH19 detail run also drives the convoy from the starting street. The test moves forward into the trigger for 0.4 seconds, then checks both gunners against the rotating .50 Cal handles through the first turn. At 45 seconds all five vehicles have stayed over eight metres apart. The Humvees and LAVs use the same provisional road acceleration. This does not model general traffic collisions.

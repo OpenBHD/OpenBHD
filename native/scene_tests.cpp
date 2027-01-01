@@ -4,6 +4,7 @@
 #include "hud.hpp"
 #include "raster.hpp"
 #include "scene.hpp"
+#include "stair_tests.hpp"
 #include "mile_replay.hpp"
 #include "last_stand_replay.hpp"
 #include "radio_tests.hpp"
@@ -905,6 +906,7 @@ int main(int argc, char **argv) {
             powerCut(root, m, t);
         if (code == "BH08") {
             qa::radioDemolition(root, m, t);
+            qa::stairwell(root, m, t);
             squadClearance(root, m, t);
             proneRoll(root, m, t);
             rollAgainstWall(root, m, t);

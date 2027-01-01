@@ -225,6 +225,7 @@ struct Scene::Data {
     void vehicles(Player &p, const Terrain &t, double dt);
 
     void indexWorld();
+    bool stairStep(Player &p, Vertex direction, double distance, double head, int obstacle) const;
     double trace(Vertex origin, Vertex ray, double limit, int *index = nullptr, int exclude = -1,
                  Vertex *normal = nullptr, bool sceneryOnly = false) const;
     double cast(const Terrain &t, Vertex o, Vertex ray, double limit, int source, int &index,
