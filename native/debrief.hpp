@@ -41,7 +41,7 @@ struct MissionScore {
 class Debrief {
     Hud::Image backdrop, font;
     Hud::Glyph glyphs[128]{};
-    bool victory;
+    bool victory, killed;
     static Bytes background(const std::filesystem::path &root, bool win) {
         // Team Sabre replaces the win page. The purple loss page is still
         // loaded from the base game in the combined 1.4.0.20 install.
@@ -51,8 +51,8 @@ class Debrief {
     }
 
   public:
-    double reveal() const { return victory ? 7. : 6.; }
-    double ready() const { return victory ? 13. : 9.; }
+    double reveal() const { return victory ? 7. : killed ? 4.5 : 6.; }
+    double ready() const { return victory ? 13. : killed ? 8. : 9.; }
     int stage(double age) const {
         if (age < reveal())
             return -1;
@@ -64,7 +64,31 @@ class Debrief {
     // LAVs in the closing frames. The original end script is not read.
     bool closing(Scene &scene, const Terrain &terrain, const Mission &mission, double age, int w,
                  int h, uint32_t *pixels, const Player *player = nullptr, double pitch = 0) const {
-        if (!victory || age >= reveal())
+        if (age >= reveal() || !pixels || w <= 0 || h <= 0)
+            return false;
+        if (killed && player && !player->alive) {
+            scene.draw(terrain, *player, 0, 1., w, h, pixels, 0, true, nullptr, nullptr, true,
+                       nullptr, false, age);
+            // 1.4.0.20, BH01 and a range encounter. The bars darken in
+            // place, then the live picture fades to white inside them.
+            const int bars = std::max(0, (h - w * 9 / 16) / 2);
+            const int dark = int(256 * std::clamp(age / 1.5, 0., 1.));
+            const int white = int(256 * std::clamp((age - 3.9) / .6, 0., 1.));
+            for (int y = 0; y < h; ++y) {
+                bool edge = y < bars || y >= h - bars;
+                int weight = edge ? dark : white;
+                if (!weight) continue;
+                for (int x = 0; x < w; ++x) {
+                    auto &color = pixels[size_t(y) * w + x];
+                    unsigned gain = 256 - weight;
+                    color = (((color & 0xff00ff) * gain >> 8) & 0xff00ff) |
+                            (((color & 0xff00) * gain >> 8) & 0xff00);
+                    if (!edge) color += (255 * weight >> 8) * 0x010101;
+                }
+            }
+            return true;
+        }
+        if (!victory)
             return false;
         if (mission.code == "BH00" && player) {
             // The flag and tower move 1.76 times farther from screen
@@ -86,9 +110,9 @@ class Debrief {
         std::fill_n(pixels + size_t(h - bars) * w, size_t(bars) * w, 0u);
         return true;
     }
-    Debrief(const std::filesystem::path &root, bool win)
+    Debrief(const std::filesystem::path &root, bool win, bool dead = false)
         : backdrop(background(root, win)), font(root / "localres.pff", "impac22b.fnt", 2),
-          victory(win) {
+          victory(win), killed(dead && !win) {
         for (int i = 32; i < 127; ++i) {
             auto *record = font.bytes.data() + 32 + (i - 32) * 20;
             uint32_t page;
@@ -128,7 +152,8 @@ class Debrief {
                 // Quantize before adding the viewport offset so moving the
                 // page by whole pixels preserves bilinear sample weights.
                 auto subpixel = [](double v) { return std::round(v * 256.) / 256.; };
-                f.sprite(font, left + subpixel(scale * x), first + subpixel(scale * (y - 96)), 255,
+                f.sprite(font, left + subpixel(scale * x), first + subpixel(scale * (y - 96)),
+                         killed ? int(255 * std::clamp(age - reveal() - (y > 500 ? 2. : .7), 0., 1.)) : 255,
                          0xffffff, g, spacing / 1.28);
                 x += spacing * (g.w - 3);
             }

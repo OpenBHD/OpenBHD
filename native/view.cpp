@@ -362,7 +362,7 @@ struct Viewer : Session {
             speak();
             if (!debrief && !endAge) {
                 try {
-                    debrief.emplace(root, scene.missionEvents().result == EventRuntime::Result::BlueWin);
+                    debrief.emplace(root, scene.missionEvents().result == EventRuntime::Result::BlueWin, !player.alive);
                 } catch (const std::exception &) {
                     // Keep the status and F6 restart available on incomplete installs.
                 }
@@ -370,6 +370,7 @@ struct Viewer : Session {
             int before = debrief ? debrief->stage(endAge) : 0;
             endAge += dt;
             if (debrief && (before != debrief->stage(endAge) ||
+                            (!player.alive && before < 6) ||
                             (before < 0 && (map.code == "BH18" || map.code == "BH00") && player.alive)))
                 refresh(true);
             return;

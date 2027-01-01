@@ -4,6 +4,7 @@
 #include "hands.hpp"
 #include "carriage.hpp"
 #include "hud.hpp"
+#include "debrief.hpp"
 #include "raster.hpp"
 #include "scene.hpp"
 #include "stair_tests.hpp"
@@ -295,6 +296,26 @@ static void encounter(const std::filesystem::path &root) {
     p = Player(m.start);
     scene.load(root, m, t);
     assert(!step(1) && !p.alive && !p.health && scene.voices().empty());
+    {
+        Debrief loss(root, false, true);
+        const Player before = p;
+        auto frame = [&](double age) {
+            std::vector<uint32_t> image(320 * 240);
+            assert(loss.closing(scene, t, m, age, 320, 240, image.data(), &p));
+            return image;
+        };
+        auto kneeling = frame(1.5), fallen = frame(3.8), fade = frame(4.49);
+        assert(kneeling != fallen && fallen == frame(3.8));
+        for (int i = 0; i < 320 * 240; ++i) {
+            if (i < 320 * 30 || i >= 320 * 210)
+                assert(!kneeling[i] && !fallen[i] && !fade[i]);
+            else
+                assert((fade[i] & 0xf0f0f0) == 0xf0f0f0);
+        }
+        assert(!loss.closing(scene, t, m, 4.5, 320, 240, fade.data(), &p));
+        assert(p.x == before.x && p.y == before.y && p.z == before.z &&
+               p.heading == before.heading && !p.alive && p.carrier == before.carrier);
+    }
     assert(!step(19) && scene.missionEvents().result == EventRuntime::Result::Running);
     assert(!step(1) && scene.missionEvents().result == EventRuntime::Result::RedWin);
     assert(scene.voices().size() == 1 && scene.voices()[0].sound == "cmda520.wav");

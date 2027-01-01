@@ -233,6 +233,10 @@ struct Scene::Data {
     bool competitive = false, teamDeathmatch = false;
     bool shootPeer(Vertex origin, Vertex ray, double limit, int damage);
     Rig soldier;
+    Instance casualty{-1, 0, {}, 1, 0, 2, {}};
+    bool attemptedDeathRig = false;
+    double lastFall = -1;
+    void deathView(const Terrain &, Player &, double &, double);
     Motion idlePose, runPose, kneelPose, seatedPose, fallenPose;
     std::optional<Held> held;
     void poseTeam();
@@ -310,4 +314,5 @@ const std::vector<Object> &Scene::positions() const { return data->routes.object
 #include "scene/equipment.inl"
 #include "scene/ladder.inl"
 #include "scene/simulation.inl"
+#include "scene/death.inl"
 #include "scene/render.inl"
