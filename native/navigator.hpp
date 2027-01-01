@@ -9,38 +9,23 @@ namespace navigator_detail {
 // 128 lists immediately after the objects each hold flags, a count, and
 // 32 zero-based indices into the third (marker) object partition. The
 // list preserves the authored order even when point numbers have gaps.
-inline std::vector<Object> path(const Mission &m, const Bytes &data,
+inline std::vector<Object> path(const Mission &m,
                                 const std::map<std::string, std::string> &text) {
-    if (data.size() < 616 || !std::equal(data.begin(), data.begin() + 4, "BMS\x11"))
-        return {};
-    auto word = [&](size_t i) { return size_t(data[i]) + (size_t(data[i + 1]) << 8); };
-    auto value = [&](size_t i) { return word(i) + (word(i + 2) << 16); };
-    size_t start = 616 + word(578) + word(582);
-    size_t first = value(164) + value(168), count = value(172);
-    size_t total = first + count + value(176);
-    if (total != m.objects.size() || start > data.size() || total > (data.size() - start) / 176)
-        return {};
-    size_t table = start + total * 176;
-    if (data.size() - table < 128 * 136)
-        return {};
     std::vector<Object> result;
     int best = 0;
     bool tie = false;
-    for (int route = 1; route < 125; ++route) {
-        size_t p = table + 136 * route;
-        if (!(value(p) & 2) || !value(p + 4))
-            continue;
-        if (value(p + 4) > 32)
+    for (const auto &indices : m.playerPaths) {
+        if (indices.empty() || indices.size() > 32)
             return {};
         std::vector<Object> candidate;
         bool named = false;
-        for (size_t j = 0; j < value(p + 4); ++j) {
-            size_t index = value(p + 8 + 4 * j);
-            if (index >= count)
+        for (size_t index : indices) {
+            if (index >= m.objects.size())
                 return {};
-            auto o = m.objects[first + index];
-            if (o.type != 6005 || o.route != route ||
-                (!candidate.empty() && o.waypoint <= candidate.back().waypoint))
+            auto o = m.objects[index];
+            if (o.type != 6005 || o.route < 1 || o.route >= 125 ||
+                (!candidate.empty() && (o.route != candidate.back().route ||
+                                        o.waypoint <= candidate.back().waypoint)))
                 return {};
             o.model.clear();
             // BH10 uses slot 000 for Alpha. Other missions use an empty
@@ -224,7 +209,7 @@ class Navigator {
         auto archive = root / (ts ? "EXP1.PFF" : "localres.pff");
         auto stem = (ts ? "tsbhd_" : "spbhd_") + m.code.substr(2);
         auto text = briefing_detail::readText(member(archive, stem + ".bin"));
-        path = navigator_detail::path(m, member(archive, stem + ".bms"), text);
+        path = navigator_detail::path(m, text);
         if (!path.empty())
             compile(m);
     }

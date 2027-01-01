@@ -45,6 +45,8 @@ struct Mission {
     std::string code, title, terrain;
     Object start;
     std::vector<Object> objects;
+    // Ordered object indices from the active BMS player lists.
+    std::vector<std::vector<size_t>> playerPaths{};
     std::vector<Event> events;
     std::string script;
     std::string primary;

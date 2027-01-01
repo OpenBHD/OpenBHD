@@ -237,6 +237,44 @@ Mission parse(const Bytes &d, const std::string &code, MapMode mode) {
     // return leg from a missing number, duplicate or incomplete table.
     if (d.size() - end >= 128 * 136) {
         size_t count = u32(d, 172), base = m.actorStart - count;
+        // Campaign Co-op inserts three starts without renumbering the
+        // lists. Accept an offset only if every referenced marker agrees
+        // with its list and the unshifted table fails that same check.
+        auto validTable = [&](size_t shift) {
+            for (size_t route = 1; route < 125; ++route) {
+                size_t row = end + route * 136, n = u32(d, row + 4);
+                if (n > 32)
+                    return false;
+                for (size_t j = 0; j < n; ++j) {
+                    size_t index = shift + u32(d, row + 8 + j * 4);
+                    if (index >= count || m.objects[base + index].type != 6005 ||
+                        m.objects[base + index].route != int(route))
+                        return false;
+                }
+            }
+            return true;
+        };
+        size_t shift = countStarts == 4 && !validTable(0) && validTable(3) ? 3 : 0;
+        // The co-op map can have a different marker partition from the
+        // campaign archive. Resolve the table before releasing its bytes.
+        for (size_t route = 1; route < 125; ++route) {
+            size_t row = end + route * 136, n = u32(d, row + 4);
+            if (!(u32(d, row) & 2) || !n)
+                continue;
+            auto &path = m.playerPaths.emplace_back();
+            if (n <= 32) {
+                for (size_t j = 0; j < n; ++j) {
+                    size_t index = shift + u32(d, row + 8 + j * 4);
+                    if (index >= count)
+                        break;
+                    path.push_back(base + index);
+                }
+            }
+            if (path.size() != n || m.objects[path.front()].route != int(route)) {
+                m.playerPaths.clear();
+                break;
+            }
+        }
         std::array<size_t, 125> totals{};
         for (const auto &o : m.objects)
             if (o.type == 6005 && o.route > 0 && o.route < 125)
@@ -248,7 +286,7 @@ Mission parse(const Bytes &d, const std::string &code, MapMode mode) {
             std::array<Object *, 32> list{};
             size_t j = 0;
             for (; j < n; ++j) {
-                size_t index = u32(d, row + 8 + 4 * j);
+                size_t index = shift + u32(d, row + 8 + 4 * j);
                 if (index >= count)
                     break;
                 auto &o = m.objects[base + index];

@@ -975,3 +975,9 @@ Run the scene suite with the combined 1.4.0.20 game data. The 10 Hz replay in `h
 Check the helicopter exit, boat departure and Foxtrot clearance. Follow the river north and visit India. Plant a charge beside each drug boat and detonate from shore after visiting the village. Both hulls must be destroyed and the premature demolition failure must stay clear. Cross the ridge south of the village and enter extraction. Event 15, a Blue win and six completed objectives are required.
 
 Linux x64 and Windows x64 under Wine finished on tick 7234 with 10 health. The three squad members died during the pickup timeout on this route. The separate crossing replay exercises a faster pickup with all three alive. Neither run establishes retail completion or co-op support.
+
+## Active mission navigation
+
+Run the navigator suite with the combined 1.4.0.20 installation and Campaign Co-op installed. Before the fix, TS01 had no initial LAN waypoint. The navigator read a solo table against 1,496 co-op objects. The LAN file also lists its first route 124 marker at index 23 while the marker itself is at 26. All 124 route entries resolve with the same three-place adjustment. TS02 has one shared start and all 164 references already resolve.
+
+The test compares the opening marker of each installed co-op map to the campaign. It then places a test player on each TS01 marker through India and verifies the visits even while the helicopter script hides the display. This is a controlled navigation check. The malformed table cases cover wrong routes, invalid indices, repeated markers, oversized lists and truncation.
