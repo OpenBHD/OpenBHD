@@ -1,4 +1,4 @@
-// Run a neutral x64 opening and compare its event latches with a retail save.
+// Run an x64 opening and compare its event latches with a retail save.
 // Match inputs separately. Player movement, firing and difficulty affect the result.
 #include "retail_save.hpp"
 #include "playtest.hpp"
@@ -11,7 +11,8 @@
 using namespace bhd;
 namespace fs = std::filesystem;
 static bool compare(const fs::path &root, const fs::path &path,
-                    const std::vector<int> &ids, const fs::path &loose) {
+                    const std::vector<int> &ids, const fs::path &loose,
+                    uint32_t begin, uint32_t end) {
     auto saved = readRetailSave(path, !ids.empty());
     Playtest probe;
     probe.bms = loose;
@@ -27,7 +28,9 @@ static bool compare(const fs::path &root, const fs::path &path,
     // part and compare positions separately from the event state.
     uint32_t ticks = 0;
     while (!s.ended() && ticks < saved.ticks) {
-        s.apply(terrain, s.input(Action::Frame, 1. / 62));
+        auto input = s.input(Action::Frame, 1. / 62);
+        input.forward = ticks >= begin && ticks < end;
+        s.apply(terrain, input);
         ++ticks;
     }
     const auto &events = s.scene.missionEvents();
@@ -88,6 +91,25 @@ int main(int argc, char **argv) {
                 throw std::runtime_error("Missing loose map path");
             i += 2;
         }
+        uint32_t first = 0, stop = 0;
+        if (i < argc && fs::path(argv[i]) == "--forward") {
+            auto tick = [&] {
+                if (++i >= argc)
+                    throw std::runtime_error("Expected two forward movement ticks");
+                auto arg = fs::path(argv[i]).u8string();
+                uint32_t value = 0;
+                auto end = arg.data() + arg.size();
+                auto result = std::from_chars(arg.data(), end, value);
+                if (result.ec != std::errc{} || result.ptr != end || value > 62 * 3600)
+                    throw std::runtime_error("Expected a tick in the first hour");
+                return value;
+            };
+            first = tick();
+            stop = tick();
+            if (stop <= first)
+                throw std::runtime_error("Forward movement must end after it starts");
+            ++i;
+        }
         std::vector<int> ids;
         while (i + 1 < argc && fs::path(argv[i]) == "--actor") {
             auto arg = fs::path(argv[i + 1]).u8string();
@@ -100,11 +122,11 @@ int main(int argc, char **argv) {
             i += 2;
         }
         if (argc - i < 2)
-            throw std::runtime_error("Usage: compare_events [--map MAP.bms] [--actor SSN] GAME SAVE.bmx [more saves...]");
+            throw std::runtime_error("Usage: compare_events [--map MAP.bms] [--forward FIRST STOP] [--actor SSN] GAME SAVE.bmx [more saves...]");
         fs::path root(argv[i++]);
         bool ok = true;
         for (; i < argc; ++i)
-            ok &= compare(root, argv[i], ids, loose);
+            ok &= compare(root, argv[i], ids, loose, first, stop);
         return ok ? 0 : 1;
     } catch (const std::exception &e) {
         std::cerr << e.what() << std::endl;

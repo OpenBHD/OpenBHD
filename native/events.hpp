@@ -88,6 +88,11 @@ class EventRuntime {
     std::vector<int> particleRequests, dialogueRequests, closingRequests;
 
   private:
+    // One shared objective pickup for the campaign squad.
+    struct Manual { size_t index; int id, group; };
+    std::vector<Manual> manuals;
+    int collectedGroup = 0;
+    void collectManual(const Player &, const Movement &);
     std::map<int, int> lostHealth;
     struct Rule {
         Event event;

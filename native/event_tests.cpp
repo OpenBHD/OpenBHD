@@ -5,6 +5,46 @@
 #include <iostream>
 
 using namespace bhd;
+static void manualPickup() {
+    Mission m;
+    m.objects = {{2181, 925, 0, 0, 0, 0, "", 18}, {2181, 926, 5, 0, 0, 0, "", 19}};
+    m.actorStart = 2;
+    const Record mark{0, 35, 0, 1, 1, -1, -1, 0};
+    for (int group : {18, 19, 20})
+        for (int negate : {0, 1})
+            m.events.push_back({{{negate, 2, 11, 10000, group, -1, -1, 0}}, {mark}});
+    m.events.push_back({{{0, 2, 11, 10000, 18, -1, -1, 0},
+                         {0, 4, 1, 77, 1, -1, -1, 0}}, {mark}});
+    Player p(m.start), peer(m.start);
+    EventRuntime e(m);
+    EventRuntime::Movement movement{m.objects, {}};
+    e.members = {&p, &peer};
+    p.x = 1;
+    peer.x = .75;
+    peer.carrier = 7;
+    e.step(0, p, &movement);
+    assert(e.unsupported == 2 && e.triggered[1] && e.triggered[3] && !e.triggered[5]);
+    peer.carrier = 0;
+    peer.alive = false;
+    e.step(.1, p, &movement);
+    peer.alive = true;
+    peer.z = 3;
+    e.step(.1, p, &movement);
+    assert(e.life.active(925) && !e.triggered[0]);
+    peer.z = 0;
+    e.step(.1, p, &movement);
+    assert(!e.life.active(925) && e.triggered[0] && !e.triggered[6]);
+    peer.x = p.x = 5;
+    e.variables[77] = 1;
+    e.step(.1, p, &movement);
+    assert(e.triggered[6] && e.life.active(926) && !e.triggered[2]);
+    m.objects[1].group = 18;
+    assert(!EventRuntime(m).implemented[1]);
+    m.objects[1].group = 19;
+    m.objects[0].type = 2042;
+    assert(!EventRuntime(m).implemented[1]);
+}
+
 static void startupProbe() {
     Mission m;
     const int second = 4194304;
@@ -805,6 +845,7 @@ int main(int argc, char **argv) {
     campClearance();
     repeatFlags();
     mixedTriggers();
+    manualPickup();
     startupProbe();
     flagProbe();
     satchelZones();
@@ -976,6 +1017,24 @@ int main(int argc, char **argv) {
             if (code == "TS03")
                 for (int id : {31, 32, 33})
                     assert(runtime.triggered[id]);
+            if (code == "TS03" || code == "BH03") {
+                EventRuntime pickup(mission);
+                auto item = std::find_if(mission.objects.begin(), mission.objects.end(),
+                                         [](auto &o) { return o.type == 2181 && o.group == 18; });
+                assert(item != mission.objects.end());
+                Player visitor(*item);
+                if (code == "BH03") {
+                    // Isolate the pickup after both river checkpoints.
+                    pickup.triggered[40] = pickup.triggered[15] = true;
+                }
+                EventRuntime::Movement move{mission.objects, {}};
+                pickup.step(0, visitor, &move);
+                assert(!pickup.life.active(item->id));
+                if (code == "TS03")
+                    assert(pickup.triggered[10] && pickup.completed[2]);
+                else
+                    assert(pickup.triggered[41] && pickup.completed[2] && pickup.variables[23] == 1);
+            }
             if (code == "TS04") {
                 assert(runtime.implemented[32]);
                 assert(runtime.implemented[6] && !runtime.latched(6));

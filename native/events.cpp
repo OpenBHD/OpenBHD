@@ -77,6 +77,9 @@ void EventRuntime::healthLoss(int id, int before, int after) {
 bool EventRuntime::accepts(const Record &t, const Mission &mission) const {
     if ((t[0] != 0 && t[0] != 1) || t[7] || t[6] != -1)
         return false;
+    if (t == Record{t[0], 2, 11, 10000, t[4], -1, -1, 0})
+        return std::any_of(manuals.begin(), manuals.end(),
+                           [&](const Manual &item) { return item.group == t[4]; });
     if (t[1] == 2 && t[2] == 6)
         return t[4] > 0 && t[5] == -1 && lostHealth.count(t[3]);
     if ((t[1] == 1 || t[1] == 2) &&
@@ -131,7 +134,33 @@ bool EventRuntime::accepts(const Record &t, const Mission &mission) const {
     return false;
 }
 
+// The player retains the first manual after leaving the pickup site.
+// The training probe brackets the horizontal threshold between .75 and
+// 1 metre. Height tolerance is provisional for items placed on tables.
+void EventRuntime::collectManual(const Player &player, const Movement &movement) {
+    for (const auto &item : manuals) {
+        if (item.index >= movement.objects.size() || !life.alive(item.id))
+            continue;
+        const auto &o = movement.objects[item.index];
+        if (o.id != item.id || o.type != 2181 || o.group != item.group)
+            continue;
+        auto near = [&](const Player &p) {
+            return p.alive && !p.carrier && std::abs(p.z - o.z) <= 1.5 &&
+                   std::hypot(p.x - o.x, p.y - o.y) <= .875;
+        };
+        if (!near(player) && std::none_of(members.begin(), members.end(),
+                                          [&](auto *member) { return near(*member); }))
+            continue;
+        if (life.apply({0, 22, 0, item.id, -1, -1, -1, 0})) {
+            collectedGroup = item.group;
+            return;
+        }
+    }
+}
+
 bool EventRuntime::matches(const Record &t, const Player &player, const Movement *movement) const {
+    if (t[1] == 2 && t[2] == 11)
+        return (collectedGroup == t[4]) != bool(t[0]);
     if (t[1] == 2 && t[2] == 6)
         return life.active(t[3]) && ((lostHealth.at(t[3]) >= t[4]) != bool(t[0]));
     if ((t[1] == 1 || t[1] == 2) &&
@@ -307,6 +336,25 @@ EventRuntime::EventRuntime(const Mission &mission)
             std::all_of(pool.begin(), pool.end(), [&](auto who) { return life.known(who.second); })) {
             subjects.try_emplace(key);
             life.reserveGroup(key.second);
+        }
+    // Only the singleton mission manual is verified. Never infer a
+    // pickup from a missing, ambiguous or reassigned group.
+    if (mission.profile == SimulationProfile::Current)
+        for (const auto &[key, pool] : targets) {
+            if (key.first != 1 || key.second <= 1 || key.second >= 128 || pool.size() != 1)
+                continue;
+            auto [index, id] = pool.front();
+            const auto &o = mission.objects[index];
+            if (o.type != 2181 || o.group != key.second || !life.known(id))
+                continue;
+            for (const auto &event : mission.events)
+                if (std::any_of(event.triggers.begin(), event.triggers.end(), [&](const Record &t) {
+                        return t[0] >= 0 && t[0] <= 3 &&
+                               t == Record{t[0], 2, 11, 10000, key.second, -1, -1, 0};
+                    })) {
+                    manuals.push_back({index, id, key.second});
+                    break;
+                }
         }
     size_t isolated = 0;
     for (size_t i = 0; i < mission.events.size(); ++i) {
@@ -968,6 +1016,8 @@ void EventRuntime::step(double dt, const Player &player, const Movement *movemen
         }
         return;
     }
+    if (!collectedGroup && !manuals.empty() && movement)
+        collectManual(player, *movement);
     bool outside = hasBoundary && std::none_of(areas.begin(), areas.end(), [&](const Record &a) {
                        return a[7] == 1 && contains(a, player);
                    });

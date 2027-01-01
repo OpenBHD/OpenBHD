@@ -1118,3 +1118,26 @@ The first two runs provided seven samples between ticks 233 and 1877. At tick 16
 | 2910 | 226.39 m | 11.01 m |
 
 The earliest sample regressed by 60 centimetres. The largest remaining error is on the turn into route 3. All 53 event latches matched at each of the eleven samples. Only the opening was tested. Linux x64 and Windows x64 under Wine agreed on the comparison reports. The route test also compares the first 30 seconds at 32, 64 and 125 updates per second.
+
+### Mission manual pickup
+
+Run the following with a clean retail installation in `$game` and a disposable copy in `$copy`. Use a new empty directory for the generated mission.
+
+```sh
+probe=$(mktemp -d)
+python3 -B native/probe_manual.py "$game" --write "$probe"
+cp "$probe"/* "$copy/"
+```
+
+In Team Sabre 1.4.0.20 start Weapons Range South from Instant Action. Save at spawn, walk straight forward for about seven seconds, stop in the finish zone and save again. Inspect both saves before replaying the input.
+
+```sh
+python3 -B native/probe_manual.py "$copy/0spbhd_001.bmx"
+python3 -B native/probe_manual.py "$copy/0spbhd_002.bmx" --finish
+compare_events --map "$probe/spbhd_00.bms" --forward 257 691 "$game" \
+  "$copy/0spbhd_001.bmx" "$copy/0spbhd_002.bmx"
+```
+
+Replace 257 and 691 with the first moving tick and the first stopped tick for a new capture. The replay uses 62 ticks per second. At ticks 257 and 837, Linux x64 and Windows x64 under Wine each matched all 29 event states. Position errors were 0.868 m and 3.565 m.
+
+The first pickup was at a lateral offset of 0.75 m. The player passed the item at 1 m and kept the first pickup through the remaining items and the finish zone. The native radius of 0.875 m falls between these observations. Vertical tolerance, squad sharing and retention after death still need retail checks. Controlled objective tests in River Raid and Jungle Raid cover individual triggers only.
