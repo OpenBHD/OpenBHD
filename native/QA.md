@@ -900,3 +900,11 @@ mean absolute channel error was 0.071 on BH06. Classic frame pairs matched
 the earlier engine deeafb6 and renderer 7c319ff byte for byte on BH00 and
 TS10. These checks use stationary opening views without HUD or presentation
 filter. They do not measure sustained frame rate or retail accuracy.
+
+## Last Stand street exit
+
+Run `sh native/test.sh "$game"` with Black Hawk Down 1.4.0.20 and Team Sabre installed. The BH18 street test starts at the original player spawn and feeds 100 ms frames to the same session used for gameplay. It checks events 12 and 13, objective one and the appearance of objective two. No actors, weapons, damage or mission flags are changed.
+
+On Linux the player fired 23 shots and reached the first objective at tick 162 with 100 health. A separate run without firing ended in death at tick 121. The next direct route toward the street stalled near (2339.43, 2243.29). Check the path around the corner before extending the replay. The mortar and extraction tests still use controlled setups. This run earns no campaign completion credit.
+
+Run `python3 native/coop_mile.py "$game"` to check the shared combat controls against the full BH19 escort. Each client must report the same final objectives, vehicles, player state and event list.

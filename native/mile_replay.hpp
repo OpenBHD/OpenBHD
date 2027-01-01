@@ -1,6 +1,6 @@
 #pragma once
 #include "gameplay.hpp"
-#include "raster.hpp"
+#include "replay_combat.hpp"
 #include "scene.hpp"
 #include <algorithm>
 
@@ -10,23 +10,6 @@ namespace bhd::qa {
 class Mile {
     std::array<const Object *, 32> road{};
     size_t next = 0, actors;
-    static bool clear(const World &world, size_t target, Vertex eye, Vertex ray, double range) {
-        for (const auto &obj : world.objects) {
-            if (!obj.visible || size_t(obj.object) == target || obj.type == 2304 ||
-                (obj.type >= 2085 && obj.type <= 2100))
-                continue;
-            auto offset = eye - obj.position;
-            auto closest = offset + ray * std::clamp(-dot(offset, ray), 0., range);
-            if (dot(closest, closest) > obj.radius * obj.radius)
-                continue;
-            auto origin = obj.local(offset), dir = obj.local(ray);
-            for (auto &tri : *obj.mesh)
-                if (intersect(origin, dir, tri) < range)
-                    return false;
-        }
-        return true;
-    }
-
   public:
     int rounds = 0;
     double pitch = 0;
@@ -92,7 +75,7 @@ class Mile {
             if (length < .01)
                 continue;
             ray = ray * (1. / length);
-            if (!clear(*s.world(), i, eye, ray, length))
+            if (!clearShot(*s.world(), i, eye, ray, length))
                 continue;
             rifle.held = rifle.sight = true;
             p.heading = std::atan2(ray.x, ray.y) * degrees;

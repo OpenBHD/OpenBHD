@@ -669,6 +669,37 @@ static void demolition(const std::filesystem::path &root, Mission m, const Terra
     assert(!scene.select(p, Scene::Slot::Charge) && !scene.select(p, Scene::Slot::Detonator));
 }
 
+// Start in the damaged building and leave through the southeast street.
+// Only controller inputs may change the unmodified mission.
+static void lastStandExit(const std::filesystem::path &root, const Mission &m, const Terrain &t) {
+    constexpr std::pair<double, double> street[] = {
+        {2288.33, 2238.83}, {2288.33, 2236.67}, {2296, 2227},       {2297.17, 2226.33},
+        {2298.17, 2225.33}, {2300.5, 2220.5},   {2301.33, 2219.83}, {2301.83, 2219.67},
+        {2304, 2220},       {2306.5, 2218.67},  {2308.83, 2216.33}, {2308.83, 2213.83},
+        {2309.17, 2213.5},  {2309.67, 2213.33}, {2310.33, 2213.33}, {2314, 2215.17},
+        {2335.67, 2238.33}};
+    Session game;
+    game.begin(root, m, t, false);
+    const auto &p = game.player;
+    const auto &events = game.scene.missionEvents();
+    int ticks = 0, shots = 0;
+    for (auto [x, y] : street) {
+        while (std::hypot(x - p.x, y - p.y) >= .85 && !game.ended() && ticks < 300) {
+            auto yaw = std::atan2(x - p.x, y - p.y) * 57.2957795;
+            auto frame = qa::combatFrame(game, m.actorStart, yaw, true);
+            if (!game.rifle.magazine || (!frame.held && game.rifle.magazine < 12))
+                game.apply(t, game.input(Action::Reload));
+            shots += game.apply(t, frame);
+            ++ticks;
+        }
+    }
+    assert(!game.ended() && ticks < 300 && shots > 0);
+    assert(events.triggered.at(12) && events.triggered.at(13));
+    assert(events.completed[0] && !events.failed[0] && events.visible[1]);
+    std::cout << "BH18 first objective after " << ticks << " ticks, health " << p.health
+              << ", shots " << shots << '\n';
+}
+
 static void mortarOpening(const std::filesystem::path &root, const Mission &m, const Terrain &t) {
     Scene scene;
     scene.load(root, m, t);
@@ -939,6 +970,7 @@ int main(int argc, char **argv) {
             platformDemolition(platform, test, t, at, gun, [](auto &&...) {});
         }
         if (code == "BH18") {
+            lastStandExit(root, m, t);
             mortarOpening(root, m, t);
             demolition(root, m, t);
         }
