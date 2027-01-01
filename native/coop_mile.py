@@ -1,4 +1,4 @@
-"""Build and exercise BH18 and BH19 with separate native participants on loopback TCP."""
+"""Build and exercise BH08, BH18 and BH19 with separate native participants on loopback TCP."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import os
@@ -53,11 +53,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game", type=Path)
     parser.add_argument("--jobs", type=int, choices=(1, 2, 3), default=1)
-    parser.add_argument("--mission", choices=("BH18", "BH19"))
+    parser.add_argument("--mission", choices=("BH08", "BH18", "BH19"))
     args = parser.parse_args()
     game = args.game.resolve()
     os.chdir(Path(__file__).resolve().parent)
-    missions = (args.mission,) if args.mission else ("BH18", "BH19")
+    missions = (args.mission,) if args.mission else ("BH08", "BH18", "BH19")
     cases = [(n, code) for code in missions for n in (2, 3, 4)]
     for code in missions:
         source = game / f"CampaignCoop/LAN/cc{code.lower()}.bms"

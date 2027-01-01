@@ -933,17 +933,21 @@ On Linux x64 and Windows x64 under Wine the focused replay finished at tick 2,68
 
 ## Full LAN mission tests
 
-Run `python3 native/coop_mile.py "$game" --jobs 3` with Campaign Co-op installed. Use `--mission BH18` or `--mission BH19` for a single mission. Omit `--jobs 3` on machines that cannot run nine clients at once. The runner prints the mission source before building. The results below use the installed Campaign Co-op files on Linux x64.
+Run `python3 native/coop_mile.py "$game" --jobs 3` with Campaign Co-op installed. Use `--mission BH08`, `--mission BH18` or `--mission BH19` for a single mission. Omit `--jobs 3` to run one squad at a time. The runner prints the mission source before building. The results below use the installed Campaign Co-op files on Linux x64.
 
-Each player runs in a separate process over loopback TCP. The test compares the final tick, objective results, event IDs, health, ammunition and positions across peers. Last Stand requires both mortars destroyed, all five objectives and every survivor inside area 8. Every player must leave the start and fire. Mogadishu Mile checks all three objectives and the five convoy vehicles.
+Each player runs in a separate process over loopback TCP. The test compares the final tick, objective results, event IDs, health, ammunition and positions across peers.
 
-| Players | Last Stand victory with final credit | Mogadishu Mile victory |
-| ---: | ---: | ---: |
-| 2 | 2,632 ticks | 4,199 ticks |
-| 3 | 2,662 ticks | 4,194 ticks |
-| 4 | 2,615 ticks | 4,198 ticks |
+In Radio Aidid, every player must fire, reach the roof in area 26 and return alive to area 30. The lead player handles the charge. All clients must confirm the generator and mast are destroyed and both vehicles arrived.
 
-Windows x64 under Wine matched the Last Stand finish ticks and objective results for every roster. One player died in the three-player Last Stand run and one in the two-player escort. Each mission still requires every peer to report the same outcome. These runs do not test a retail client or a remote network.
+Last Stand requires both mortars destroyed, all five objectives and every survivor inside area 8. Every player must leave the start and fire. Mogadishu Mile checks all three objectives and the five convoy vehicles.
+
+| Players | Radio Aidid | Last Stand with final credit | Mogadishu Mile |
+| ---: | ---: | ---: | ---: |
+| 2 | 2,450 ticks | 2,632 ticks | 4,199 ticks |
+| 3 | 2,425 ticks | 2,662 ticks | 4,194 ticks |
+| 4 | 2,410 ticks | 2,615 ticks | 4,198 ticks |
+
+Windows x64 under Wine matched the Radio Aidid and Last Stand finish ticks and objective results for every roster. One player died in the three-player Last Stand run and one in the two-player escort. Each mission still requires every peer to report the same outcome. These runs do not test a retail client or a remote network.
 
 ### Blocked starts
 

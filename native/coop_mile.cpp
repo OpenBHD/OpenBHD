@@ -1,5 +1,6 @@
 #include "areas.hpp"
 #include "coop_last_stand.hpp"
+#include "coop_radio.hpp"
 #include "coop.hpp"
 #include "replay_combat.hpp"
 #include <iostream>
@@ -80,7 +81,9 @@ int main(int argc, char **argv) try {
     using Paths = std::vector<std::filesystem::path>;
     std::string code = argc == 6 ? argv[5] : "BH19";
     bool last = code == "BH18";
-    require(last || code == "BH19", "Unsupported route");
+    bool radio = code == "BH08";
+    bool mile = code == "BH19";
+    require(last || radio || mile, "Unsupported route");
     Match game(root, host, host ? Paths{code, argv[3], argv[4]} : Paths{"127.0.0.1", argv[4]}, true);
     std::cout << "loading " << game.local << std::endl;
     require(game.map.code == code, "Unexpected host mission");
@@ -89,8 +92,13 @@ int main(int argc, char **argv) try {
     const auto &scene = game.players[game.local].scene;
     const auto &ev = scene.missionEvents();
     std::optional<Escort> escort;
-    if (!last) escort.emplace(game.map, scene);
+    if (mile) escort.emplace(game.map, scene);
     qa::LastStandPeer stand;
+    qa::RadioPeer station;
+    auto marker = [&] {
+        if (radio) return station.marker();
+        return last ? stand.marker() : escort->marker();
+    };
     using Result = EventRuntime::Result;
     auto &me = game.players[game.local];
     bool live = true;
@@ -99,9 +107,13 @@ int main(int argc, char **argv) try {
                (last && ev.result == Result::BlueWin && !ev.completed[4]);
     };
     int shots = 0;
-    while (game.tick <= (last ? 3200 : 4500) && running() && live) {
+    auto roof = std::find_if(game.map.areas.begin(), game.map.areas.end(),
+                             [](const auto &area) { return area[0] == 26; });
+    require(!radio || roof != game.map.areas.end(), "Missing rooftop area");
+    bool reachedRoof = false;
+    while (game.tick <= (mile ? 4500 : 3200) && running() && live) {
         bool wasAlive = me.player.alive;
-        Input c = last ? stand.controls(game) : escort->controls(game);
+        Input c = radio ? station.controls(game) : last ? stand.controls(game) : escort->controls(game);
         double dt = .1;
         bool fired = false;
         auto limit = std::chrono::steady_clock::now() + std::chrono::seconds(60);
@@ -111,6 +123,7 @@ int main(int argc, char **argv) try {
             std::this_thread::sleep_for(std::chrono::microseconds(150));
         }
         shots += fired;
+        if (radio && contains(*roof, me.player)) reachedRoof = true;
         if (wasAlive && !me.player.alive) {
             std::cout << "Player " << game.local + 1 << " died on tick " << game.tick;
             for (const auto &o : scene.shots())
@@ -122,27 +135,38 @@ int main(int argc, char **argv) try {
         live = false;
         for (unsigned i = 0; i < game.count; ++i) live |= game.players[i].player.alive;
         if (game.tick % 300 == 0)
-            std::cout << "tick " << game.tick << " road " << (last ? stand.marker() : escort->marker()) << " position "
+            std::cout << "tick " << game.tick << " marker " << marker() << " position "
                       << me.player.x << " " << me.player.y << " health " << me.player.health
                       << " ammo " << me.rifle.ammoText() << " events " << ev.fired << std::endl;
     }
-    bool passed = last ? qa::last_stand::complete(scene) && shots > 0 && stand.marker() > 2
-                       : ev.result == Result::BlueWin && !ev.triggered.at(34);
-    if (last && !passed)
-        std::cout << "Player " << game.local + 1 << " marker " << stand.marker()
+    bool passed = ev.result == Result::BlueWin;
+    if (mile) {
+        passed &= !ev.triggered.at(34);
+        for (int i : {3, 4, 7, 8, 35, 42, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 57})
+            passed &= ev.triggered.at(i);
+    } else {
+        passed &= shots > 0 && marker() > 2;
+        passed &= radio ? qa::radio::complete(scene) : qa::last_stand::complete(scene);
+        if (radio) passed &= me.player.alive && reachedRoof;
+        int id = radio ? 30 : 8;
+        auto &areas = game.map.areas;
+        auto pickup = std::find_if(areas.begin(), areas.end(), [id](const auto &a) { return a[0] == id; });
+        require(pickup != areas.end(), "Missing pickup zone");
+        passed &= !me.player.alive || contains(*pickup, me.player);
+    }
+    if (!passed)
+        std::cout << "Player " << game.local + 1 << " marker " << marker()
                   << " firing frames " << shots << std::endl;
     std::cout << code << " " << game.count << " players " << game.tick << " ticks "
               << (ev.result == Result::BlueWin ? "victory" : ev.result == Result::RedWin
                         ? "defeat" : !live ? "team lost" : "timeout") << " objectives";
-    for (int i = 0; i < (last ? 5 : 3); ++i) {
+    for (int i = 0; i < (mile ? 3 : 5); ++i) {
         passed &= ev.completed[i] && !ev.failed[i];
         std::cout << ' ' << (ev.completed[i] ? "done" : ev.failed[i] ? "failed" : "open");
     }
-    if (last) {
-        auto &areas = game.map.areas;
-        auto pickup = std::find_if(areas.begin(), areas.end(), [](const auto &a) { return a[0] == 8; });
-        require(pickup != areas.end(), "Missing pickup zone");
-        passed &= !me.player.alive || contains(*pickup, me.player);
+    if (radio) {
+        std::cout << " generator " << scene.health(1) << " mast " << scene.health(618);
+    } else if (last) {
         std::cout << " mortars " << scene.health(3157) << ' ' << scene.health(3161);
     } else {
         std::cout << " vehicles";
@@ -160,9 +184,6 @@ int main(int argc, char **argv) try {
     for (size_t i = 0; i < ev.triggered.size(); ++i)
         if (ev.triggered[i]) std::cout << ' ' << i;
     std::cout << std::endl;
-    if (!last)
-        for (int i : {3, 4, 7, 8, 35, 42, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 57})
-            passed &= ev.triggered.at(i);
     return passed ? 0 : 1;
 } catch (const std::exception &e) {
     std::cerr << e.what() << std::endl;
