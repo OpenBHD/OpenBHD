@@ -498,7 +498,7 @@ One BH18 rule remains unsupported. Event 57 has no area 36 for its dialogue. The
 
 BH01, BH03, BH18 and BH20 send some alert or cleanup orders to empty groups. Those orders have no recipients. Other actions in the same events now run. Of 28 one-minute traces, only BH03 changed from 7cf4963. Event 3 now queues its four radio clips.
 
-In a separate native probe with enemy sight enabled, the stationary player died in the courtyard 0.7 seconds after detonation. No full BH18 playthrough is claimed. The pickup marker reads 17 metres in the native capture and 10 metres in the retail capture because the player positions differ. Windows and Linux x64 matched on 108 of 109 frames. TS05 differed at one pixel by up to two levels.
+In a separate native probe with enemy sight enabled, the stationary player died in the courtyard 0.7 seconds after detonation. That probe did not cover the full mission. The pickup marker reads 17 metres in the native capture and 10 metres in the retail capture because the player positions differ. Windows and Linux x64 matched on 108 of 109 frames. TS05 differed at one pixel by up to two levels.
 
 ## Mission results
 
@@ -913,6 +913,26 @@ Run `sh native/test.sh "$game"` with Black Hawk Down 1.4.0.20 and Team Sabre ins
 
 The route follows the east street after the first objective removes the obstruction. The player resupplies at crate 4428, crosses the northern road, clears the mortar crew and plants a satchel. The test checks both tubes, the convoy, the pickup volume and all five objectives. At the pickup point the player goes prone and waits. Event 33 posts the fifth objective three seconds after event 37 grants victory.
 
-On Linux x64 and Windows x64 under Wine the focused replay finished at tick 2,688 with 10 health, 492 firing frames and one round left. This checks the simulation. The Linux and LAN closing clocks are tracked in [issue 10](https://github.com/OpenBHD/OpenBHD/issues/10). A full retail comparison is still open.
+On Linux x64 and Windows x64 under Wine the focused replay finished at tick 2,688 with 10 health, 492 firing frames and one round left. This checks the simulation. A full retail comparison is still open.
 
-Run `python3 native/coop_mile.py "$game"` to check the shared combat controls against the full BH19 escort. Each client must report the same final objectives, vehicles, player state and event list.
+## Full LAN mission tests
+
+Run `python3 native/coop_mile.py "$game" --jobs 3` with Campaign Co-op installed. Use `--mission BH18` or `--mission BH19` for a single mission. Omit `--jobs 3` on machines that cannot run nine clients at once. The runner prints the mission source before building. The results below use the installed Campaign Co-op files on Linux x64.
+
+Each player runs in a separate process over loopback TCP. The test compares the final tick, objective results, event IDs, health, ammunition and positions across peers. Last Stand requires both mortars destroyed, all five objectives and every survivor inside area 8. Every player must leave the start and fire. Mogadishu Mile checks all three objectives and the five convoy vehicles.
+
+| Players | Last Stand victory with final credit | Mogadishu Mile victory |
+| ---: | ---: | ---: |
+| 2 | 2,632 ticks | 4,199 ticks |
+| 3 | 2,662 ticks | 4,194 ticks |
+| 4 | 2,615 ticks | 4,198 ticks |
+
+Windows x64 under Wine matched the Last Stand finish ticks and objective results for every roster. One player died in the three-player Last Stand run and one in the two-player escort. Each mission still requires every peer to report the same outcome. These runs do not test a retail client or a remote network.
+
+### Blocked starts
+
+In Last Stand, marker 9998 places the third player across a wall in building 3202. The short LAN test checks the wall and the chosen start. An earlier run awarded victory even though this player never left the room.
+
+For compact automatic spawns on foot, the engine checks the path from the leader at three heights. If scenery blocks the path, the player shares the original start. This changed only the third Last Stand marker among the installed on-foot formations. Vehicle insertions and explicit `--map` starts keep their positions. The mission files stay unchanged.
+
+Use matching builds and load the mission the same way on every peer. The mission fingerprint distinguishes automatic Campaign Co-op starts from an explicit map, even when the files are identical.
