@@ -1,4 +1,5 @@
 #include "kharq_replay.hpp"
+#include "kharq_demolition.hpp"
 #include "gameplay.hpp"
 #include "hands.hpp"
 #include "carriage.hpp"
@@ -931,8 +932,10 @@ int main(int argc, char **argv) {
         }
         if (code == "TS05")
             islandInsertion(root, m, t);
-        if (code == "TS06")
+        if (code == "TS06") {
+            qa::kharqDemolition(root, m, t);
             qa::kharqLanding(root, m, t);
+        }
         if (primaries.insert(m.primary).second)
             alignment(root, m.primary);
         Rifle rifle(m.primary);

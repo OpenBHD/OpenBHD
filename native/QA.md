@@ -160,7 +160,9 @@ From tick 3840 the player covers the last swimmer against fire from the patrol b
 
 The replay switches to 10 Hz and heads south of the ridge, stopping to fire and moving during reloads. It estimates the next position of a moving defender from two consecutive observations. At area 6, events 58 and 59 assign routes to 16 surviving members of four groups and jeep 2050. Soldier 265 must survive.
 
-The loss of gunner 2051 triggers event 61 and destroys the jeep. After 1,153 inland steps the player reaches area 13 with groups 14, 15 and 39 cleared. Objective one stays pending until event 63 fires 600 steps later. Linux and Windows x64 under Wine both finished this check with 64 health and 29 rounds. The three targets in group 44 remain intact.
+The player passes supply box 844 on the way to area 13. The loss of gunner 2051 triggers event 61 and destroys the jeep. At inland step 1,310 event 62 confirms the player is inside the area and groups 14, 15 and 39 are clear. Objective one stays pending until event 63 fires 600 steps later.
+
+The player enters the first anti-aircraft emplacement from the north and the other two from the south. Two satchels destroy guns 834 and 833. The player collects supplies at 1794 before destroying gun 832. Linux and Windows x64 under Wine both reached event 78 at inland step 2,953 with 64 health, 235 rounds and one charge. The helicopter insertion that follows remains unverified.
 
 The Breath gauge drains in about 45 seconds based on short retail clips. The five second recovery and ten health lost per second after depletion are estimates. The aircraft speed, stopping distance, hover clearance and boarding reach are approximate. Emplaced gun assignment covers nearby VBL and MH-53 sockets only.
 
@@ -1387,3 +1389,9 @@ Run `python3 -B native/probe_player_target.py "$game" "$probe"`. Copy the genera
 On 1.4.0.20 the shooter assigned to player start 1 acquired neither the player nor the nearer decoy. The live target 10000 selected the player. An absent target acquired neither and the unordered shooter selected the decoy. This held at ticks 279 and 478 and at ticks 205 and 540 with the positions reversed. The test checks acquisition, not where a stray round lands.
 
 The native combat test checks that an exclusive start marker order suppresses fallback and a later live player order replaces it. The TS06 event test checks that no targeting change takes effect until the movement batch can run. The route to list 16 and the orders to all six members of group 17 then take effect together. This enables both terminal events without proving a playthrough.
+
+## Kharq Island anti-aircraft guns
+
+The isolated TS06 scene test moves the start off the helicopter and blinds the other defenders. It places the player beside each gun and moves the player clear before detonation. The original terrain, pickups and script remain active.
+
+Four rifle shots must leave each gun intact. Use a satchel at 834 and another at 833. Event 77 should fire, but event 78 must wait. The pickup at 1794 restores two charges. Destroying gun 832 must credit objective two and leave one charge. The explosive damage threshold is provisional. Older simulation profiles keep their original behavior.

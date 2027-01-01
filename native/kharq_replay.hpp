@@ -183,11 +183,26 @@ inline void kharqLanding(const std::filesystem::path &root, const Mission &m, co
     dispatched(39, 60, 3);
     dispatched(4, 31, 3);
     assert(unit(2050).route == 61);
-    while (!events.triggered[62] && !run.ended() && steps < 1300)
+    auto approach = [&](double x, double y, double radius, int limit) {
+        while (limit-- > 0 && std::hypot(x - p.x, y - p.y) > radius) {
+            assert(!run.ended());
+            advance(x, y);
+        }
+    };
+    // Circle the southern supply box. The pickup occurs as the player
+    // crosses the corner on the way back toward area 13.
+    approach(-165.56 + 6 * std::cos(-1.56), -338.62 + 6 * std::sin(-1.56), 1, 140);
+    approach(-165.564, -338.617, 1.32, 80);
+    int cleared = 0;
+    for (int n = 0; n < 920 && std::hypot(-60 - p.x, -209 - p.y) > 2; ++n) {
+        assert(!run.ended());
         advance(-60, -209);
-    assert(events.triggered[61] && events.triggered[62] && !events.completed[0]);
+        if (!cleared && events.triggered[62])
+            cleared = steps;
+    }
+    assert(!events.life.alive(844) && run.rifle.reserve >= 150);
+    assert(events.triggered[61] && cleared && !events.completed[0]);
     assert(!events.life.alive(2051) && !events.life.alive(2050));
-    int cleared = steps;
     while (!events.triggered[63] && !run.ended() && steps < cleared + 610) {
         auto wait = run.input(Action::Frame, .1);
         wait.held = wait.pressed = false;
@@ -196,6 +211,58 @@ inline void kharqLanding(const std::filesystem::path &root, const Mission &m, co
     }
     std::cout << "TS06 area cleared " << cleared << " credit " << steps << std::endl;
     assert(steps - cleared == 600 && !run.ended() && events.triggered[63] && events.completed[0]);
+
+    auto plant = [&](int id) {
+        auto &gun = unit(id);
+        assert(events.life.alive(id) && std::hypot(gun.x - p.x, gun.y - p.y) < 3);
+        auto c = run.input(Action::Charge);
+        c.heading = std::atan2(gun.x - p.x, gun.y - p.y) * 57.2957795;
+        c.pitch = -10;
+        assert(run.apply(t, c));
+        assert(run.apply(t, run.input(Action::Use)));
+        assert(run.apply(t, run.input(Action::Primary)));
+    };
+    auto detonate = [&](int id, double x, double y) {
+        assert(run.apply(t, run.input(Action::Detonator)));
+        assert(run.apply(t, run.input(Action::Use)));
+        assert(run.apply(t, run.input(Action::Primary)));
+        advance(x, y);
+        assert(!run.ended() && !events.life.alive(id));
+    };
+
+    // Enter the first emplacement from the north, then follow the
+    // southern edge of the next two enclosures to their openings.
+    approach(2, -167, 2, 240);
+    approach(17, -167, 2, 85);
+    approach(17.207, -177.426, 2.9, 85);
+    plant(834);
+    approach(18, -159, 2, 80);
+    detonate(834, 80, -112);
+    approach(73, -124, 2, 240);
+    approach(85, -124, 2, 50);
+    approach(85.37, -113.16, 2.9, 65);
+    plant(833);
+    approach(85, -129, 2, 60);
+    detonate(833, p.x, p.y);
+    assert(events.triggered[77] && !events.triggered[78] && scene.charges() == 0);
+
+    // Approach the supply box from its exposed corner.
+    approach(87, -112, 2, 75);
+    approach(84, -111, 2, 40);
+    approach(82.5, -109, 2, 50);
+    approach(82.44, -112.34, 1.32, 35);
+    approach(87, -112, 2, 25);
+    approach(82.44, -112.34, 1.32, 25);
+    approach(82.5, -109, 2, 35);
+    approach(82, -112.8, 1.32, 15);
+    assert(!events.life.alive(1794) && scene.charges() == 2);
+    approach(85, -124, 2, 90);
+    approach(215, -125, 2, 420);
+    approach(216.355, -114.355, 2.9, 80);
+    plant(832);
+    approach(215, -130, 2, 75);
+    detonate(832, p.x, p.y);
+    assert(events.triggered[78] && events.completed[1] && scene.charges() == 1);
     std::cout << "TS06 inland steps " << steps << " health " << p.health
               << " ammo " << run.rifle.ammoText() << '\n';
 }

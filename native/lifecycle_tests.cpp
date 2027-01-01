@@ -124,7 +124,28 @@ static void retailOrders(const std::filesystem::path &root) {
     assert(life.find(108)->targetGroup == 7 && life.find(108)->exclusive && !life.blind(108));
 }
 
+static void antiAircraftGun() {
+    Mission m;
+    m.objects.resize(1);
+    auto &gun = m.objects.front();
+    gun.type = 6334;
+    gun.id = 834;
+    Lifecycle current(m);
+    assert(current.damageStructure(gun.id, 99) && current.alive(gun.id));
+    assert(current.damageStructure(gun.id, 1) && !current.alive(gun.id));
+    assert(!current.damageStructure(gun.id, 100));
+
+    m.profile = SimulationProfile::Patrol;
+    Lifecycle old(m);
+    assert(!old.damageStructure(gun.id, 100) && old.alive(gun.id));
+    m.profile = SimulationProfile::Current;
+    gun.attributes = 1u << 21;
+    Lifecycle protectedGun(m);
+    assert(!protectedGun.damageStructure(gun.id, 100) && protectedGun.alive(gun.id));
+}
+
 int main(int argc, char **argv) {
+    antiAircraftGun();
     engagementOrders();
     gunshipOrders();
     groupOrders();

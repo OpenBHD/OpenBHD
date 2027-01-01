@@ -10,7 +10,7 @@ namespace bhd {
 // Keep them distinct from the generator and small radio sets.
 inline bool demolitionTarget(int type, bool current = true) {
     return type == 1615 || type == 1868 || type == 6325 ||
-           (current && (type == 6283 || type == 6274 || type == 6333));
+           (current && (type == 6283 || type == 6274 || type == 6333 || type == 6334));
 }
 
 // Attribute bits checked with one-hot bmsi_attributes in MED 2.06b,
