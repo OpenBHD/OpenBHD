@@ -1465,3 +1465,9 @@ In a separate unmodified Linux run, detonation after event 109 destroyed 4214 an
 On the combined 1.4.0.20 installation, BH04 has two five-ton trucks at extraction. The native board action previously required a remembered helicopter seat. The scene test isolates truck 4564 on level ground with scripts and enemy sight disabled. Two players enter through the rear on the same tick. Neither counts as aboard after eight 100 ms frames. On frame nine each occupies a different bench. The second passenger must wait for the first to clear the step before leaving. Front entry fails.
 
 Linux x64 and Windows x64 under Wine passed this controlled test. The 850 ms climb and entry tolerances still need a retail timing comparison. Run the scene suite with the combined game directory.
+
+## Gasoline Alley solo finish
+
+Run the BH04 scene test with the unmodified combined 1.4.0.20 game files. Leaving the garage after event 109 resulted in death near the doorway. The finishing route plants a charge beside 4214 on foot, waits three frames, exits west under the low door and takes cover south of the pickup before the reinforcements arrive. Wait for events 108 and 109, detonate the charge and board the rear of truck 4564.
+
+Linux x64 and Windows x64 under Wine both credited the convoy at tick 1138, dismounted at 1141 and finished after another 2270 steps at 10 Hz following the exit animation. Both reached events 113 and 114, all six credits and a blue win with 10 health. The replay uses normal controls throughout. No retail finish or LAN completion is counted here.

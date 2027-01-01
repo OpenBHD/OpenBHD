@@ -77,6 +77,7 @@ inline void alleyGarage(const Mission &m, const Terrain &t, Session &run) {
     auto &scene = run.scene;
     const auto &events = scene.missionEvents();
     const auto &p = run.player;
+    bool rush = false;
     int steps = 0;
     std::vector<Vertex> previous;
     auto advance = [&](double x, double y) {
@@ -87,6 +88,8 @@ inline void alleyGarage(const Mission &m, const Terrain &t, Session &run) {
         previous.resize(objects.size());
         for (size_t i = m.actorStart; i < objects.size(); ++i)
             previous[i] = {objects[i].x, objects[i].y, objects[i].z};
+        if (rush)
+            c.held = false;
         if (!c.held || run.rifle.reload || !run.rifle.magazine) {
             c.heading = heading;
             c.forward = std::hypot(dx, dy) > .45;
@@ -144,13 +147,34 @@ inline void alleyGarage(const Mission &m, const Terrain &t, Session &run) {
     assert(run.apply(t, run.input(Action::Use)));
     assert(run.apply(t, run.input(Action::Primary)));
     assert(scene.charges() == 1);
-    go(-483, 494, .65, 20);
-    go(-480, 495.4, .65, 30);
-    go(-479, 501, .65, 32);
-    // Hold behind the garage wall until the trucks reach the pickup.
+    assert(steps == 571);
+    auto wait = [&](int count) {
+        while (count-- > 0 && !run.ended()) {
+            auto c = run.input(Action::Frame, .1);
+            c.held = c.pressed = false;
+            run.apply(t, c);
+            ++steps;
+        }
+    };
+    wait(3);
+    previous.clear();
+    // Sprint through the low opening before the reinforcements arrive.
+    rush = true;
     run.apply(t, run.input(Action::Reload));
-    while (steps < 2413 && !events.triggered[109] && !run.ended())
-        advance(-477, 497.6);
+    go(-491, 492.8, .5, 30);
+    assert(run.apply(t, run.input(Action::Crouch)));
+    go(-496, 493, .55, 40);
+    assert(run.apply(t, run.input(Action::Crouch)));
+    go(-497.5, 488, .6, 40);
+    rush = false;
+    go(-495.83, 474.17, .55, 60);
+    go(-494.17, 470.67, .55, 35);
+    go(-457.67, 447.33, .55, 180);
+    run.apply(t, run.input(Action::Reload));
+    go(-442, 426, .5, 110);
+    go(-430, 425, .6, 65);
+    assert(run.apply(t, run.input(Action::Crouch)));
+    wait(1310);
     assert(!run.ended() && events.triggered[109]);
     for (int n : {100, 101, 102, 103, 104, 105, 108})
         assert(events.triggered[n]);
@@ -158,7 +182,21 @@ inline void alleyGarage(const Mission &m, const Terrain &t, Session &run) {
         assert(events.completed[i] && !events.failed[i]);
     assert(!events.completed[5] && !events.life.indestructible(4214));
     assert(events.life.alive(4214));
-    std::cout << "BH04 garage " << steps << " health " << p.health << std::endl;
+    rush = true;
+    assert(run.apply(t, run.input(Action::Crouch)));
+    assert(run.apply(t, run.input(Action::Detonator)));
+    assert(run.apply(t, run.input(Action::Use)));
+    assert(run.apply(t, run.input(Action::Primary)));
+    advance(p.x, p.y);
+    assert(!events.life.alive(4214));
+    go(-442, 425, .55, 60);
+    go(-457, 433, .5, 85);
+    assert(run.apply(t, run.input(Action::Board)));
+    wait(38);
+    std::cout << "BH04 extraction " << steps << " carrier " << p.carrier
+              << " health " << p.health << std::endl;
+    assert(p.alive && p.carrier && events.triggered[113] && events.triggered[114]);
+    assert(events.completed[5] && events.result == EventRuntime::Result::BlueWin);
 }
 
 // Start just the original gunship route. Isolate the waypoint orders
