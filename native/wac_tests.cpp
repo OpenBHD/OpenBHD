@@ -977,6 +977,48 @@ static void harborDialogue(const std::filesystem::path &root, const Mission &m) 
     }
 }
 
+static void alleyScript(const Mission &m) {
+    // Controlled WAC inputs. These do not simulate the convoy.
+    for (int pickup : {4564, 4565}) {
+        EventRuntime e(m);
+        assert(!e.unsupported && e.implemented[114] && e.implemented[124]);
+        Player p(m.start);
+        WacRuntime w(m);
+        p.carrier = 261;
+        e.variables[79] = 1;
+        w.step(0, p, e);
+        assert(w.seatbelt == 1 && e.variables.at(68) == 0);
+        p.carrier = 0;
+        e.variables[79] = 0;
+        for (int id : {3, 4, 5, 55, 56})
+            e.variables[id] = 1;
+        w.step(1, p, e);
+        assert(!w.seatbelt && e.variables.at(68) == 1 && !e.variables[69]);
+        assert(w.audio.size() == 5);
+        size_t n = 0;
+        for (int id : {40, 20, 21, 80, 81}) {
+            const auto &request = w.audio[n++];
+            assert(request.command == "sound2tgt" && request.target == id);
+        }
+        p.carrier = pickup;
+        w.step(5, p, e);
+        assert(e.variables.at(69) == 1 && w.audio.size() == 1);
+        assert(w.audio.front().command == "ss2ssn" && w.audio.front().target == 261);
+        p.carrier = 0;
+        w.step(1, p, e);
+        assert(e.variables.at(69) == 1 && w.audio.empty());
+    }
+    for (auto extra : {"if past 1 then\nss2ssn ss_HUMVEE_START, 9999\nendif",
+                       "if meride 261 then\nset v69 2\nendif",
+                       "if never and ssndead 1766 then\nset v69 1\nendif",
+                       "if eq v79 1 then\nset seatbelt 1\nelse\nset seatbelt 2\nendif",
+                       "if never then\nammo2tgt ammo_ai_mortar, 20\nendif"}) {
+        auto bad = m;
+        bad.script += "\n" + std::string(extra) + "\n";
+        assert(!EventRuntime(bad).implemented[114]);
+    }
+}
+
 static void retail(const std::filesystem::path &root) {
     for (const auto &code : catalog(root)) {
         auto mission = load(root, code);
@@ -984,6 +1026,8 @@ static void retail(const std::filesystem::path &root) {
             artilleryScripts(mission);
         if (code == "BH15" || code == "BH17")
             grenadeScripts(mission);
+        if (code == "BH04")
+            alleyScript(mission);
         if (code == "BH03")
             movementTests(mission);
         if (code == "BH01" || code == "BH02" || code == "BH11" || code == "TS09")

@@ -1432,4 +1432,12 @@ On version 1.4.0.20 at tick 530, both ordered riflemen saw, targeted and hit the
 
 Linux x64 and Windows x64 under Wine each matched 25 of 28 flags. Event 17 recorded a stray hit on the nearby group only in retail. The control shooter saw the player and hit its drum only in OpenBHD, events 21 and 25. The test checks acquisition separately from shot dispersion. The native combat suite checks neutral scenery, the team change, both fire settings and removal of the shooter.
 
-The original BH04 mission still needs its WAC effects validated before either terminal rule can run.
+The fire order alone does not validate the WAC conditions for either terminal rule.
+
+## Gasoline Alley ride flags
+
+Run the WAC tests against the combined 1.4.0.20 archives. The test injects player vehicle IDs and script inputs. With the seatbelt on in Humvee 261, variable 68 stays clear. After release it becomes 1. Boarding either 4564 or 4565 sets variable 69, which stays set after dismount.
+
+Check the five numbered sound requests and the engine sound on 261. Two emitters share number 20. The sound request preserves that number. Artillery still requires a unique position. The test does not establish which emitter plays in retail. The garage music cue references missing actor 1766. Its isolated write never runs here. No gameplay command may use that exception.
+
+Both native builds accepted all 145 BMS rules and 13 WAC blocks. The first unmodified Linux x64 run with automatic aiming ended at tick 471 at 10 Hz. The player died on the Humvee before the first objective.

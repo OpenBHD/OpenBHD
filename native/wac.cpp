@@ -1032,6 +1032,20 @@ bool WacRuntime::validatedEffects(const Mission &mission, const EventRuntime &in
         if (ramp && i >= 1 && i <= 4)
             continue;
         const auto &b = blocks[i];
+        // The garage music cue in BH04 watches an absent soldier. The
+        // interpreter returns before either branch on an unknown SSN.
+        // Only isolate this single music write, never a gameplay order.
+        if (current && b.condition.size() == 2 && b.condition[0].op == "never" &&
+            !b.condition[0].invert && b.condition[1].op == "ssndead" &&
+            !b.condition[1].invert && b.condition[1].join == "and" &&
+            b.no.empty() && b.yes.size() == 1 && !b.yes[0].child &&
+            b.yes[0].action.op == "set" && b.yes[0].action.args == Words{"m11", "1"}) {
+            int id = number(b.condition[1].args[0]).value_or(-1);
+            if (id > 0 && id < 10000 &&
+                std::none_of(mission.objects.begin(), mission.objects.end(),
+                             [&](const Object &o) { return o.id == id; }))
+                continue;
+        }
         for (const auto &c : b.condition) {
             if (c.op == "area") {
                 if (area(c))
@@ -1132,6 +1146,32 @@ bool WacRuntime::validatedEffects(const Mission &mission, const EventRuntime &in
                         return false;
                     continue;
                 }
+                if (current && c.op == "ss2ssn") {
+                    int id = number(c.args[1]).value_or(-1);
+                    if (!initial.life.active(id) || !probe.code->subjects.count(id) ||
+                        !probe.code->command(c, probe, scratch, player, nullptr))
+                        return false;
+                    continue;
+                }
+                // Ride flags are literal writes, visible to the next BMS
+                // step. Only accept variables tested by a compiled rule.
+                if (current && c.op == "set" && b.condition.size() == 1) {
+                    const auto &test = b.condition.front();
+                    auto v = variable(c.args[0]);
+                    bool ride = test.op == "meride" && b.no.empty() && b.yes.size() == 1 &&
+                                v && readers.count(*v) && (c.args[1] == "0" || c.args[1] == "1");
+                    bool belt = test.op == "eq" && !test.invert && test.args[1] == "1" &&
+                                variable(test.args[0]) && writers.count(*variable(test.args[0])) &&
+                                b.yes.size() == 1 && b.no.size() == 1 &&
+                                b.yes.front().action.op == "set" && b.no.front().action.op == "set" &&
+                                b.yes.front().action.args == Words{"seatbelt", "1"} &&
+                                b.no.front().action.args == Words{"seatbelt", "0"};
+                    if (ride || belt) {
+                        if (!probe.code->command(c, probe, scratch, player, nullptr))
+                            return false;
+                        continue;
+                    }
+                }
                 // TS04 locks the player aboard and releases the belt
                 // within the landing area. Require literal switches.
                 if (mission.profile == SimulationProfile::Current && c.op == "set" &&
@@ -1154,8 +1194,11 @@ bool WacRuntime::validatedEffects(const Mission &mission, const EventRuntime &in
                     continue;
                 }
                 bool targeted = c.op == "ammo2tgt" || c.op == "ammoarea" || c.op == "sound2tgt";
+                // Sound requests retain the target number. BH04 has two
+                // emitters numbered 20. Artillery still needs one position.
                 if (c.op == "sound2tgt" &&
-                    !probe.code->targets.count(number(c.args[1]).value_or(-1)))
+                    !(current ? probe.code->portals.count(number(c.args[1]).value_or(-1))
+                              : probe.code->targets.count(number(c.args[1]).value_or(-1))))
                     return false;
                 if (!targeted && !colors.count(c.op) && c.op != "colorfade" && c.op != "sunfade" &&
                     c.op != "fogtype" && c.op != "fogdist" && c.op != "skyheight")
