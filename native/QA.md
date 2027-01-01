@@ -1294,7 +1294,7 @@ The fourth pickup and extraction still use controlled zone visits in the group o
 
 Run the event suite against the combined 1.4.0.20 archives. In the BH17 fixture only the five squad loss events retain their original conditions, delay and actions. Controlled rosters and stage markers put each event at its casualty threshold. Only the matching stage may end the mission after two seconds. Invalid actors, positive cycles and invalid actions must still block dependent events.
 
-The full BH17 map still has unresolved triggers. Do not infer a win from the isolated test. Linux and Windows x64 under Wine agreed on the event reports and the three rescue replay.
+The isolated loss checks do not exercise extraction. Linux and Windows x64 under Wine agreed on the event reports and the three rescue replay.
 
 ## Valiant Soldiers truck gun
 
@@ -1333,3 +1333,9 @@ compare_events --map "$probe/spbhd_00.bms" "$game" "$copy"/0spbhd_00?.bmx
 ```
 
 At ticks 256 and 580 all 13 event states matched. A missing soldier failed both waypoint tests, whether the waypoint existed or not. A missing targeting source and a missing player group area also tested false. Each negated test fired, as did each alternative with a true second condition. Duplicate IDs, malformed areas and markers used as soldiers still fail validation.
+
+## Valiant Soldiers extraction
+
+Run the event suite with the combined installation. All BH17 rules must load. The test supplies the four rescue markers, the two extraction markers and the rescue count, then checks that event 119 waits three seconds before awarding victory. Withhold each marker separately, lower the count or set the previous outcome flag and the mission must stay open.
+
+The script check rejects delayed or conflicting speaker assignments, a missing listener for the final radio reply, a missing mortar area and an invalid speaker. It runs on a copy of the mission state. These tests cover the extraction conditions in isolation. The scene replay still needs to reach extraction in combat.

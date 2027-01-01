@@ -8,6 +8,7 @@
 #include <limits>
 #include <optional>
 #include <random>
+#include <set>
 #include <sstream>
 #include <string_view>
 
@@ -997,6 +998,35 @@ bool WacRuntime::validatedEffects(const Mission &mission, const EventRuntime &in
                match(blocks[4], {{"ge", "v50", "150"}, {"link", "-2", "0"}, {"eq", "v51", "1"}},
                      {{"set", "v51", "2"}});
     };
+    // A speaker can come from an unconditional startup assignment. Index all
+    // writers first so even a later or conditional reassignment disqualifies it.
+    const bool current = mission.profile == SimulationProfile::Current;
+    std::map<int, int> speakers, writers;
+    std::set<int> readers;
+    if (current) {
+        for (size_t i = 0; i < mission.events.size(); ++i) {
+            const auto &e = mission.events[i];
+            for (const auto &a : e.actions) {
+                if (a[1] != 5)
+                    continue;
+                ++writers[a[3]];
+                if (initial.implemented[i] && e.triggers.empty() && !e.flags && !e.interval &&
+                    !e.delay && a == Record{0, 5, 1, a[3], a[4], -1, -1, 0})
+                    speakers[a[3]] = a[4];
+            }
+            for (const auto &t : e.triggers)
+                if (initial.implemented[i] && t == Record{0, 4, 1, t[3], 1, -1, -1, 0})
+                    readers.insert(t[3]);
+        }
+        for (const auto &b : blocks)
+            for (const auto *branch : {&b.yes, &b.no})
+                for (const auto &s : *branch) {
+                    const auto &c = s.action;
+                    if (c.op == "set" || c.op == "inc" || c.op == "add")
+                        if (auto v = variable(c.args[0]))
+                            ++writers[*v];
+                }
+    }
     bool ramp = fogRamp();
     for (size_t i = 0; i < blocks.size(); ++i) {
         if (ramp && i >= 1 && i <= 4)
@@ -1024,6 +1054,12 @@ bool WacRuntime::validatedEffects(const Mission &mission, const EventRuntime &in
                     return false;
                 continue;
             }
+            if (current && (c.op == "elapse" || c.op == "random") &&
+                number(c.args[0]).value_or(0) > 0)
+                continue;
+            if (current && c.op == "area3d" && area(c) &&
+                probe.code->areas.at(*number(c.args[0]))[7] == 2)
+                continue;
             if (c.op == "waveready" || (c.op == "previous" && b.predecessor))
                 continue;
             if (c.op == "event") {
@@ -1065,12 +1101,33 @@ bool WacRuntime::validatedEffects(const Mission &mission, const EventRuntime &in
                 if (s.child)
                     continue;
                 const auto &c = s.action;
-                // Verify literal speaker IDs, file names and hearing distances.
+                // Verify speaker IDs, file names and hearing distances.
                 // Nearest-speaker requests still require a live scene.
                 if (c.op == "ssnradio" || c.op == "ssnwave") {
                     auto id = number(c.args[0]);
+                    if (!id && current && c.op == "ssnwave") {
+                        auto v = variable(c.args[0]);
+                        if (!v || writers[*v] != 1 || !speakers.count(*v))
+                            return false;
+                        id = speakers.at(*v);
+                        scratch.variables[*v] = *id;
+                    }
                     if (!id || (*id != 10000 && !initial.life.active(*id)) ||
                         (c.op == "ssnwave" && !number(c.args[2])) ||
+                        !probe.code->command(c, probe, scratch, player, nullptr))
+                        return false;
+                    continue;
+                }
+                // BH17 signals the rescue escort after the last reply finishes.
+                if (current && c.op == "set" && c.args[1] == "1" && branch == &b.yes &&
+                    b.yes.size() == 1 && b.no.empty() && b.predecessor &&
+                    b.condition.size() == 2 && b.condition[0].op == "previous" &&
+                    !b.condition[0].invert && b.condition[1].op == "waveready" &&
+                    !b.condition[1].invert && b.condition[1].join == "and") {
+                    const auto &reply = blocks[b.predecessor];
+                    auto v = variable(c.args[0]);
+                    if (!v || writers[*v] != 1 || !readers.count(*v) || !reply.no.empty() ||
+                        reply.yes.size() != 1 || reply.yes.front().action.op != "ssnwave" ||
                         !probe.code->command(c, probe, scratch, player, nullptr))
                         return false;
                     continue;

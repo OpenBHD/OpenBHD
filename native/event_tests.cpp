@@ -969,6 +969,42 @@ static void eventGuards() {
     blocked(m);
 }
 
+static void rescueExtraction(const Mission &source) {
+    for (int missing : {0, 18, 54, 86, 105, 117, 118, 99, 9}) {
+        EventRuntime e(source);
+        assert(!e.unsupported && e.implemented[119]);
+        Player p(source.start);
+        e.step(0, p);
+        for (int id : {18, 54, 86, 105, 117, 118})
+            e.triggered[id] = id != missing;
+        e.variables[99] = missing == 99 ? 3 : 4;
+        e.variables[9] = missing == 9;
+        e.step(2.99, p);
+        assert(e.result == EventRuntime::Result::Running && e.latched(119) == !missing);
+        e.step(.01, p);
+        assert(e.triggered[119] == !missing);
+        assert(e.result == (missing ? EventRuntime::Result::Running : EventRuntime::Result::BlueWin));
+    }
+
+    // A late reassignment, invalid area or ambiguous dialogue must block victory.
+    for (auto extra : {"set(v2,125)", "set(v69,1)", "ammoarea(ammo_AI_Mortar,9999)",
+                       "ssnwave(v99, \"test.wav\", 200)"}) {
+        Mission m = source;
+        m.script += std::string("\nif never() then\n") + extra + "\nendif\n";
+        assert(!EventRuntime(m).implemented[119]);
+    }
+    for (int change = 0; change < 3; ++change) {
+        Mission m = source;
+        if (change == 0)
+            m.events[1].delay = 1;
+        else if (change == 1)
+            m.events[1].actions.push_back({0, 5, 1, 2, 125, -1, -1, 0});
+        else
+            m.events[89].triggers.pop_back();
+        assert(!EventRuntime(m).implemented[119]);
+    }
+}
+
 static void rescueLosses(const Mission &source) {
     // Isolate the five loss rules with a controlled roster and stage markers.
     // No other actions, WAC effects or extraction results are supplied.
@@ -1081,6 +1117,7 @@ int main(int argc, char **argv) {
             }
             if (code == "BH17") {
                 rescueLosses(mission);
+                rescueExtraction(mission);
                 assert(runtime.triggered[0] && runtime.latched(72) && !runtime.triggered[72]);
                 runtime.step(.99, player);
                 assert(!runtime.triggered[72]);
