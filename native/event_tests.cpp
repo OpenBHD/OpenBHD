@@ -271,7 +271,7 @@ static void radioAidid(const Mission &m) {
 
 static void reliefConvoy(const Mission &m) {
     EventRuntime e(m);
-    assert(e.unsupported == 1 && e.implemented[19] && !e.implemented[57]);
+    assert(!e.unsupported && e.implemented[19] && e.implemented[57] && !e.triggered[57]);
     assert(e.implemented[1] && e.implemented[12] && e.implemented[37] && e.implemented[171]);
     Player p(m.start);
     EventRuntime::Movement movement{
@@ -332,7 +332,8 @@ static void reliefConvoy(const Mission &m) {
     marker->waypoint = 1;
     blocked(bad);
     bad = m;
-    bad.events[57].triggers[0][0] = 1;
+    bad.areas.push_back({36, 0, 1, 0, 1});
+    bad.areas.push_back(bad.areas.back());
     blocked(bad);
     bad = m;
     bad.events[19].actions.push_back({0, 14, 0, 5, -1, -1, -1, 0});
@@ -905,6 +906,34 @@ static void campClearance() {
     blocked({truck, squad, vacant});
 }
 
+static void absentTriggers() {
+    Mission m;
+    const Record mark{0, 35, 0, 1, 1, -1, -1, 0};
+    m.objects = {{6005, 50, 10, 10, 0, 0, "", 0, 33, 1}};
+    m.events.push_back({{}, {mark}});
+    for (Record test : {Record{0, 2, 7, 3500, 31, 5, -1, 0}, Record{0, 2, 7, 3500, 33, 1, -1, 0},
+                        Record{0, 2, 2, 5139, 1, -1, -1, 0}, Record{0, 1, 10, 1, 70, -1, -1, 0}}) {
+        m.events.push_back({{test}, {mark}});
+        test[0] = 1;
+        m.events.push_back({{test}, {mark}});
+        test[0] = 2;
+        m.events.push_back({{test, {0, 3, 0, 0, -1, -1, -1, 0}}, {mark}});
+    }
+    EventRuntime e(m);
+    e.step(1, Player(m.start));
+    assert(!e.unsupported && e.fired == 9);
+    for (size_t i = 1; i < 13; i += 3)
+        assert(!e.triggered[i] && e.triggered[i + 1] && e.triggered[i + 2]);
+    auto bad = m;
+    bad.objects.front().id = 3500;
+    bad.areas = {{70, 0, 1, 0, 1}, {70, 0, 1, 0, 1}};
+    bad.objects.push_back({1696, 5139, 0, 0, 0, 0, ""});
+    bad.objects.push_back({1696, 5139, 0, 0, 0, 0, ""});
+    assert(EventRuntime(bad).unsupported == 12);
+    m.profile = SimulationProfile::Squad;
+    assert(EventRuntime(m).unsupported == 12);
+}
+
 static void eventGuards() {
     const Record mark{0, 5, 1, 11, 1, -1, -1, 0};
     const Record left{1, 3, 0, 0, -1, -1, -1, 0}, right{1, 3, 0, 1, -1, -1, -1, 0};
@@ -974,6 +1003,7 @@ static void rescueLosses(const Mission &source) {
 
 int main(int argc, char **argv) {
     eventGuards();
+    absentTriggers();
     emptyGroups();
     campClearance();
     repeatFlags();

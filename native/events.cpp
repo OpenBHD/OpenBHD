@@ -159,6 +159,10 @@ void EventRuntime::collectManual(const Player &player, const Movement &movement)
 }
 
 bool EventRuntime::matches(const Record &t, const Player &player, const Movement *movement) const {
+    // Only validated absent subjects can reach these cases. A dangling
+    // visitor cannot have visited a point or targeted the player group.
+    if (t[1] == 2 && (t[2] == 7 || t[2] == 2) && t[3] != 10000 && !life.known(t[3]))
+        return bool(t[0]);
     if (t[1] == 2 && t[2] == 11)
         return (collectedGroup == t[4]) != bool(t[0]);
     if (t[1] == 2 && t[2] == 6)
@@ -192,7 +196,10 @@ bool EventRuntime::matches(const Record &t, const Player &player, const Movement
             // Keep an embarked player's area membership through the stern
             // crossing. In TS08 the two origins can straddle area 47 for
             // one frame, spuriously reporting the player left behind.
-            const auto &bounds = *area(t[4]);
+            const auto *zone = area(t[4]);
+            if (!zone)
+                return bool(t[0]);
+            const auto &bounds = *zone;
             bool present = contains(bounds, player);
             for (auto *member : members)
                 if (member->alive && contains(bounds, *member))
@@ -409,6 +416,19 @@ EventRuntime::EventRuntime(const Mission &mission)
             // A potential transfer destination is not an absent group.
             if (accepts(test, mission))
                 continue;
+            // The range probe distinguishes a definite false predicate
+            // from an invalid rule. Preserve NOT and the original OR chain.
+            if (mission.profile == SimulationProfile::Current && (test[0] == 0 || test[0] == 1)) {
+                bool visit = test == Record{test[0], 2, 7, test[3], test[4], test[5], -1, 0} &&
+                             test[4] > 0 && test[4] < 125 && test[5] >= 0 && test[5] <= 255;
+                bool target = test == Record{test[0], 2, 2, test[3], 1, -1, -1, 0};
+                if ((visit || target) && vacant(test[3], false))
+                    continue;
+                if (test == Record{test[0], 1, 10, 1, test[4], -1, -1, 0} &&
+                    test[4] > 0 && test[4] < 128 &&
+                    std::none_of(areas.begin(), areas.end(), [&](auto &a) { return a[0] == test[4]; }))
+                    continue;
+            }
             bool group = test[1] == 1 && mission.profile == SimulationProfile::Current &&
                          !targets.count({1, test[3]});
             if (!((test[0] == 0 || test[0] == 1) && (test[2] == 4 || test[2] == 5) &&

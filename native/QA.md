@@ -1320,3 +1320,16 @@ compare_events --map "$probe/spbhd_00.bms" --actor 4235 "$game" "$copy"/0spbhd_0
 Soldier 4242 follows the valid first point. Soldier 4240 has no order and remains within a metre of his placement. Soldier 4235 walks toward the original player start. In the delayed run the player was at (1268.25, 152.72) before dispatch. At tick 3,103 the soldier stood at (1253.85, 161.25), within 0.25 m of the start.
 
 All six event states matched at each of twelve saves. Across the three runs, the largest horizontal difference for soldier 4235 was 2.231 m. The delayed run ended 0.119 m apart. The comparison replays a stationary player and measures the soldier separately. His starting turn and final facing still differ. Gaps inside a route, duplicate markers and vehicle orders are outside this test.
+
+## Missing event subjects
+
+Generate a fresh range mission and use a disposable copy of the combined 1.4.0.20 game. Start Weapons Range South in Instant Action and save twice.
+
+```sh
+python3 -B native/probe_absent_triggers.py "$game" "$probe"
+cp "$probe"/spbhd_00.* "$copy/"
+# Play and save before comparing the two files.
+compare_events --map "$probe/spbhd_00.bms" "$game" "$copy"/0spbhd_00?.bmx
+```
+
+At ticks 256 and 580 all 13 event states matched. A missing soldier failed both waypoint tests, whether the waypoint existed or not. A missing targeting source and a missing player group area also tested false. Each negated test fired, as did each alternative with a true second condition. Duplicate IDs, malformed areas and markers used as soldiers still fail validation.
