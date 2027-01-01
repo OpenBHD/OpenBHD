@@ -49,6 +49,7 @@ class Scene {
     void versus(bool teams);
     void respawn(size_t slot);
     void team(const std::vector<Player *> &players, size_t local, bool revive = false);
+    bool clearFormation(const Player &leader, const Player &candidate) const;
     bool canRevive(size_t helper, size_t fallen, const Terrain &terrain) const;
     void participant(size_t slot);
     void leader(size_t slot);

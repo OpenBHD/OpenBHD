@@ -169,6 +169,18 @@ int main(int argc, char **argv) try {
                            {{}, {{0, 8, 0, -1, -1, -1, -1, 0}}, 0, 0, second}};
     }
     game.begin(root, terrain);
+    if (game.generatedStarts && game.map.code == "BH18" && game.count >= 3) {
+        const auto &leader = game.players[0];
+        for (const auto &o : game.map.objects) {
+            if (o.type != 6001 || o.id != 9998) continue;
+            Player marker(o);
+            if (std::abs(std::hypot(marker.x - leader.player.x, marker.y - leader.player.y) - 1.35) >= .001)
+                continue;
+            require(!leader.scene.clearFormation(leader.player, marker), "Expected wall across third start");
+            require(leader.scene.clearFormation(leader.player, game.players[2].player),
+                    "Blocked third start in Last Stand");
+        }
+    }
     if (closing) {
         closingTest(game, terrain);
         return 0;

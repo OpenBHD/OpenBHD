@@ -119,6 +119,20 @@ bool Scene::Data::shootPeer(Vertex origin, Vertex ray, double limit, int damage)
 
 void Scene::leader(size_t slot) { data->lead = slot; }
 
+// Check the short step from the leader before using an automatic
+// formation offset. A marker can be in free space across a thin wall.
+bool Scene::clearFormation(const Player &leader, const Player &candidate) const {
+    Vertex step{candidate.x - leader.x, candidate.y - leader.y, candidate.z - leader.z};
+    double distance = std::sqrt(dot(step, step));
+    if (distance < .001) return true;
+    for (double height : {.48, 1.1, 1.68}) {
+        Vertex origin{leader.x, leader.y, leader.z + height};
+        if (data->trace(origin, step * (1 / distance), distance, nullptr, -1, nullptr, true) < distance)
+            return false;
+    }
+    return true;
+}
+
 bool Scene::canRevive(size_t helper, size_t fallen, const Terrain &t) const {
     const auto &d = *data;
     auto grounded = [&](size_t i) {

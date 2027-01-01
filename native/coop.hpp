@@ -268,6 +268,7 @@ class Match {
     unsigned count = 0, local = 0, connected = 1;
     uint32_t tick = 0, actions = 0;
     uint16_t port = 17480;
+    bool generatedStarts = false;
     bool revive = false;
     static constexpr double hold = 3.;
     struct Aid {
@@ -392,6 +393,7 @@ class Match {
         } else if (!arena.enabled() && fs::exists(folder / (stem + ".bms"))) {
             Playtest source;
             source.base = code;
+            generatedStarts = true;
             source.bms = folder / (stem + ".bms");
             map = source.load(&fingerprint);
         } else {
@@ -401,6 +403,9 @@ class Match {
                                  (ts ? "tsbhd_" : "spbhd_") + code.substr(2) + ".bms"))
                 fingerprint = (fingerprint ^ b) * 16777619u;
         }
+        // Loading the same bytes via --map preserves every authored start.
+        // Reject mixed spawn policies before the first lockstep frame.
+        if (generatedStarts) fingerprint = (fingerprint ^ 1u) * 16777619u;
         if (arena.enabled()) arena.configure(map, count);
         for (unsigned char b : map.script) fingerprint = (fingerprint ^ b) * 16777619u;
         for (const auto &entry : items::overrides(root)) {
@@ -436,6 +441,14 @@ class Match {
                 if (!first.player.carrier)
                     s.player.z = std::max(s.player.z, t.height(s.player.x, s.player.y));
             }
+            // Campaign Co-op reserves these IDs for its compact 1.35 m formation.
+            const auto &lead = first.player;
+            bool automatic = i >= starts.size() ||
+                (generatedStarts && starts[i].id == 10000 - int(i) && s.player.z == lead.z &&
+                 std::abs(std::hypot(s.player.x - lead.x, s.player.y - lead.y) - 1.35) < .001);
+            if (automatic && !arena.enabled() && !lead.carrier &&
+                !first.scene.clearFormation(lead, s.player))
+                s.player = Player(starts.front());
             s.rifle = Rifle(map.primary);
             roster.push_back(&s.player);
         }
