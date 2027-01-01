@@ -46,6 +46,28 @@ inline void arrestDemolition(const std::filesystem::path &root, Mission m, const
             assert(player.alive);
         };
         retreat();
+        // Centre the player's feet in the gap between two west span planks.
+        auto stand = [&] {
+            player.x = 363.1;
+            player.y = -826;
+            player.z = 25.9;
+            for (int frame = 0; frame < 15; ++frame)
+                scene.move(player, t, .1, 0, 0, 0);
+            return player.z;
+        };
+        assert(stand() > 25.5);
+        for (int hz : {10, 20, 40}) {
+            player.x = 362.1;
+            player.y = -826;
+            player.z = 26.;
+            player.heading = 90;
+            for (int frame = 0; frame < hz; ++frame) {
+                scene.move(player, t, 1. / hz, 1, 0, 0);
+                assert(player.z > 24.5);
+            }
+            assert(player.x > 366.9);
+        }
+        retreat();
         assert(scene.charges() == 2 && !events.completed[6]);
         const auto &wreck = target(2209);
         plant(wreck, t.height(wreck.x - 2.6, wreck.y));
@@ -55,6 +77,8 @@ inline void arrestDemolition(const std::filesystem::path &root, Mission m, const
         plant(target(protectedSpan ? 1430 : 1429), 25.6);
         assert(scene.health(1430) == 100 && !scene.charges());
         assert(scene.health(1429) == (protectedSpan ? 100 : 0));
+        double height = stand();
+        assert(protectedSpan ? height > 25.5 : height < 20);
         // Destroying the span alone must not skip the two enemy groups.
         assert(!events.triggered[8] && !events.completed[4]);
     }

@@ -213,6 +213,20 @@ void Scene::move(Player &p, const Terrain &t, double dt, double f, double s, dou
         double down = d.trace({p.x, p.y, p.z + .44}, {0, 0, -1}, 10000, &support);
         if (down < 10000)
             floor = std::max(floor, p.z + .44 - down);
+        // A point ray can pass between the rope bridge planks. Check
+        // the player's footprint for a nearby intact board at foot level.
+        if (d.bridgeSteps && floor < p.z - .3 && !d.walkingDeck) {
+            for (auto offset : {Vertex{.25, 0, 0}, Vertex{-.25, 0, 0},
+                                Vertex{0, .25, 0}, Vertex{0, -.25, 0}}) {
+                int board = -1;
+                auto foot = Vertex{p.x, p.y, p.z + .44} + offset;
+                double gap = d.trace(foot, {0, 0, -1}, .88, &board);
+                if (board >= 0 && d.routes.objects[board].type == 6274 && foot.z - gap > floor) {
+                    floor = foot.z - gap;
+                    support = board;
+                }
+            }
+        }
         d.immersion.step(p, d.velocity, floor, t.water, d.water.current,
                          std::hypot(p.x - x, p.y - y), dt,
                          f * std::sin(pitch * .017453292519943295));
