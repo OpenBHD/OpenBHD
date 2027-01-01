@@ -1286,7 +1286,7 @@ The checkpoint fixture saves and restores both generations of the patrol boat ru
 
 Run the scene suite with the combined 1.4.0.20 installation. The BH17 replay uses normal movement, combat and reloads. A three second stop at the southern intersection replaces the approach that died at tick 922. The test checks the first rescue in area 6, both flights of the stairs to area 5, the delay before the second rescue and the descent to the third pickup in area 7.
 
-Linux and Windows x64 under Wine reached the first stop at tick 318 and the upstairs room at tick 1,127. Both passed the ammunition pickup and triggered events 68, 87 and 88. The revised approach reaches the third rescue at tick 2,340 and the fourth at tick 2,824 with 10 health. Joining the squad does not prove a soldier reached extraction. This run does not count as a completion.
+Linux and Windows x64 under Wine reached the first stop at tick 318 and the upstairs room at tick 1,127. Both passed the ammunition pickup and triggered events 68, 87 and 88. The revised approach reaches the third rescue at tick 2,340 and the fourth at tick 2,824 with 10 health. Joining the squad does not prove a soldier reached extraction. The full extraction test below continues from this point.
 
 ## Mutually exclusive event guards
 
@@ -1336,7 +1336,7 @@ At ticks 256 and 580 all 13 event states matched. A missing soldier failed both 
 
 Run the event suite with the combined installation. All BH17 rules must load. The test supplies the four rescue markers, the two extraction markers and the rescue count, then checks that event 119 waits three seconds before awarding victory. Withhold each marker separately, lower the count or set the previous outcome flag and the mission must stay open.
 
-The script check rejects delayed or conflicting speaker assignments, a missing listener for the final radio reply, a missing mortar area and an invalid speaker. It runs on a copy of the mission state. These tests cover the extraction conditions in isolation. The scene replay still needs to reach extraction in combat.
+The script check rejects delayed or conflicting speaker assignments, a missing listener for the final radio reply, a missing mortar area and an invalid speaker. It runs on a copy of the mission state. These tests cover the extraction conditions in isolation. The scene replay checks the same outcome during combat.
 
 ## Valiant Soldiers fourth approach
 
@@ -1349,3 +1349,9 @@ Event 89 must have released the escort after the radio reply, event 96 must have
 Run `python3 -B native/probe_generator_door.py "$game" "$probe"` with a new output directory. Copy the generated range files to a disposable installation. Start Weapons Range South and walk forward without pressing Use. On 1.4.0.20 the door swings inward to the left. Back away past the spawn and wait. The door remained open during the observation.
 
 The scene suite checks a partially open door through a checkpoint restore, passage in both directions and a guest approaching while the host stands still. The shared scene advances the hinge once per frame. The two metre approach distance and quarter second swing are estimates. The test covers the generator house only.
+
+## Valiant Soldiers solo finish
+
+Run the scene suite against the combined installation. After all four rescues the player takes ammunition inside the generator house, exits through the hinged door and follows the street to the extraction zone. Events 113 and 114 start the counterattack. The replay turns back to clear group 14 before entering area 1. It checks events 115, 117, 118 and 119 in order and requires a live player and a blue victory.
+
+Linux and Windows x64 under Wine finished at tick 3,295 with 10 health. Soldiers 120 and 122 died. Some survivors remained near earlier objectives. Compare squad movement and losses with the original game before treating that result as retail parity.

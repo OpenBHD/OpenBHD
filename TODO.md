@@ -14,10 +14,10 @@ The reference is the 32-bit game with Team Sabre installed. Compare the default 
 | Opening checkpoints exchanged between Linux x64 and Windows x64 under Wine | 28 of 28 | 100.0% |
 | BMS rules accepted | 2,846 of 3,197 | 89.0% |
 | WAC blocks enabled | 1,382 of 1,397 | 98.9% |
-| Campaign missions completed by the automated player | 5 of 27 | 18.5% |
+| Campaign missions completed by the automated player | 6 of 27 | 22.2% |
 | Full campaign missions verified against retail from start to finish | 0 of 27 | 0.0% |
 
-Weapons Range South is a training map. The 27 campaign missions include 16 in Black Hawk Down and 11 in Team Sabre. Automated players finished Radio Aidid, Last Stand, Mogadishu Mile, Drug Smuggling Harbor and Attempted Arrest solo and with two, three and four native LAN players. No overall parity percentage is available.
+Weapons Range South is a training map. The 27 campaign missions include 16 in Black Hawk Down and 11 in Team Sabre. Automated players finished Radio Aidid, Last Stand, Mogadishu Mile, Drug Smuggling Harbor and Attempted Arrest solo and with two, three and four native LAN players. Valiant Soldiers has also passed the solo replay. No overall parity percentage is available.
 
 ## Campaigns
 
@@ -38,7 +38,7 @@ BMS coverage measures the share of nonempty event rules accepted at load time. A
 | BH14 | Shore Patrol | 83.0% | 28 | 0 | Compare the minefield directive, mortar impacts and follow-up triggers. |
 | BH15 | Irene | 80.4% | 19 | 0 | Compare the airfield orders and flashbang timing at the breach. |
 | BH16 | Lost Convoy | 90.8% | 12 | 1 | Record a complete convoy route with a disabled vehicle. |
-| BH17 | Valiant Soldiers | 100.0% | 0 | 0 | Clear the extraction route after all four rescues and check squad survival. |
+| BH17 | Valiant Soldiers | 100.0% | 0 | 0 | Compare rescue squad movement with retail and finish the LAN replay for each roster size. |
 | BH18 | Last Stand | 100.0% | 0 | 0 | Compare the convoy arrival and delayed fifth objective with a full retail run. |
 | BH19 | Mogadishu Mile | 100.0% | 0 | 0 | Repeat the automated finish manually. Compare squad survival and scoring. |
 | BH20 | Aidid Takedown | 90.0% | 7 | 1 | Verify the truck exit, alley approach and final extraction orders. |

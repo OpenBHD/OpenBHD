@@ -171,7 +171,34 @@ inline void valiantRescue(const std::filesystem::path &root, const Mission &m, c
     assert(events.triggered.at(105) && events.triggered.at(106) && events.completed.at(3));
     assert(events.variables.at(99) == 4 && !events.triggered.at(119));
     rescued(119);
+    const int fourth = tick;
+    // Resupply inside, then return through the open door.
+    defend(20);
+    walk({{526.7, -2295.4}, {522, -2293.65}, {518, -2293.65}});
+    assert(s.rifle.reserve > 250);
+    range = 160;
+    walk({{490, -2293.83}, {478, -2286}, {454.5, -2262.5}, {454.33, -2262.5},
+          {445, -2255.17}, {444.67, -2254.83}, {444.67, -2253.33}, {446.17, -2251.83},
+          {447.17, -2251.83}, {448, -2252.67}, {449.17, -2254.5}, {451.17, -2256.17},
+          {455.67, -2259.5}, {456.67, -2259.5}, {457.83, -2258.17}, {465, -2249.33},
+          {465.67, -2248.67}, {466.83, -2248.67}, {467.33, -2249.17}, {469.33, -2250.67},
+          {469.67, -2250.83}, {470.67, -2250.83}, {471.33, -2250.17}, {475.5, -2244.83}});
+    assert(events.triggered.at(113) && events.triggered.at(114) && !events.triggered.at(115));
+
+    // Turn into the cross street to engage group 14 before entering the pickup zone.
+    walk({{476, -2251}, {482, -2244}, {476, -2251}, {475.5, -2244.83},
+          {475.83, -2244.17}, {475.83, -2243.33}, {471.5, -2239.67}, {470, -2239.67},
+          {469.33, -2240.33}, {468.33, -2240.33}, {468.17, -2240.17}, {468, -2240.17},
+          {467.83, -2240}});
+    assert(events.triggered.at(115) && !events.triggered.at(117));
+    walk({{460, -2226}});
+    assert(events.triggered.at(117) && !events.triggered.at(119));
+    for (int i = 0; i < 60 && !s.ended(); ++i)
+        frame(p.heading, false);
+    assert(events.triggered.at(118) && events.triggered.at(119));
+    assert(events.result == EventRuntime::Result::BlueWin && p.alive);
     std::cout << "BH17 first stop " << first << " upstairs " << upstairs << " third rescue "
-              << third << " fourth rescue " << tick << " health " << p.health << std::endl;
+              << third << " fourth rescue " << fourth << " extraction " << tick
+              << " health " << p.health << std::endl;
 }
 } // namespace bhd::qa
