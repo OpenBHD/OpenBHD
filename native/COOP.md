@@ -73,11 +73,29 @@ The installed Campaign Co-op mission `ccbh19.bms` and its WAC ran without change
 
 | Players | Mission time | Final health in slot order |
 | --- | --- | --- |
-| 2 | 422.9 s | 0, 18 |
-| 3 | 420.8 s | 0, 18, 26 |
-| 4 | 420.8 s | 0, 43, 50, 51 |
+| 2 | 419.9 s | 0, 100 |
+| 3 | 419.4 s | 46, 100, 100 |
+| 4 | 419.8 s | 46, 100, 100, 100 |
 
-In early attempts, players reached the corner together. An RPG launch from SSN 54 at tick 2189 was followed by a blast at tick 2200 that killed the entire two- and three-player teams. The controller now spaces departures from the regroup point by 1.5 seconds. The host player still died, and the remaining players finished the mission while the host process continued running. This test covers shared simulation and results. It does not exercise live human controls, rendering or play over a physical LAN.
+In early attempts, players reached the corner together. An RPG launch from SSN 54 at tick 2189 was followed by a blast at tick 2200 that killed the entire two- and three-player teams. The controller now spaces departures from the regroup point by 1.5 seconds. In the two-player replay the host died and the guest finished the mission while the host process continued running. This test covers shared simulation and results. It does not exercise live human controls, rendering or play over a physical LAN.
+
+### Drug Smuggling Harbor completion
+
+Install Campaign Co-op and run the TS01 replay from the project root.
+
+```sh
+python3 -B native/coop_mile.py "$game" --harbor --jobs 3
+```
+
+Each process controls one player from the insertion helicopter to extraction. The team regroups at the rail and rides the boat for 35.5 seconds together. The host plants both charges. Every process checks all six objectives, the boat spacing, both destroyed hulls and the final victory. The runner compares the results, including event IDs, player positions, health and ammunition.
+
+| Players | Mission time | Final health in slot order |
+| --- | --- | --- |
+| 2 | 734.0 s | 46, 64 |
+| 3 | 733.6 s | 46, 82, 82 |
+| 4 | 733.7 s | 82, 100, 100, 82 |
+
+Linux x64, Windows x64 under Wine and mixed sessions matched over loopback TCP. The mixed tests used a Windows host for three players and a Linux host for two and four players. The three AI squad members died during the pickup timeout. The original extraction trigger ends the mission when the first player enters the zone. The other players finished within 18 metres of the pickup marker. The separate scene test checks that all three AI soldiers can board on a faster approach.
 
 ## Dedicated host
 

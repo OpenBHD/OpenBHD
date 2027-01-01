@@ -84,6 +84,8 @@ void Scene::move(Player &p, const Terrain &t, double dt, double f, double s, dou
             d.climbing = false;
             d.ride.index = int(d.climb.seat);
             d.ride.feet = d.climb.finish;
+            if (!lead)
+                d.team[d.current].yaw = std::atan2(hull.s, hull.c);
             d.routes.carrier = hull.object;
             d.ride.ssn = p.carrier = d.routes.objects[hull.object].id;
             d.walkingDeck = true;

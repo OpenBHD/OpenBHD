@@ -22,16 +22,40 @@ inline bool Scene::Data::board(const Terrain &t, Vertex feet, Vertex direction, 
                 start.z < -5.25 || start.z > -3. || start.y < -1.85 || start.y > 0 ||
                 hull.local(direction).x * start.x >= -.001)
                 continue;
-            Vertex finish{std::copysign(1.8, start.x), 1.5, start.z};
-            double drop = 1.;
-            for (const auto &tri : *hull.mesh)
-                drop = std::min(drop, intersect(finish, {0, -1, 0}, tri));
-            if (drop < .1 || drop > .6)
-                continue;
-            finish.y -= drop;
-            path = {seat, start, finish};
-            if (clearRail(path, t))
-                return true;
+            // Reserve a landing as soon as a climb starts. Other players
+            // on this tick may still be in the water when we check them.
+            auto occupied = [&](Vertex goal) {
+                for (size_t i = 0; i < team.size(); ++i) {
+                    if (i == current || !events.members[i]->alive)
+                        continue;
+                    const auto &peer = team[i];
+                    auto near = [&](Vertex at) {
+                        return std::hypot(at.x - goal.x, at.z - goal.z) < .72;
+                    };
+                    if ((peer.climbing && peer.climb.seat == seat && near(peer.climb.finish)) ||
+                        (peer.ride.index == int(seat) && near(peer.ride.feet)))
+                        return true;
+                }
+                return false;
+            };
+            for (double side : {1.8, 1.05}) {
+                for (double z : {start.z, -3.2, -5.05, -4.1}) {
+                    if ((side != 1.8 || z != start.z) && team.empty())
+                        continue;
+                    Vertex finish{std::copysign(side, start.x), 1.5, z};
+                    if (occupied(finish))
+                        continue;
+                    double drop = 1.;
+                    for (const auto &tri : *hull.mesh)
+                        drop = std::min(drop, intersect(finish, {0, -1, 0}, tri));
+                    if (drop < .1 || drop > .6)
+                        continue;
+                    finish.y -= drop;
+                    path = {seat, start, finish};
+                    if (clearRail(path, t))
+                        return true;
+                }
+            }
             continue;
         }
         if (hull.type != 6324 || !hull.visible)
