@@ -472,6 +472,24 @@ bool Scene::dismount(Player &p, const Terrain &t) {
         return false; // Walk out through the open cargo door.
     if (RouteRuntime::transport(obj.type) && !d.stationary.count(obj.object))
         return false;
+    // Peers submit the exit action on the same tick. Reserve the end
+    // of each jump until the passenger can stand there, then use their
+    // live position. Slot order is identical on every peer.
+    auto occupied = [&](Vertex point) {
+        for (size_t i = 0; i < d.team.size(); ++i) {
+            if (i == d.current)
+                continue;
+            const auto &other = *d.events.members.at(i);
+            if (other.carrier)
+                continue;
+            const auto &jump = d.team[i].jump;
+            auto feet = jump.time < jump.duration ? jump.to : Vertex{other.x, other.y, other.z};
+            if (std::abs(point.z - feet.z) < 1.85 &&
+                std::hypot(point.x - feet.x, point.y - feet.y) < .75)
+                return true;
+        }
+        return false;
+    };
     // Search both sides for clear ground. Never eject a player at altitude
     // or into an adjacent vehicle, a building or deep water.
     for (double side : {1., -1.}) {
@@ -479,7 +497,7 @@ bool Scene::dismount(Player &p, const Terrain &t) {
         for (double offset = 1.8; offset <= (boat ? 5.1 : 2.8); offset += .25) {
             auto exit = obj.point({side * offset, 0, d.ride.feet.z});
             Data::Jump jump;
-            if (!d.safeExit(t, obj, {p.x, p.y, p.z}, exit, jump))
+            if (!d.safeExit(t, obj, {p.x, p.y, p.z}, exit, jump) || occupied(jump.to))
                 continue;
             d.jump = jump;
             if (obj.type == 1272 && d.routes.landing.count(obj.object) && !d.ride.armed())

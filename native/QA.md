@@ -1225,3 +1225,9 @@ Each contact lane checks dispatch, sight, targeting, hit and death in that order
 The seven differences concern hit and death timing. Damage, aim and the descent after a fatal hit still need work. Event counts exclude position differences. At tick 783 the default flight covered 341.36 metres in retail and 343.86 metres in the native build. Speed zero held position. Speeds 25 and 110 differed by 2.62 and 15.66 metres.
 
 The scene and LAN tests start event 46 immediately. They keep the original flight path and require the shooters to bring down aircraft 1449 before event 43 awards the second objective. Run `sh native/coop_test.sh "$game" TS04` to compare the order, destruction and credit ticks across peers. These tests skip the preceding fight and arrest. They do not count as campaign completions.
+
+## Simultaneous passenger exits
+
+The TS04 network matrix also runs the original insertion without changing any events. Each peer requests an exit every half second while aboard. The test requires the landing event first, waits for the last jump to finish and checks that everyone is alive, on the ground and at least 70 centimetres apart. Each process reports all exit ticks and final positions for comparison.
+
+Before the fix, the first two passengers landed less than a centimetre apart at all three roster sizes. At tick 1806 the second passenger selected the same patch of ground while the first was still in the air. The exit search now reserves each jump destination until touchdown and checks the player's current position afterward. The solo check uses the same 100 ms frames and runs the exit action after movement, one tick earlier than the network test.

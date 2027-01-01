@@ -38,6 +38,8 @@ def run(case):
             prefix = f"closing {count} 50 2"
         if fixture == "--ambush":
             prefix = f"ambush {count} "
+        if fixture == "--landing":
+            prefix = f"landing {count} "
         if len(set(rows)) != 1 or not rows[0].startswith(prefix):
             raise RuntimeError(str(rows))
         return True, f"{fixture or code} {count} passed"
@@ -67,6 +69,8 @@ def main():
                  for mode in ("--closing", "--closing-legacy") for count in range(2, 5))
     if "TS04" in codes:
         cases.extend((args.program.resolve(), args.game.resolve(), "TS04", count, "--ambush")
+                     for count in range(2, 5))
+        cases.extend((args.program.resolve(), args.game.resolve(), "TS04", count, "--landing")
                      for count in range(2, 5))
     passed = 0
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:

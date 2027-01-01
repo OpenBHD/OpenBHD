@@ -177,6 +177,50 @@ static void ambushTest(Match &game, const Terrain &terrain) {
               << game.tick << std::endl;
 }
 
+// Exercise the unmodified insertion. Everyone asks to leave on the
+// same frame, both during the approach and after touchdown.
+static void landingTest(Match &game, const Terrain &terrain) {
+    const auto &events = game.players[game.local].scene.missionEvents();
+    std::array<unsigned, 4> exit{};
+    auto limit = std::chrono::steady_clock::now() + std::chrono::seconds(75);
+    while (game.tick < 2100) {
+        if (game.tick % 5 == 0 && game.players[game.local].player.carrier)
+            game.actions = 1u << int(Action::Board);
+        bool fired = false;
+        double dt = .1;
+        while (!game.update(terrain, dt, Input{}, fired)) {
+            require(std::chrono::steady_clock::now() < limit, "Landing frame timeout");
+            dt = 0;
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        bool settled = true;
+        for (unsigned i = 0; i < game.count; ++i) {
+            const auto &p = game.players[i].player;
+            require(p.alive, "Passenger died");
+            if (!p.carrier && !exit[i]) {
+                require(events.triggered[1], "Left before landing");
+                exit[i] = game.tick;
+            }
+            if (!exit[i] || game.tick < exit[i] + 12)
+                settled = false;
+        }
+        if (settled)
+            break;
+    }
+    std::cout << "landing " << game.count;
+    for (unsigned i = 0; i < game.count; ++i) {
+        const auto &p = game.players[i].player;
+        std::cout << " " << exit[i] << " " << p.x << " " << p.y << " " << p.z << std::flush;
+        require(exit[i] && !p.carrier && std::abs(p.z - terrain.height(p.x, p.y)) < .7,
+                "Passenger failed to reach the ground");
+        for (unsigned j = 0; j < i; ++j) {
+            const auto &other = game.players[j].player;
+            require(std::hypot(p.x - other.x, p.y - other.y) >= .7, "Overlapping exits");
+        }
+    }
+    std::cout << std::endl;
+}
+
 int main(int argc, char **argv) try {
     areaChecks();
     if (argc < 5) return 2;
@@ -189,7 +233,8 @@ int main(int argc, char **argv) try {
     bool legacy = args.back() == "--closing-legacy";
     bool closing = legacy || args.back() == "--closing";
     bool ambush = args.back() == "--ambush";
-    if (fixture || closing || ambush) args.pop_back();
+    bool landing = args.back() == "--landing";
+    if (fixture || closing || ambush || landing) args.pop_back();
     if (host && enabled) args.emplace_back("--revive");
     Match game(root, host, args, true);
     std::cout << "loading " << game.local << std::endl;
@@ -208,6 +253,10 @@ int main(int argc, char **argv) try {
         game.map.events[46].delay = 0;
     }
     game.begin(root, terrain);
+    if (landing) {
+        landingTest(game, terrain);
+        return 0;
+    }
     if (ambush) {
         ambushTest(game, terrain);
         return 0;
