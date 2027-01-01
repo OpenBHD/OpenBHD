@@ -947,3 +947,9 @@ Run `compare_events --actor 67 --actor 38 --actor 65 --actor 66 GAME SAVE.bmx` w
 To board, swim toward either side of the open aft deck. Face the rail and swim forward. To leave, stand beside the same rail and use the boarding control. The scene suite starts a controlled swimmer beside the pickup with only the three hulls, pilot and river markers present. Check the pilot follows the pickup, the player stays aboard through the turn and the exit returns the player to the water. Check older TS01 journals with the checkpoint suite.
 
 An unmodified solo run boarded at the pickup, completed objective one and followed route 16 through point two. The squad missed its boarding deadline in that run. The controlled boat test and this partial replay do not count as mission completion.
+
+## Drug boat demolition
+
+Use the TS01 scene test with the combined 1.4.0.20 archives. The test detaches the player from the insertion helicopter, disables enemy sight and places a swimmer next to each drug boat. Both hulls previously returned unknown health and survived every charge. The native estimate now gives each 100 health and uses the existing explosive damage and obstruction checks. Retail blast thresholds and resistance to small arms remain unverified.
+
+After visiting area 16, plant one satchel at a time and detonate from a distance. Only the second destruction should trigger event 10. Repeat without visiting the village. Event 61 must report the objective failure and event 19 must end the mission after two seconds. In a third run protect the first hull with its mission attribute and detonate too far from the other. Both boats must retain full health.

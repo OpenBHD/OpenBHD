@@ -108,4 +108,64 @@ inline void harborPickup(const std::filesystem::path &root, Mission m, const Ter
     assert(boarded && landed && !p.carrier && p.z < t.water);
     std::cout << "TS01 harbor pickup, passage and exit passed\n";
 }
+
+// Isolate the original TS01 demolition rules. Detach the player from the insertion carrier,
+// suppress enemy vision and place the swimmer at each hull in turn.
+inline void harborDemolition(const std::filesystem::path &root, Mission m, const Terrain &t) {
+    for (auto &o : m.objects) {
+        if (o.id == 69)
+            o.id = 9900;
+        if (o.team == 2)
+            o.attributes |= 1;
+    }
+    m.start.stance = 0;
+    enum class Case { Village, Early, Protected };
+    for (auto test : {Case::Village, Case::Early, Case::Protected}) {
+        const bool early = test == Case::Early;
+        const bool protectedHull = test == Case::Protected;
+        if (protectedHull)
+            for (auto &o : m.objects)
+                if (o.id == 65)
+                    o.attributes |= 1u << 21;
+        Scene scene;
+        scene.load(root, m, t);
+        Player p(m.start);
+        const auto &events = scene.missionEvents();
+        auto wait = [&](int ticks) {
+            for (int i = 0; i < ticks; ++i)
+                scene.move(p, t, .1, 0, 0, 0);
+        };
+        auto retreat = [&] {
+            p.x = -914;
+            p.y = early ? -290 : -188;
+            p.z = t.surface(p.x, p.y);
+            wait(8);
+        };
+        retreat();
+        assert(events.triggered[46] == !early && scene.charges() == 2);
+        for (int id : {65, 66}) {
+            auto &objects = scene.positions();
+            auto it = std::find_if(objects.begin(), objects.end(),
+                                   [id](const Object &o) { return o.id == id; });
+            assert(it != objects.end() && scene.health(id) > 0);
+            // In the negative case hit the protected hull and miss the other one.
+            p.x = it->x + (protectedHull && id == 66 ? 16 : 4);
+            p.y = it->y;
+            p.z = t.water - 1.37;
+            p.heading = 270;
+            assert(scene.select(p, Scene::Slot::Charge));
+            assert(scene.useEquipment(t, p, -8));
+            retreat();
+            assert(scene.select(p, Scene::Slot::Detonator));
+            assert(scene.useEquipment(t, p, 0));
+            wait(8);
+            assert(p.alive && scene.health(id) == (protectedHull ? 100 : 0));
+            assert(events.triggered[10] == (id == 66 && !protectedHull));
+        }
+        assert(events.triggered[61] == early && scene.charges() == 0);
+        wait(22);
+        assert(events.result == (early ? EventRuntime::Result::RedWin : EventRuntime::Result::Running));
+    }
+    std::cout << "TS01 drug boat demolition and early failure passed\n";
+}
 } // namespace bhd::qa

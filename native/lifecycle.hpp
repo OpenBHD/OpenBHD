@@ -37,7 +37,8 @@ class Lifecycle {
                 u.structureHealth = armedHumvee(o.type) ? 100 : 200;
             else if (o.type == 1239 || o.type == 1631 || o.type == 1632)
                 u.structureHealth = o.type == 1239 ? 100 : 50;
-            else if (u.gunship || o.type == 1048 || o.type == 1868 || o.type == 6325)
+            else if (u.gunship || o.type == 1048 || o.type == 1868 || o.type == 6325 ||
+                     (o.type == 6283 && m.profile == SimulationProfile::Current))
                 u.structureHealth = 100;
             u.alert = o.alert == 0   ? Alert::Green
                       : o.alert == 1 ? Alert::Yellow

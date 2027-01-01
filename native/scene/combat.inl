@@ -14,7 +14,7 @@ inline bool Scene::Data::strike(int index, Vertex point, Vertex normal, int poin
             points /= 5;
         if ((obj.type == 1048 || obj.type == 1631 || obj.type == 1632 ||
              (obj.type == 1239 && obj.team != team) ||
-             (explosive && (obj.type == 1868 || obj.type == 6325)) ||
+             (explosive && (obj.type == 1868 || obj.type == 6325 || obj.type == 6283)) ||
              ((hull || obj.type == 1232) && obj.team != team)) &&
             events.life.damageStructure(obj.id,
                                         obj.type == 1232 ? std::max(1, points / 25) : points)) {
@@ -82,8 +82,8 @@ inline void Scene::Data::burst(Player &p, const Terrain &t, Vertex center, int s
     };
     for (const auto &v : world.objects) {
         if ((v.type != 1232 && v.type != 1239 && v.type != 1631 && v.type != 1632 &&
-             v.type != 1048 && v.type != 1868 && v.type != 6325 && !armedHumvee(v.type) &&
-             v.type != 1216) ||
+             v.type != 1048 && v.type != 1868 && v.type != 6325 && v.type != 6283 &&
+             !armedHumvee(v.type) && v.type != 1216) ||
             !v.visible)
             continue;
         int damage = exposed(v.point({0, v.type == 1232 ? -1.2 : 1., 0}), v.object);

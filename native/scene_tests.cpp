@@ -920,6 +920,7 @@ int main(int argc, char **argv) {
         }
         if (code == "TS01") {
             qa::harborPickup(root, m, t);
+            qa::harborDemolition(root, m, t);
             for (int hz : {10, 20})
                 qa::harborInsertion(root, m, t, hz);
         }
