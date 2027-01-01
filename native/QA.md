@@ -1247,3 +1247,11 @@ The replay uses the original Barrett and satchels with 100 ms frames. It checks 
 The first direct pursuit left the pilot near (336, -819). Following the player around the bend exposed a second problem at the raised bridge entrance near x = 350. The pilot now follows the centre of the player trail. Infantry can step up to 65 cm onto bridge geometry and check for the next plank within half a metre. These movement limits are provisional. They have not been measured in retail.
 
 Run `sh native/test.sh "$game"` with Team Sabre installed. Linux x64 and Windows x64 under Wine reached the wreck checkpoint at tick 3936 with 64 health and won at tick 5533 with 46 health. The test requires all seven objectives, the pilot alive at extraction, both demolition targets destroyed and the scripted Blue win. This counts as one native solo completion. Multiplayer completion and a full comparison with retail 1.4.0.20 are still open.
+
+## Attempted Arrest co-op rescue
+
+With Campaign Co-op installed, run `sh native/coop_test.sh "$game" TS04 --jobs 3`. The three `--rescue` cases require `CampaignCoop/LAN/ccts04.bms`. The matrix skips them if that file is absent. Each process drives its own player over loopback TCP. The host plants and detonates the charge at the wreck. Guests leave on the west side of the helicopter and stagger their departure from the village.
+
+At tick 4080 all players must be alive on foot, the wreck destroyed, the pilot alive and objectives one, two, three and seven complete. Each peer reports player health, centimetre positions and the fired event list. The matrix compares these reports within each session.
+
+For the unfinished crossing, continue the south route after tick 4080. In a longer two-player trial the guest stalled near (302, -816) and died at tick 5012. With three or four players the host stopped near (285, -708). The rescue checkpoint gives no completion credit for the bridge or pickup.

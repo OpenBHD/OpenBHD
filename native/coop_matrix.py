@@ -29,7 +29,7 @@ def run(case):
             launch("join", "127.0.0.1")
         rows = []
         for process in processes:
-            output = process.communicate(timeout=90)[0]
+            output = process.communicate(timeout=420 if fixture == "--rescue" else 90)[0]
             if process.returncode:
                 raise RuntimeError(output.strip())
             rows.append(output.splitlines()[-1])
@@ -40,6 +40,8 @@ def run(case):
             prefix = f"ambush {count} "
         if fixture == "--landing":
             prefix = f"landing {count} "
+        if fixture == "--rescue":
+            prefix = f"rescue {count} "
         if len(set(rows)) != 1 or not rows[0].startswith(prefix):
             raise RuntimeError(str(rows))
         return True, f"{fixture or code} {count} passed"
@@ -72,6 +74,9 @@ def main():
                      for count in range(2, 5))
         cases.extend((args.program.resolve(), args.game.resolve(), "TS04", count, "--landing")
                      for count in range(2, 5))
+        if (args.game / "CampaignCoop/LAN/ccts04.bms").is_file():
+            cases.extend((args.program.resolve(), args.game.resolve(), "TS04", count, "--rescue")
+                         for count in range(2, 5))
     passed = 0
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
         for ok, text in pool.map(run, cases):
