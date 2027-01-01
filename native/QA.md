@@ -967,3 +967,11 @@ The second run moves enemies north of the pickup approach out of range to isolat
 Compare a retail 1.4.0.20 save at tick 981 with the native scene. Inspect the stationary defenders in groups 11, 12 and 14. Twenty markers put the feet more than three centimetres below the terrain. The corresponding retail actor origins were between 0.848 and 1.037 metres above that terrain. Actor 3 at Foxtrot had native feet at 35.237 metres, a terrain height of 37.726 and a retail origin at 38.722.
 
 The scene test checks both body geometry and simulation positions. Keep the four raised guards at their authored heights and preserve the old placement for the Squad checkpoint profile. In a live replay clear group 12 with the G3 and check event 12 and objective three. This comparison does not establish the exact retail posture or foot offset.
+
+## Drug Smuggling Harbor solo finish
+
+Run the scene suite with the combined 1.4.0.20 game data. The 10 Hz replay in `harbor_finish.hpp` starts in the helicopter with the default G3. It uses ordinary movement, aim, reload, boarding, jumping and equipment controls. The mission, enemy roster, health and loadout are unchanged.
+
+Check the helicopter exit, boat departure and Foxtrot clearance. Follow the river north and visit India. Plant a charge beside each drug boat and detonate from shore after visiting the village. Both hulls must be destroyed and the premature demolition failure must stay clear. Cross the ridge south of the village and enter extraction. Event 15, a Blue win and six completed objectives are required.
+
+Linux x64 and Windows x64 under Wine finished on tick 7234 with 10 health. The three squad members died during the pickup timeout on this route. The separate crossing replay exercises a faster pickup with all three alive. Neither run establishes retail completion or co-op support.

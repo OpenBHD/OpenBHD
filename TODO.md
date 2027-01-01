@@ -14,10 +14,10 @@ The reference is the 32-bit game with Team Sabre installed. Compare the default 
 | Opening checkpoints exchanged between Linux x64 and Windows x64 under Wine | 28 of 28 | 100.0% |
 | BMS rules accepted | 2,737 of 3,197 | 85.6% |
 | WAC blocks enabled | 1,379 of 1,397 | 98.7% |
-| Campaign missions completed by the automated player | 1 of 27 | 3.7% |
+| Campaign missions completed by the automated player | 2 of 27 | 7.4% |
 | Full campaign missions verified against retail from start to finish | 0 of 27 | 0.0% |
 
-Weapons Range South is a training map. The 27 campaign missions include 16 in Black Hawk Down and 11 in Team Sabre. Mogadishu Mile is the only unmodified campaign mission completed by the automated player. No overall parity percentage is available.
+Weapons Range South is a training map. The 27 campaign missions include 16 in Black Hawk Down and 11 in Team Sabre. The automated player finished Mogadishu Mile and Drug Smuggling Harbor solo. Only Mogadishu Mile has passed with all three native LAN roster sizes on this branch. No overall parity percentage is available.
 
 ## Campaigns
 
@@ -42,7 +42,7 @@ BMS coverage measures the share of nonempty event rules accepted at load time. A
 | BH18 | Last Stand | 99.4% | 1 | 0 | Destroy both mortars and extract with normal combat and no repositioning. |
 | BH19 | Mogadishu Mile | 100.0% | 0 | 0 | Repeat the automated finish manually. Compare squad survival and scoring. |
 | BH20 | Aidid Takedown | 88.6% | 8 | 1 | Verify the truck exit, alley approach and final extraction orders. |
-| TS01 | Drug Smuggling Harbor | 100.0% | 0 | 0 | Compare the helicopter turns and landing after tick 1328. |
+| TS01 | Drug Smuggling Harbor | 100.0% | 0 | 0 | Replay with two, three and four players. Compare squad survival and landing with retail. |
 | TS02 | Jungle Airfield Takedown | 81.2% | 19 | 0 | Clear the camp on foot and destroy both radios without moving the player by script. |
 | TS03 | Jungle Raid | 41.5% | 31 | 2 | Resolve both WAC blocks and compare jungle movement and visibility. |
 | TS04 | Attempted Arrest | 89.7% | 7 | 0 | Follow the target vehicle, verify arrest conditions and test escape. |

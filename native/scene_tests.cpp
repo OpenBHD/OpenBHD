@@ -7,6 +7,7 @@
 #include "mile_replay.hpp"
 #include "platform_replay.hpp"
 #include "transport_replay.hpp"
+#include "harbor_finish.hpp"
 #include "harbor_replay.hpp"
 #include "weapon.hpp"
 #include <cassert>
@@ -919,6 +920,7 @@ int main(int argc, char **argv) {
             campTransfer(insertion, t, rider, [](auto &&...) {});
         }
         if (code == "TS01") {
+            qa::harborFinish(root, m, t);
             qa::harborGround(root, m, t);
             qa::harborCrossing(root, m, t);
             qa::harborCrossing(root, m, t, true);
