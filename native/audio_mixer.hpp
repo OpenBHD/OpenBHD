@@ -1,5 +1,6 @@
 #pragma once
 #include "audio_options.hpp"
+#include "audio_music.hpp"
 #include "dialogue.hpp"
 #include <array>
 #include <cmath>
@@ -39,6 +40,29 @@ class Mixer {
         double sine = 0, cosine = 1;
         bool submerged = false;
     } ear;
+    Music music;
+    size_t musicFrame = 0;
+    unsigned phase = 0;
+    bool repeatMusic = false;
+    // Integer phase keeps the 22050 Hz track locked to the output clock.
+    void mixMusic(float *buffer, int n) {
+        const float gain = float(opts.music) / (100.f * 32768.f);
+        for (size_t i = 0; i < framesPerBlock && musicFrame < music->size(); ++i) {
+            const auto &a = (*music)[musicFrame];
+            const auto &b = musicFrame + 1 < music->size() ? (*music)[musicFrame + 1]
+                             : repeatMusic ? music->front() : a;
+            for (int c = 0; c < 2; ++c) {
+                float s = a[c] + (b[c] - a[c]) * (float(phase) / sampleRate);
+                buffer[i * n + (n == 1 ? 0 : c)] += gain * s * (n == 1 ? .5f : 1.f);
+            }
+            phase += 22050;
+            if (phase >= sampleRate) {
+                phase -= sampleRate;
+                if (++musicFrame == music->size() && repeatMusic)
+                    musicFrame = 0;
+            }
+        }
+    }
     Options opts;
     std::array<Voice, 32> voices{};
     std::array<float, 1913> echoL{};
@@ -274,10 +298,17 @@ class Mixer {
             if (v.bus == bus)
                 v = {};
     }
+    void soundtrack(Music track, bool repeat) {
+        std::lock_guard<std::mutex> guard(lock);
+        music = std::move(track);
+        musicFrame = phase = 0;
+        repeatMusic = repeat;
+    }
     void reset() {
         std::lock_guard<std::mutex> guard(lock);
         resetRoom();
         voices = {};
+        music.reset();
     }
     // Caller provides space for 512 frames in the configured channel layout.
     bool render(Block &out) {
@@ -287,20 +318,23 @@ class Mixer {
             return false;
         bool active =
             std::any_of(voices.begin(), voices.end(), [](auto &v) { return v.active && !v.paused; });
-        if (!active && !tail)
+        bool playing = music && musicFrame < music->size();
+        if (!active && !playing && !tail)
             return false;
         int n = opts.channels();
         std::array<float, framesPerBlock * 8> buffer{};
         for (auto &v : voices)
             if (v.active && !v.paused)
                 mix(v, buffer.data(), framesPerBlock, n);
-        if (active)
+        if (active || playing)
             tail = opts.reverb ? 48 : 0;
         else if (tail)
             --tail;
+        if (playing)
+            mixMusic(buffer.data(), n);
         for (size_t i = 0; i < framesPerBlock; ++i)
             finish(buffer.data() + i * n, out.data() + i * n, n);
-        if (!tail && !active)
+        if (!tail && !active && !playing)
             resetRoom();
         return true;
     }

@@ -12,6 +12,7 @@ struct Options {
     int mode = 1;
     int master = 80, effects = 100, voice = 100, ambience = 100, reverb = 0;
     bool night = false;
+    int music = 45;
     int channels() const { return mode == 5 ? 8 : mode == 4 ? 6 : mode == 0 ? 1 : 2; }
 };
 
@@ -44,6 +45,7 @@ inline Options &settings() {
         volume("BHD_VOICE", result.voice);
         volume("BHD_AMBIENCE", result.ambience);
         volume("BHD_REVERB", result.reverb);
+        volume("BHD_MUSIC", result.music);
         result.night = environment("BHD_NIGHT_AUDIO") == "1";
         return result;
     }();

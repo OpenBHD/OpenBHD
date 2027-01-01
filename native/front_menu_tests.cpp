@@ -44,7 +44,13 @@ int main(int argc, char **argv) {
     menu.horizontal(1);
     assert(audio::settings().mode == (mode + 1) % 6);
     menu.horizontal(-1);
-    menu.back();
+    assert(menu.titleMusic());
+    menu.move(7);
+    audio::settings().music = 50;
+    menu.horizontal(1);
+    assert(audio::settings().music == 55);
+    menu.move(1);
+    assert(menu.activate() == A::None);
     menu.back();
     menu.key('M');
     for (char c : std::string("10.0.0.1"))
@@ -66,6 +72,10 @@ int main(int argc, char **argv) {
     assert(menu.activate() == A::Quit && pending.host && pending.args.at(1) == "4" &&
            pending.args.at(3) == "--revive");
     menu.show(Page::Pause);
+    assert(!menu.titleMusic());
+    menu.show(Page::Sound);
+    assert(!menu.titleMusic());
+    menu.back();
     assert(menu.activate() == A::Resume);
     menu.move(1);
     assert(menu.activate() == A::Save);

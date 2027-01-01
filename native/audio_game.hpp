@@ -20,8 +20,24 @@ inline Clip load(const std::filesystem::path &archive, const char *name) {
     }
 }
 
+template <class Game>
+std::string_view missionCue(const Game &game, std::string_view code) {
+    if (code.empty() || !game.ended())
+        return code;
+    bool won = game.scene.missionEvents().result == EventRuntime::Result::BlueWin;
+    if (code.substr(0, 2) == "BH")
+        return won ? "WIN_4" : "FAIL_1";
+    if (code.substr(0, 2) != "TS")
+        return {};
+    if (code <= "TS05")
+        return won ? "colosucc" : "colofail";
+    return won ? "iransucc" : "iranfail";
+}
+
 template <class Output> class GameAudio {
     Mixer mixer;
+    std::string musicCode;
+    bool inTitle = false;
     Output device;
     const bool enabled = !muted();
     std::array<Clip, 16> sounds{};
@@ -74,6 +90,28 @@ template <class Output> class GameAudio {
         for (size_t i = 0; i < sounds.size(); ++i)
             sounds[i] = load(root / "localres.pff", files[i]);
     }
+    void frame(const std::filesystem::path &root, std::string_view code, bool title,
+               bool pause) {
+        if (!enabled)
+            return;
+        if (title && !inTitle)
+            reset();
+        inTitle = title;
+        if (title)
+            code = "MENU";
+        if (!settings().music)
+            code = {};
+        if (musicCode != code) {
+            musicCode = code;
+            auto track = loadMusic(root, code);
+            if (track && !requested)
+                configure();
+            mixer.soundtrack(std::move(track), title);
+            if (actual && !pause)
+                device.wake();
+        }
+        sync(pause);
+    }
     void sync(bool pause = false) {
         if (!enabled)
             return;
@@ -90,6 +128,8 @@ template <class Output> class GameAudio {
     }
     void reset() {
         mixer.reset();
+        inTitle = false;
+        musicCode.clear();
         looping = false;
         step = 0;
     }
@@ -155,6 +195,7 @@ template <class Output> class GameAudio {
                const std::vector<WacRuntime::AudioRequest> &requests) {
         if (!enabled || suspended)
             return;
+        mixer.listen(p);
         for (auto &request : requests) {
             if (!request.bytes)
                 continue;

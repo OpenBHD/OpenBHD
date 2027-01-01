@@ -3,6 +3,7 @@
 #include <iostream>
 #include <limits>
 #include <thread>
+#include <sstream>
 
 using namespace bhd;
 using namespace bhd::audio;
@@ -154,7 +155,76 @@ static void controls() {
     backend.join();
 }
 
+static void soundtrack() {
+    std::string bank(56 + 4104, '\0');
+    auto put = [&](size_t i, unsigned x) {
+        for (int j = 0; j < 4; ++j)
+            bank[i + j] = char(x >> (8 * j));
+    };
+    bank.replace(0, 4, "SBF0");
+    put(4, 256);
+    put(8, 1);
+    put(16, 24);
+    put(20, 1);
+    bank.replace(24, 4, "TEST");
+    put(40, 56);
+    put(44, 4104);
+    put(48, 4104);
+    put(56, 2);
+    bank[64] = char(132);
+    bank[65] = char(120);
+    auto read = [&] {
+        std::istringstream input(bank);
+        return readMusic(input, "TEST", false);
+    };
+    auto frame = read();
+    assert(frame && frame->size() == 1);
+    assert(frame->front()[0] == 1024 && frame->front()[1] == -2048);
+    Mixer mixer;
+    Block output{};
+    mixer.soundtrack(frame, true);
+    assert(mixer.render(output) && output[0] > 0 && output[1] < 0);
+    mixer.soundtrack(std::make_shared<MusicFrames>(22050, frame->front()), false);
+    mixer.suspend(true);
+    assert(!mixer.render(output));
+    mixer.suspend(false);
+    for (int i = 0; i < 94; ++i)
+        assert(mixer.render(output));
+    assert(output[2 * 383] && !output[2 * 384] && !mixer.render(output));
+    put(56, 4095);
+    assert(!read());
+    put(56, 4098);
+    assert(!read());
+    put(56, 2);
+    bank[60] = 8;
+    assert(!read());
+    bank[60] = 0;
+    put(40, 0xffffffff);
+    assert(!read());
+    put(40, 56);
+    bank.pop_back();
+    assert(!read());
+}
+
 static void retail(const std::filesystem::path &root) {
+    if (std::filesystem::exists(root / "menumus.sbf")) {
+        auto title = loadMusic(root, "MENU");
+        assert(title && title->size() > 140 * 22050);
+    }
+    for (auto cue : {"FAIL_1", "WIN_4", "colofail", "colosucc", "iranfail", "iransucc"}) {
+        if (std::filesystem::exists(root / (cue[0] < 'a' ? "gamemus.sbf" : "EXP1.sbf")))
+            assert(loadMusic(root, cue));
+    }
+    for (const auto &code : catalog(root)) {
+        if (code == "BH00" || code == "BH20")
+            continue;
+        if (!std::filesystem::exists(root / (code.front() == 'T' ? "EXP1.sbf" : "gamemus.sbf")))
+            continue;
+        auto music = loadMusic(root, code);
+        if (!music)
+            std::cerr << "Missing music for " << code << '\n';
+        assert(music && !music->empty());
+    }
     for (auto name : {"WPN_CAR15AUTO", "WPN_CAR15M203AUTO", "WPN_M16BURST", "WPN_M16M203BURST",
                       "WPN_MP5", "WPN_M21", "WPN_Barret", "WPN_M60", "WPN_M249SAW", "WPN_G3AUTO",
                       "WPN_G36AUTO", "h50cal", "ug50cal", "minigun"}) {
@@ -177,6 +247,7 @@ static void retail(const std::filesystem::path &root) {
     }
 }
 int main(int argc, char **argv) {
+    soundtrack();
     spatial();
     controls();
     if (argc == 2)
