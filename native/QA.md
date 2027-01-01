@@ -900,3 +900,9 @@ mean absolute channel error was 0.071 on BH06. Classic frame pairs matched
 the earlier engine deeafb6 and renderer 7c319ff byte for byte on BH00 and
 TS10. These checks use stationary opening views without HUD or presentation
 filter. They do not measure sustained frame rate or retail accuracy.
+
+## Campaign script diagnostics
+
+Reference checkout 376e315, combined 1.4.0.20 installation. Run the [mission checker](tools/README.md#check-installed-campaigns) with `--campaign-wac` and the game directory. No simulation ticks run. The previous loose-file checker reported a generic invalid condition at BH03 line 239. The compiler identifies the rejected `ssndead` predicate in block 11.
+
+The initial scan found 20 rejected statements in 18 distinct blocks across 28 maps. Three group orders at BH16 lines 213 through 215 belong to block 6. Count this block once. Linux x64 and Windows x64 under Wine produced identical diagnostics after normalizing line endings. This measures load-time acceptance only.

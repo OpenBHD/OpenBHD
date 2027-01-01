@@ -217,7 +217,7 @@ struct Block {
     size_t predecessor = 0;
     bool disabled = false, changesUnits = false;
 };
-bool condition(Block &block, const Words &w) {
+bool condition(Block &block, const Words &w, size_t &failed) {
     if (w.size() < 3 || w.back() != "then")
         return false;
     size_t start = 1;
@@ -225,8 +225,10 @@ bool condition(Block &block, const Words &w) {
         if (i + 1 != w.size() && w[i] != "and" && w[i] != "or" && w[i] != "xor")
             continue;
         Call call;
-        if (!decode(call, w, start, i, true))
+        if (!decode(call, w, start, i, true)) {
+            failed = start + (start < i && w[start] == "not");
             return false;
+        }
         call.join = w[start - 1];
         block.condition.push_back(std::move(call));
         start = i + 1;
@@ -298,7 +300,23 @@ struct WacRuntime::Program {
     double clock = 0;
     unsigned long long nextTick = 0;
 
-    bool compile(const Mission &mission) {
+    bool compile(const Mission &mission, std::vector<Diagnostic> *issues = nullptr) {
+        size_t row = 0;
+        std::array<size_t, 32> opening{};
+        auto fail = [&](const char *reason, size_t at = 0) {
+            // Structural errors disable the entire script, including previous blocks.
+            if (issues)
+                issues->assign(1, Diagnostic{at ? at : row, 0, reason, {}});
+            return false;
+        };
+        auto reject = [&](size_t line, size_t block, const char *reason, const std::string &op) {
+            if (!issues || issues->size() >= 8192)
+                return;
+            // Never print arbitrary script text or terminal controls.
+            auto safe = op.size() <= 40 && op.find_first_not_of(
+                "abcdefghijklmnopqrstuvwxyz0123456789_") == std::string::npos;
+            issues->push_back({line, block, reason, safe ? op : "?"});
+        };
         actorStart = mission.actorStart;
 
         for (const auto &a : mission.areas) {
@@ -308,47 +326,54 @@ struct WacRuntime::Program {
             }
         }
         if (mission.script.size() > 1024 * 1024)
-            return false;
+            return fail("script exceeds 1 MiB", 1);
         std::istringstream input(mission.script);
         std::vector<std::pair<size_t, bool>> stack{{0, false}};
         std::string line;
         while (std::getline(input, line)) {
+            ++row;
             if (line.size() > 4096 || line.find(char(0)) != std::string::npos)
-                return false;
+                return fail("line exceeds 4096 bytes or contains a NUL byte");
             auto w = lex(line);
             if (w.empty())
                 continue;
             if (w.front() == "endif") {
                 if (w.size() != 1 || stack.size() == 1)
-                    return false;
+                    return fail("unexpected endif or trailing text");
                 stack.pop_back();
                 continue;
             }
             if (w.front() == "else") {
                 if (stack.size() == 1 || stack.back().second)
-                    return false;
+                    return fail("unmatched or repeated else");
                 stack.back().second = true;
                 w.erase(w.begin());
                 if (w.empty())
                     continue;
                 if (w[0] != "if")
-                    return false;
+                    return fail("expected if after else");
             }
             auto [index, alternate] = stack.back();
             auto &b = blocks[index];
             auto &branch = alternate ? b.no : b.yes;
             if (w[0] == "if") {
                 if (stack.size() >= 32 || blocks.size() >= 4096)
-                    return false;
+                    return fail("script exceeds nesting or block limit");
                 // BH11 continues the final boarding test after an AND,
                 // with a line of comments between the two passenger lists.
+                opening[stack.size()] = row;
+                std::vector<std::pair<size_t, size_t>> spans;
                 while (w.back() == "and" || w.back() == "or" || w.back() == "xor") {
-                    if (!std::getline(input, line) || line.size() > 4096 ||
-                        line.find(char(0)) != std::string::npos)
-                        return false;
+                    if (!std::getline(input, line))
+                        return fail("incomplete continued condition", opening[stack.size()]);
+                    ++row;
+                    if (line.size() > 4096 || line.find(char(0)) != std::string::npos)
+                        return fail("line exceeds 4096 bytes or contains a NUL byte");
                     auto more = lex(line);
+                    if (issues && !more.empty())
+                        spans.emplace_back(w.size(), row);
                     if (w.size() + more.size() > 4096)
-                        return false;
+                        return fail("continued condition exceeds token limit");
                     w.insert(w.end(), more.begin(), more.end());
                 }
                 size_t child = blocks.size();
@@ -357,12 +382,22 @@ struct WacRuntime::Program {
                 stack.emplace_back(child, false);
                 auto &nested = blocks.emplace_back();
                 nested.predecessor = predecessor;
-                nested.disabled = !condition(nested, w);
+                size_t failed = 0;
+                nested.disabled = !condition(nested, w, failed);
+                if (issues && nested.disabled) {
+                    size_t at = opening[stack.size() - 1];
+                    for (auto [offset, physical] : spans)
+                        if (offset <= failed)
+                            at = physical;
+                    reject(at, child, "invalid or unsupported condition", w[failed]);
+                }
             } else {
                 Statement statement;
-                if (!decode(statement.action, w, 0, w.size(), false))
+                if (!decode(statement.action, w, 0, w.size(), false)) {
                     b.disabled = true;
-                else {
+                    if (issues)
+                        reject(row, index, "unknown command or invalid arguments", w.front());
+                } else {
                     const auto &op = statement.action.op;
                     if (op == "removessn" || op == "ssnguard" || op == "kill" || op == "killssn")
                         for (const auto &frame : stack)
@@ -391,7 +426,7 @@ struct WacRuntime::Program {
             else if (RouteRuntime::vehicle(o))
                 subjects.emplace(o.id, Subject{i, true, -1});
         }
-        return stack.size() == 1;
+        return stack.size() == 1 || fail("missing endif", opening[stack.size() - 1]);
     }
 
     Number value(const std::string &s, const EventRuntime &events) const {
@@ -939,6 +974,13 @@ WacRuntime::WacRuntime(const Mission &mission, const std::filesystem::path &root
     unsupported = std::count_if(code->blocks.begin(), code->blocks.end(),
                                 [](const Block &b) { return b.disabled; });
 }
+std::vector<WacRuntime::Diagnostic> WacRuntime::diagnose(const Mission &mission) {
+    std::vector<Diagnostic> issues;
+    Program probe;
+    probe.compile(mission, &issues);
+    return issues;
+}
+
 size_t WacRuntime::blockCount() const { return code->blocks.size(); }
 
 // Check every branch before enabling BMS outcomes. Reuse command validation on an isolated state,
