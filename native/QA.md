@@ -1397,3 +1397,17 @@ The native combat test checks that an exclusive start marker order suppresses fa
 The isolated TS06 scene test moves the start off the helicopter and blinds the other defenders. It places the player beside each gun and moves the player clear before detonation. The original terrain, pickups and script remain active.
 
 Four rifle shots must leave each gun intact. Use a satchel at 834 and another at 833. Event 77 should fire, but event 78 must wait. The pickup at 1794 restores two charges. Destroying gun 832 must credit objective two and leave one charge. The explosive damage threshold is provisional. Older simulation profiles keep their original behavior.
+
+## Kharq Island LAN finish
+
+Run `sh native/coop_test.sh "$game" TS06 --jobs 1` with Campaign Co-op installed. On the combined 1.4.0.20 data, players climbing onto boat 268 together could claim the same deck position. The replay checks for at least 70 cm of separation at approach tick 2000. Each player must survive through event 132.
+
+| Linux x64 peers | Final network tick | Health in slot order |
+| ---: | ---: | --- |
+| 2 | 7701 | 82, 82 |
+| 3 | 7704 | 82, 100, 100 |
+| 4 | 7578 | 82, 100, 100, 100 |
+
+The tests use player inputs over loopback TCP. Each roster agreed on the final positions, ammunition, health and triggered events. All three objectives were credited. Event 131 checks the enemy groups and event 129. It does not require every player to regroup. In the three-player run the leader stopped near (268, -178) while both guests advanced. Guests can still overlap on land.
+
+The four-player team lost its AI squad on the steady 20 Hz approach. The passing run uses 10 Hz from approach tick 3300 until dismount at 3520, measured on the original 20 Hz clock. See [the co-op test notes](COOP.md#kharq-island-infiltration) for the other rates. Retail accuracy and play under network delay remain unverified.

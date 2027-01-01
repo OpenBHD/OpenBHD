@@ -97,6 +97,14 @@ Each process controls one player from the insertion helicopter to extraction. Th
 
 Linux x64, Windows x64 under Wine and mixed sessions matched over loopback TCP. The mixed tests used a Windows host for three players and a Linux host for two and four players. The three AI squad members died during the pickup timeout. The original extraction trigger ends the mission when the first player enters the zone. The other players finished within 18 metres of the pickup marker. The separate scene test checks that all three AI soldiers can board on a faster approach.
 
+### Kharq Island Infiltration
+
+Install Campaign Co-op and Team Sabre. Run `sh native/coop_test.sh "$game" TS06 --jobs 1`. Look for three lines starting with `kharq`. Without the Campaign Co-op map, only the shorter checks run.
+
+The host operates the boat gun and plants charges. The other players cover the landing with rifles. Each process checks the boarding positions, player survival, resupply, all three objectives and both helicopter departures. The runner compares health, ammunition, positions and event history across peers.
+
+The four-player replay switches from 20 Hz to 10 Hz for the last 11 seconds of the approach. At a steady 20 Hz, the AI squad died before landing in the runs tested. All three teams use 10 Hz inland. These are automated Linux loopback tests with matching OpenBHD builds.
+
 ## Dedicated host
 
 The [dedicated server](https://github.com/OpenBHD/OpenBHD-Server) runs the simulation without occupying a player slot. Start the server before connecting any players. Every player uses the same `--join` command described above. Build the client and server from matching engine sources. Clients that predate the dedicated lobby option cannot take the lead slot.

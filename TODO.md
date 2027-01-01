@@ -9,7 +9,7 @@ The reference is the 32-bit game with Team Sabre installed. Compare the default 
 | Maps loaded | 28 of 28 | 100.0% |
 | Editor BMS and WAC round trips | 28 of 28 | 100.0% |
 | Native LAN opening tests, 90 ticks with two, three and four players | 84 of 84 | 100.0% |
-| Native co-op automated completions by roster size | 18 of 81 | 22.2% |
+| Native co-op automated completions by roster size | 21 of 81 | 25.9% |
 | Campaign Co-op start markers read | 109 of 109 | 100.0% |
 | Opening checkpoints exchanged between Linux x64 and Windows x64 under Wine | 28 of 28 | 100.0% |
 | BMS rules accepted | 2,849 of 3,197 | 89.1% |
@@ -17,7 +17,7 @@ The reference is the 32-bit game with Team Sabre installed. Compare the default 
 | Campaign missions completed by the automated player | 7 of 27 | 25.9% |
 | Full campaign missions verified against retail from start to finish | 0 of 27 | 0.0% |
 
-Weapons Range South is a training map. The 27 campaign missions include 16 in Black Hawk Down and 11 in Team Sabre. Automated players finished Radio Aidid, Valiant Soldiers, Last Stand, Mogadishu Mile, Drug Smuggling Harbor and Attempted Arrest solo and with two, three and four native LAN players. The solo replay also finished Kharq Island Infiltration. No overall parity percentage is available.
+Weapons Range South is a training map. The 27 campaign missions include 16 in Black Hawk Down and 11 in Team Sabre. Automated players finished Radio Aidid, Valiant Soldiers, Last Stand, Mogadishu Mile, Drug Smuggling Harbor, Attempted Arrest and Kharq Island Infiltration solo and with two, three and four native LAN players. No overall parity percentage is available.
 
 ## Campaigns
 
@@ -47,7 +47,7 @@ BMS coverage measures the share of nonempty event rules accepted at load time. A
 | TS03 | Jungle Raid | 83.0% | 9 | 2 | Check the river turn at tick 2383, the landing and both disabled voice lines. |
 | TS04 | Attempted Arrest | 100.0% | 0 | 0 | Compare player separation, bridge crossing and pilot pickup with retail. |
 | TS05 | Island Villa Assault | 73.5% | 13 | 2 | Check the landing order, release from the minigun and rear ramp exit. |
-| TS06 | Kharq Island Infiltration | 100.0% | 0 | 0 | Compare the reinforcement flights with retail and repeat the solo finish in LAN co-op. |
+| TS06 | Kharq Island Infiltration | 100.0% | 0 | 0 | Compare squad survival at 10 and 20 Hz on the final approach. Check the reinforcement flights against retail. |
 | TS07 | Kharq Island Oil Terminal | 72.4% | 34 | 0 | Trace the first rejected orders and check the terminal approach. |
 | TS08 | Doroud Oil Drilling Platform | 85.5% | 19 | 0 | Destroy all launchers and depart without disabling enemy sight. |
 | TS09 | Coastal Pipeline Pump Station | 83.7% | 16 | 0 | Check pump station objective order, demolition and retreat. |

@@ -25,6 +25,22 @@ inline bool Scene::Data::board(const Terrain &t, Vertex feet, Vertex direction, 
                                const Object *marker) const {
     for (size_t seat : dynamic) {
         const auto &hull = world.objects[seat];
+        // Reserve a landing as soon as a climb starts. Other players
+        // on this tick may still be in the water when we check them.
+        auto occupied = [&](Vertex goal) {
+            for (size_t i = 0; i < team.size(); ++i) {
+                if (i == current || !events.members[i]->alive)
+                    continue;
+                const auto &peer = team[i];
+                auto near = [&](Vertex at) {
+                    return std::hypot(at.x - goal.x, at.z - goal.z) < .72;
+                };
+                if ((peer.climbing && peer.climb.seat == seat && near(peer.climb.finish)) ||
+                    (peer.ride.index == int(seat) && near(peer.ride.feet)))
+                    return true;
+            }
+            return false;
+        };
         // Only the open aft deck is accessible. Face the side rail from
         // the water and require an actual deck beneath the landing point.
         if (hull.type == 6252 && routes.harborBoat(hull.type) && hull.visible && !marker) {
@@ -33,22 +49,6 @@ inline bool Scene::Data::board(const Terrain &t, Vertex feet, Vertex direction, 
                 start.z < -5.25 || start.z > -3. || start.y < -1.85 || start.y > 0 ||
                 hull.local(direction).x * start.x >= -.001)
                 continue;
-            // Reserve a landing as soon as a climb starts. Other players
-            // on this tick may still be in the water when we check them.
-            auto occupied = [&](Vertex goal) {
-                for (size_t i = 0; i < team.size(); ++i) {
-                    if (i == current || !events.members[i]->alive)
-                        continue;
-                    const auto &peer = team[i];
-                    auto near = [&](Vertex at) {
-                        return std::hypot(at.x - goal.x, at.z - goal.z) < .72;
-                    };
-                    if ((peer.climbing && peer.climb.seat == seat && near(peer.climb.finish)) ||
-                        (peer.ride.index == int(seat) && near(peer.ride.feet)))
-                        return true;
-                }
-                return false;
-            };
             for (double side : {1.8, 1.05}) {
                 for (double z : {start.z, -3.2, -5.05, -4.1}) {
                     if ((side != 1.8 || z != start.z) && team.empty())
@@ -93,16 +93,30 @@ inline bool Scene::Data::board(const Terrain &t, Vertex feet, Vertex direction, 
             if (std::abs(goal.z) < 1.1)
                 goal.z = std::copysign(1.35, goal.z);
         }
-        double height = -INFINITY;
-        for (const auto &tri : *hull.mesh) {
-            auto drop = intersect({goal.x, .8, goal.z}, {0, -1, 0}, tri);
-            height = std::max(height, .8 - drop);
+        // The console blocks the rail near the middle of the RHIB.
+        // Keep a full squad forward of it, with room for each climb.
+        const bool full = team.size() == 4;
+        if (rhibLanding && !marker && full && goal.z > 2.8)
+            goal.z = 3.25;
+        for (double z : {goal.z, full ? 2.52 : 2.1, full ? 1.79 : 1.32, 1.06,
+                         -.55, -1.32, -2.15, -2.95}) {
+            if (z != goal.z && (marker || !rhibLanding || team.empty() ||
+                                std::abs(z - here.z) > 3.25))
+                continue;
+            Vertex deck{goal.x, 0, z};
+            if (!marker && rhibLanding && occupied(deck))
+                continue;
+            double height = -INFINITY;
+            for (const auto &tri : *hull.mesh) {
+                auto drop = intersect({deck.x, .8, deck.z}, {0, -1, 0}, tri);
+                height = std::max(height, .8 - drop);
+            }
+            if (height < .1 || height > .6)
+                continue;
+            deck.y = height;
+            path = {seat, here, deck};
+            return true;
         }
-        if (height < .1 || height > .6)
-            continue;
-        goal.y = height;
-        path = {seat, here, goal};
-        return true;
     }
     return false;
 }
