@@ -1,5 +1,6 @@
 #pragma once
 #include "group_orders.hpp"
+#include "actors.hpp"
 #include <algorithm>
 #include <map>
 #include <set>
@@ -25,7 +26,7 @@ class Lifecycle {
         // Script overrides. Zero is an authored value for both settings.
         int accuracy = -1, attackDistance = -1, team = 0, target = 0;
         int targetGroup = 0, group = 0;
-        bool exclusive = false;
+        bool exclusive = false, directOrder = false;
         int structureHealth = -1, firingAngle = 0;
         int type = 0;
         bool gunship = false, firing = false, land = false;
@@ -182,6 +183,28 @@ class Lifecycle {
                    a[5] >= a[4] && a[5] <= 600 && a[6] == -1 && !a[7];
         if (a[0] || a[5] != -1 || a[6] != -1 || a[7] || a[3] <= 0)
             return false;
+        // MED pairs priority (even) and exclusive (odd) orders.
+        // 42/43 address one actor, 44/45 a group, 46/47 one actor
+        // from a group. Reject scenery and unimplemented vehicle targets.
+        if (a[1] >= 42 && a[1] <= 47) {
+            if (a[2] || a[4] <= 0)
+                return false;
+            auto actor = [&](int id) {
+                auto u = find(id);
+                return u && u->type && !actorModel(u->type).empty();
+            };
+            auto roster = [&](int group) {
+                auto it = groups.find(group);
+                return it != groups.end() && !it->second.empty() &&
+                       std::all_of(it->second.begin(), it->second.end(), actor);
+            };
+            if (!(a[1] >= 46 ? roster(a[3]) : actor(a[3])))
+                return false;
+            if (a[1] == 44 || a[1] == 45)
+                return playerGroup(a[4]) || roster(a[4]);
+            auto target = find(a[4]);
+            return a[4] == 10000 || actor(a[4]) || (target && armedHumvee(target->type));
+        }
         // MED 48 and 49 address two groups. A source needs real AI
         // members. The destination may be Blue Players alone (BH06),
         // and BH11 event 34 clears an exclusive order with group zero.
@@ -252,9 +275,17 @@ class Lifecycle {
                 u.active = false;
             else if (a[1] == 16 || a[1] == 24)
                 u.team = a[4];
-            else if (a[1] == 48 || a[1] == 49) {
+            else if (a[1] == 42 || a[1] == 43 || a[1] == 46 || a[1] == 47) {
+                u.target = a[4];
+                u.directOrder = true;
+                u.targetGroup = 0;
+                u.exclusive = a[1] == 43 || a[1] == 47;
+            } else if (a[1] == 44 || a[1] == 45 || a[1] == 48 || a[1] == 49) {
+                if (u.directOrder || a[1] < 48)
+                    u.target = 0;
+                u.directOrder = false;
                 u.targetGroup = a[4];
-                u.exclusive = a[1] == 49 && a[4] != 0;
+                u.exclusive = (a[1] == 45 || a[1] == 49) && a[4] != 0;
             } else if (a[2] == 2)
                 u.guarding = a[4];
             else if (a[2] == 45)
@@ -264,9 +295,11 @@ class Lifecycle {
             else if (a[2] == 28) {
                 u.land = true;
                 u.firing = false;
-            } else if (a[2] == 44)
+            } else if (a[2] == 44) {
+                if (u.directOrder)
+                    u.directOrder = u.exclusive = false;
                 u.target = a[4];
-            else if (a[2] == 8)
+            } else if (a[2] == 8)
                 u.accuracy = a[4];
             else if (a[2] == 42) {
                 // Stable per-SSN draw for a range, exact for fixed orders.
@@ -281,7 +314,7 @@ class Lifecycle {
             else
                 u.alert = a[2] == 5 ? Alert::Red : a[2] == 6 ? Alert::Green : Alert::Yellow;
         };
-        if (a[1] < 5 || a[1] == 16 || a[1] == 48 || a[1] == 49) {
+        if (a[1] < 5 || a[1] == 16 || (a[1] >= 46 && a[1] <= 49)) {
             for (int id : groups.at(a[3]))
                 change(id);
         } else

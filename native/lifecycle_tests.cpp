@@ -78,6 +78,21 @@ static void groupOrders() {
 }
 
 static void retailOrders(const std::filesystem::path &root) {
+    {
+        auto alley = load(root, "BH04");
+        EventRuntime runtime(alley);
+        assert(runtime.implemented[64]);
+        for (int id : {1063, 1062, 808, 810, 4346, 4360, 4362})
+            assert(runtime.life.kill(id));
+        runtime.step(1.99, Player(alley.start));
+        assert(!runtime.triggered[64]);
+        runtime.step(.01, Player(alley.start));
+        assert(runtime.triggered[64] && runtime.visible[3] && runtime.variables.at(1) == 1);
+        for (int id : {4661, 4662, 4664}) {
+            const auto *unit = runtime.life.find(id);
+            assert(unit && unit->exclusive && unit->directOrder && unit->target == 10000);
+        }
+    }
     auto m = load(root, "BH11");
     EventRuntime events(m);
     auto &life = events.life;

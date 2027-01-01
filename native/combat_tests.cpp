@@ -128,6 +128,71 @@ static void humveeAcquisition() {
     }
 }
 
+static void individualTargeting() {
+    Mission m;
+    m.actorStart = 1;
+    m.objects = {{1276, 1821, 0, 25, 0, 0, "G_Jeep"},
+                 {6270, 2482, 0, 0, 0, 0, "", 31},
+                 {1744, 57, 0, 17, 0, 0, "", 7},
+                 {1745, 59, 0, 20, 0, 0, "", 7}};
+    for (auto &o : m.objects)
+        o.team = o.id == 2482 ? 2 : 1;
+    m.objects[1].attackDistance = 40;
+    Lifecycle life(m);
+    Combat combat(m);
+    for (int i : {1, 2, 3})
+        combat.arm(i);
+    Player p(m.start), guest(m.start);
+    std::vector<Player *> squad{&p, &guest};
+    guest.y = 7;
+    int hidden = -1;
+    auto tick = [&] {
+        combat.step(
+            2, p, {0, 8, 1.68}, m.objects, [&](int i) { return life.alive(m.objects[i].id); },
+            [&](int, int id, Vertex, Vertex) { return id != hidden; },
+            [](int, Vertex, Vertex, double, bool) { return false; }, &life, &squad);
+        return combat.target(1);
+    };
+    auto order = [&](int kind, int id) {
+        assert(life.apply({0, kind, 0, kind >= 46 ? 31 : 2482, id, -1, -1, 0}));
+    };
+    assert(tick() == 4);
+    order(42, 1821);
+    assert(tick() == 0);
+    hidden = 0;
+    assert(tick() == 4);
+    order(43, 1821);
+    assert(tick() == -1);
+    hidden = -1;
+    assert(tick() == 0);
+    order(44, 7);
+    assert(tick() == 2);
+    order(45, 7);
+    hidden = 2;
+    assert(tick() == 3);
+    order(46, 57);
+    assert(tick() == 4);
+    hidden = -1;
+    assert(tick() == 2);
+    order(47, 57);
+    assert(life.kill(57) && tick() == -1);
+    order(43, 10000);
+    p.alive = false;
+    assert(tick() == 4);
+    guest.alive = false;
+    assert(tick() == -1);
+    order(48, 7);
+    assert(tick() == 3 && !life.find(2482)->directOrder);
+    assert(!life.apply({0, 42, 0, 2482, 999, -1, -1, 0}));
+    assert(!life.apply({0, 47, 0, 31, 57, 0, -1, 0}));
+    assert(!life.apply({0, 43, 0, 1821, 57, -1, -1, 0}));
+    m.profile = SimulationProfile::Squad;
+    assert(!Lifecycle(m).supports({0, 43, 0, 2482, 10000, -1, -1, 0}));
+    m.profile = SimulationProfile::Current;
+    m.objects.push_back(m.objects[1]);
+    assert(!Lifecycle(m).supports({0, 47, 0, 31, 10000, -1, -1, 0}));
+}
+
 static void groupTargeting() {
     Mission m;
     m.actorStart = 1;
@@ -269,6 +334,7 @@ int main() {
     launcherCadence(SimulationProfile::Current);
     launcherCadence(SimulationProfile::Acquisition);
     groupTargeting();
+    individualTargeting();
     humveeAcquisition();
     convoy();
     scriptEffects();

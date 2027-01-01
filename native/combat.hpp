@@ -44,7 +44,7 @@ class Combat {
             const auto &o = m.objects[i];
             // In addition to ordinary convoy targets, MED can explicitly
             // name aircraft (BH11 and BH16) and technicals (BH04, TS05).
-            if (o.group > 0 &&
+            if ((o.group > 0 || (airTargets && armedHumvee(o.type))) &&
                 (armedHumvee(o.type) || o.type == 1216 || o.type == 1226 || o.type == 1236 ||
                  o.type == 1243 || o.type == 1239 || o.type == 2135 ||
                  (o.type == 1272 && airTargets)))
@@ -133,7 +133,7 @@ class Combat {
                     return;
                 int ssn = player ? 10000 : objects[id].id;
                 bool member = group > 0 && group == (player ? 1 : objects[id].group);
-                if (order && order->exclusive && !member)
+                if (order && order->exclusive && (order->directOrder ? requested != ssn : !member))
                     return;
                 // A previously acquired fallback cannot mask a newly visible
                 // priority group. Keep the current lock within each tier.
@@ -171,6 +171,9 @@ class Combat {
             // ahead of the player also draw fire when in sight.
             for (size_t j : vehicles) {
                 const auto &other = objects[j];
+                // Ungrouped Humvees in TS07 are named individually.
+                if (other.group <= 0 && !(order && order->directOrder && requested == other.id))
+                    continue;
                 bool convoy = armedHumvee(other.type) || other.type == 1216 || other.type == 1226;
                 bool ordered = group && other.group == group;
                 bool blackHawk = other.type == 1272;

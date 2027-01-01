@@ -1269,3 +1269,9 @@ A separate co-op fall near the east bank started at tick 5051. The player drifte
 On the combined 1.4.0.20 installation, BH04 events 51 and 52 command group 6 at route 4 point 11. The only member is AH-6 SSN 623. The engine accepted individual firing orders but skipped both group events. The lifecycle tests cover both orders on two gunships and reject invalid values, empty groups and mixed groups.
 
 The scene test keeps events 5, 51 and 52, starts the flight immediately, disables enemy sight and clears the other scripts. The helicopter follows the original route. Linux x64 and Windows x64 under Wine both started the pass at tick 1748, fired 24 salvos at minus four degrees and stopped at tick 1767. The test also checks the exclusive target group and scripted deaths. These are native results at 10 Hz. The unattended original mission ended in player death before the pass. Its full convoy sequence and retail timing remain unverified.
+
+## Individual targeting orders
+
+The MED 2.06b action labels identify three pairs of priority and exclusive orders. Actions 42 and 43 target one actor from another, 44 and 45 target a group from one actor, and 46 and 47 target one actor from a group. The combat tests cover replacement, target loss and selection between surviving players. The lifecycle test reproduces the seven deaths and two second delay in BH04 event 64, then checks all three orders and the objective state.
+
+Linux and Windows x64 under Wine produced matching event, combat and lifecycle reports. The compiler accepts 2,806 of 3,197 campaign events. This measures accepted rules, not mission completions. TS06 event 52 still targets a player start by its object ID. Treating that ID as a live player needs a retail trace.

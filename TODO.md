@@ -12,7 +12,7 @@ The reference is the 32-bit game with Team Sabre installed. Compare the default 
 | Native co-op automated completions by roster size | 15 of 81 | 18.5% |
 | Campaign Co-op start markers read | 109 of 109 | 100.0% |
 | Opening checkpoints exchanged between Linux x64 and Windows x64 under Wine | 28 of 28 | 100.0% |
-| BMS rules accepted | 2,782 of 3,197 | 87.0% |
+| BMS rules accepted | 2,806 of 3,197 | 87.8% |
 | WAC blocks enabled | 1,382 of 1,397 | 98.9% |
 | Campaign missions completed by the automated player | 5 of 27 | 18.5% |
 | Full campaign missions verified against retail from start to finish | 0 of 27 | 0.0% |
@@ -26,14 +26,14 @@ BMS coverage measures the share of nonempty event rules accepted at load time. A
 | ID | Mission | BMS accepted | BMS skipped | WAC disabled | Next check |
 | --- | --- | ---: | ---: | ---: | --- |
 | BH00 | Weapons Range South | 85.0% | 3 | 0 | Walk across each boundary and return before each warning. Check the save count after leaving. |
-| BH01 | Marka Breakdown | 88.3% | 19 | 0 | Check event 115, the first casualty and event 35 in the ambush. |
+| BH01 | Marka Breakdown | 92.0% | 13 | 0 | Check event 115, the first casualty and event 35 in the ambush. |
 | BH02 | Bandit's Crossing | 91.5% | 15 | 0 | Check group 59 after its last marker and the truck turn after tick 5592. |
-| BH03 | River Raid | 66.7% | 49 | 1 | Trace each boat and passenger order through dismount and extraction. |
-| BH04 | Gasoline Alley | 95.2% | 7 | 0 | Compare the Humvee ambush, vehicle damage and squad regrouping. |
+| BH03 | River Raid | 68.0% | 47 | 1 | Trace each boat and passenger order through dismount and extraction. |
+| BH04 | Gasoline Alley | 95.9% | 6 | 0 | Compare the Humvee ambush, vehicle damage and squad regrouping. |
 | BH06 | Besieged | 87.2% | 15 | 0 | Survive the opening ride with normal enemy sight. Record civilian losses. |
 | BH08 | Radio Aidid | 100.0% | 0 | 0 | Compare ladder speed, tower damage and extraction timing with retail. |
 | BH10 | Russian Underground | 86.3% | 20 | 7 | Resolve the seven disabled script blocks and follow the door gun transfer. |
-| BH11 | Shattered Palace | 87.2% | 17 | 1 | Trace the first missing event dependency and confirm squad arrival times. |
+| BH11 | Shattered Palace | 88.0% | 16 | 1 | Trace the first missing event dependency and confirm squad arrival times. |
 | BH13 | Diplomatic Immunity | 83.2% | 17 | 0 | Check the escort turn at tick 2538, the player death at 59 seconds and embassy pickups. |
 | BH14 | Shore Patrol | 83.0% | 28 | 0 | Compare the minefield directive, mortar impacts and follow-up triggers. |
 | BH15 | Irene | 80.4% | 19 | 0 | Compare the airfield orders and flashbang timing at the breach. |
@@ -43,15 +43,15 @@ BMS coverage measures the share of nonempty event rules accepted at load time. A
 | BH19 | Mogadishu Mile | 100.0% | 0 | 0 | Repeat the automated finish manually. Compare squad survival and scoring. |
 | BH20 | Aidid Takedown | 88.6% | 8 | 1 | Verify the truck exit, alley approach and final extraction orders. |
 | TS01 | Drug Smuggling Harbor | 100.0% | 0 | 0 | Compare squad survival, landing and extraction timing with retail. |
-| TS02 | Jungle Airfield Takedown | 81.2% | 19 | 0 | Clear the camp on foot and destroy both radios without moving the player by script. |
+| TS02 | Jungle Airfield Takedown | 84.2% | 16 | 0 | Clear the camp on foot and destroy both radios without moving the player by script. |
 | TS03 | Jungle Raid | 83.0% | 9 | 2 | Check the river turn at tick 2383, the landing and both disabled voice lines. |
 | TS04 | Attempted Arrest | 100.0% | 0 | 0 | Compare player separation, bridge crossing and pilot pickup with retail. |
 | TS05 | Island Villa Assault | 73.5% | 13 | 2 | Check the landing order, release from the minigun and rear ramp exit. |
-| TS06 | Kharq Island Infiltration | 91.5% | 13 | 0 | Follow the squad into the water and board the RHIB without assistance. |
+| TS06 | Kharq Island Infiltration | 96.1% | 6 | 0 | Follow the squad into the water and board the RHIB without assistance. |
 | TS07 | Kharq Island Oil Terminal | 67.5% | 40 | 0 | Trace the first rejected orders and check the terminal approach. |
 | TS08 | Doroud Oil Drilling Platform | 85.5% | 19 | 0 | Destroy all launchers and depart without disabling enemy sight. |
 | TS09 | Coastal Pipeline Pump Station | 83.7% | 16 | 0 | Check pump station objective order, demolition and retreat. |
-| TS10 | Gachsaran Oil Field | 87.9% | 16 | 0 | Compare convoy speeds and waypoint visits through the last stop. |
+| TS10 | Gachsaran Oil Field | 90.9% | 12 | 0 | Compare convoy speeds and waypoint visits through the last stop. |
 | TS11 | Rebel Mountain Stronghold | 73.3% | 23 | 0 | Check the gunship route, targeting and final stronghold objectives. |
 
 ### Mission acceptance
