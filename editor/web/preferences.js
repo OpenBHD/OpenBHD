@@ -4,6 +4,8 @@ import {showDialog} from './titlebar.js'
 const commands = {
   new: ['New mission', ''], open: ['Open project', 'Ctrl+KeyO'], save: ['Save project', 'Ctrl+KeyS'],
   undo: ['Undo', 'Ctrl+KeyZ'], redo: ['Redo', 'Ctrl+KeyY'], duplicate: ['Duplicate', 'Ctrl+KeyD'],
+  copy: ['Copy', 'Ctrl+KeyC'], paste: ['Paste', 'Ctrl+KeyV'], pasteCenter: ['Paste at view center', 'Ctrl+Shift+KeyV'],
+  findCommand: ['Find command', 'Ctrl+KeyK'], findObject: ['Find object', 'Ctrl+KeyF'],
   remove: ['Delete selection', 'Delete'], drop: ['Place on ground', ''],
   focus: ['Focus selection', 'KeyF'], plan: ['Top view', ''], wire: ['Wireframe', ''],
   grid: ['Show grid', ''], snapping: ['Snap to grid', ''], select: ['Select', ''],
@@ -60,6 +62,11 @@ function clean(raw) {
     if (list.includes(raw[k])) next[k] = raw[k]
   if (raw.bindings && typeof raw.bindings === 'object') {
     const keys = Object.fromEntries(Object.keys(defaults).map(id => [id, raw.bindings[id] ?? defaults[id]]))
+    // Keep existing custom bindings when a new editor command uses the same key.
+    const assigned = new Set(Object.keys(keys).map(id => raw.bindings[id]).filter(Boolean))
+    for (const id of Object.keys(commands)) {
+      if (raw.bindings[id] == null && assigned.has(keys[id])) keys[id] = ''
+    }
     if (!conflict(keys)) next.bindings = keys
   }
   for (const key of ['grid','snapping','decks','units','vehicles','objects','foliage','starts',

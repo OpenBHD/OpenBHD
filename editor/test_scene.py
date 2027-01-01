@@ -76,6 +76,16 @@ def run(root, output):
             set_field("search", "fhum50")
             wait("document.querySelectorAll('.scene-tree input').length>=2")
             js("for(const c of [...document.querySelectorAll('.scene-tree input')].slice(0,2))c.click()")
+            before = tool("mission_inspect")["objectCount"]
+            js("document.getElementById('copy').click()")
+            wait("!document.getElementById('paste').disabled")
+            js("document.getElementById('paste').click()")
+            wait("document.getElementById('notice').textContent==='Pasted 2 objects'")
+            assert tool("mission_inspect")["objectCount"] == before+2
+            assert js("return document.querySelector('#scene-tools strong').textContent==='2 selected'")
+            commit("undo")
+            assert tool("mission_inspect")["objectCount"] == before
+            js("for(const c of [...document.querySelectorAll('.scene-tree input')].slice(0,2))c.click()")
             set_field("name", "Escort")
             commit("save")
             set_field("angle", 45)

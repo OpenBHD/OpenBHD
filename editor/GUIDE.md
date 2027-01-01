@@ -18,6 +18,10 @@ Drag a title bar to move a window. In larger tools, double-click the title bar t
 
 ## Edit an object
 
+Select one object or box-select a group in **Scene tools**. **Ctrl+C** copies it. **Ctrl+V** places each copy two metres farther east. To place it somewhere else, aim at the ground and press **Ctrl+Shift+V**. Grid snapping applies to the center of the group. **Ctrl+D** duplicates the current selection without changing the clipboard.
+
+Each paste is one undo step. Copies get new serial numbers and keep their orders. Check script references and vehicle assignments before playtesting. Copy up to 256 objects together or one marker at a time. Opening a mission clears the editor clipboard. Text fields still use normal text copy and paste.
+
 Double-click a library object to orbit its preview. To replace a placed building select it in Info and choose **Replace**. Check foundation height after using the terrain brush. A replacement keeps the original serial number. Review events that depend on its previous type.
 
 For a new paint scheme, inspect the [texture coordinates](ASSETS.md), paint a copy and export PNG. Choose **Edit PBR copy** for metallic and roughness settings. Save the static model as GLB. Under **Assets > Project assets**, import the GLB and any source maps you want to retain, then save the project. Exported files are independent of the game archives. Use [Mod manager](MODS.md) to bind a GLB or PNG and run the native playtest.

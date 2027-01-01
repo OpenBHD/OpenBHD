@@ -87,6 +87,28 @@ def run(game, output):
             wait("document.querySelector('#detail strong').textContent==='fhum2'")
             js("window.changed=document.querySelector('#prop-heading'); changed.value='35';changed.onchange()")
             wait("!changed.isConnected && document.querySelector('#prop-heading').value==='35'")
+            assert js("return document.querySelector('#paste').disabled")
+            js("""
+              window.clipKey=(target,key,shiftKey=false)=>target.dispatchEvent(new KeyboardEvent(
+                'keydown',{key,code:'Key'+key,ctrlKey:true,shiftKey,cancelable:true,bubbles:true}))
+              window.sourceX=document.querySelector('#prop-x').valueAsNumber
+            """)
+            assert js("return clipKey(document.querySelector('#prop-heading'),'C')")
+            assert not js("return clipKey(document.body,'C')")
+            wait("!document.querySelector('#paste').disabled")
+            assert js("return clipKey(document.querySelector('#prop-heading'),'V')")
+            for count in (6, 7):
+                assert not js("return clipKey(document.body,'V')")
+                wait(f"document.querySelectorAll('#list button').length==={count}")
+                assert js(f"return Math.abs(document.querySelector('#prop-x').valueAsNumber-sourceX-{2*(count-5)})<.001")
+            click("plan")
+            assert not js("return clipKey(document.body,'V',true)")
+            wait("document.querySelectorAll('#list button').length===8")
+            assert js("return document.querySelector('#prop-heading').value==='35'")
+            for count in (7, 6, 5):
+                click("undo")
+                wait(f"document.querySelectorAll('#list button').length==={count}")
+            click("focus")
             click("duplicate")
             wait("document.querySelectorAll('#list button').length===6")
             click("undo")

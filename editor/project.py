@@ -66,6 +66,7 @@ class Project:
         self.workspace.mkdir(parents=True, exist_ok=True)
         self.client, self.mcp = client, mcp
         self.revision, self.scene, self.serial = 0, 0, 0
+        self.clipboard_id = 0
         self.undo, self.redo = [], []
         self.templates, self.names = {}, item_names()
         self.codes = mission.catalog(self.root)
@@ -100,6 +101,7 @@ class Project:
         self.animations, self.assets = tracks, assets
         self.compounds, self.mod = compounds, mod
         self.code, self.name, self.m = code, name, document
+        self.clipboard = ()
         self.undo.clear()
         self.redo.clear()
         self.saved = None if blank or imported else self.snapshot()
@@ -187,6 +189,19 @@ class Project:
         self.revision += 1
         return dict(name=name, file=f"{name}/mission.bms", revision=self.revision)
 
+    def copy_selection(self, indices):
+        # Objects are immutable. Retain the complete records even after a delete or undo.
+        if not isinstance(indices, list) or not 1 <= len(indices) <= scene_edit.MAX:
+            raise ValueError("Select 1 to 256 objects")
+        objects = tuple(safe_index(self.m.objects, i) for i in indices)
+        if len(set(indices)) != len(indices):
+            raise ValueError("Repeated selection")
+        if len(objects) > 1 and any(o.partition == 2 for o in objects):
+            raise ValueError("Copy markers one at a time")
+        self.clipboard = objects
+        self.clipboard_id += 1
+        return dict(id=self.clipboard_id, count=len(objects))
+
     def edit(self, op, a):
         m = self.m
         index = a.get("index", self.selected)
@@ -234,6 +249,10 @@ class Project:
         elif op == "edit":
             safe_index(m.objects, index)
             m.update(index, **a['fields'])
+        elif op == "paste":
+            if not self.clipboard or a.get("id") != self.clipboard_id:
+                raise ValueError("Clipboard changed. Copy the selection again.")
+            index = scene_edit.paste(m, self.clipboard, a)
         elif op == "duplicate":
             safe_index(m.objects, index)
             index = m.duplicate(index, **a.get("fields", {}))

@@ -220,9 +220,10 @@ export async function sceneEdit({view,get,change,api,select,make,snap}){
   pending=true
   try{
    if(action==='undo'||action==='redo')await change(action)
+   else if(action==='paste')await change('paste',args)
    else await change('scene_edit',{action,...args})
    state=get()
-   if(['duplicate','stamp','path','undo','redo'].includes(action)){
+   if(['duplicate','paste','stamp','path','undo','redo'].includes(action)){
     selected.clear()
     state.objects.forEach((o,i)=>{if(!oldIDs.has(o.id))selected.add(i)})
    }
@@ -339,7 +340,18 @@ export async function sceneEdit({view,get,change,api,select,make,snap}){
   else if(f.mode.value!=='box')mode('box')
   else close()
  })
+ panel.selection=()=>{
+  if(pending||drag)throw Error('Finish the scene edit first')
+  return [...selected]
+ }
+ panel.pasteSelection=args=>{
+  if(pending||drag)throw Error('Finish the scene edit first')
+  return apply('paste',args)
+ }
+ panel.duplicateSelection=()=>command('duplicate')
  listen(document,'click',e=>{
+  const button=e.target.closest('button')
+  if(button&&['copy','paste','pasteCenter','duplicate'].includes(button.dataset.command||button.id))return
   if(!body.hidden&&e.target.closest('#tools button,.tabs button,#actions button,nav .pop button')&&!pending)close()
  })
  hint();treeList();options()

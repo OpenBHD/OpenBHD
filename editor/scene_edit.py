@@ -83,6 +83,19 @@ def insert(m, objects):
     return m.objects.index(added[0])
 
 
+def paste(m, objects, args):
+    dx, dy, dz = (value(args, key) for key in "xyz")
+    if args.get("center"):
+        dx -= sum(o.x for o in objects) / len(objects)
+        dy -= sum(o.y for o in objects) / len(objects)
+        dz -= min(o.z for o in objects)
+    if len(objects) == 1:
+        # Mission.add enforces player limits and assigns the next waypoint number.
+        obj = objects[0]
+        return m.add(obj, x=obj.x+dx, y=obj.y+dy, z=obj.z+dz)
+    return insert(m, [o.edited(x=o.x+dx, y=o.y+dy, z=o.z+dz) for o in objects])
+
+
 def edit(project, a):
     m = project.m
     action = a["action"]

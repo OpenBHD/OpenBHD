@@ -4,7 +4,7 @@ import {motion,preference,shortcut} from './preferences.js'
 import {tools} from './controls.js'
 import {View} from './view.js'
 import {workspace,element as $} from './workspace.js'
-let layout
+let layout,clipboard
 const make=(tag,text='')=>Object.assign(document.createElement(tag),{textContent:text})
 const paths={
  open:'M2 19V5h7l3 3h9v3M2 19l3-8h18l-3 8z',
@@ -149,7 +149,11 @@ async function refresh(next,op){
  }
  patch(view,state)
  view.objects=state.objects;view.areas=state.areas;layout.sync(state)
- if(reset||op==='place'){scene();tab('infoTab')}
+ if(reset){
+  clipboard=null
+  $('paste').disabled=$('pasteCenter').disabled=true
+ }
+ if(reset||op==='place'||op==='paste'){scene();tab('infoTab')}
  else list()
  $('mission').replaceChildren(make('b',state.code),make('span',state.title+(state.dirty?' *':'')))
  document.title=state.title+(state.dirty?' *':'')+' - DFBHD Mission Editor'
@@ -210,8 +214,11 @@ async function controls(){
   $('hint').textContent='Choose a type, then click terrain'
   $('search').value='';$('filter').value='';list()
  }
- for(const [k,title] of Object.entries({center:'Focus',drop:'Ground',duplicate:'Duplicate',remove:'Delete',replace:'Replace...',markerTool:'Marker...'}))
+ for(const [k,title] of Object.entries({center:'Focus',drop:'Ground',copy:'Copy',paste:'Paste',duplicate:'Duplicate',remove:'Delete',replace:'Replace...',markerTool:'Marker...'}))
   button(k,title,()=>k==='markerTool'?panel('markers'):operation(k),$('actions'))
+ button('pasteCenter','Paste at view center',()=>operation('pasteCenter'),document.body).hidden=true
+ $('copy').title='Copy the selected objects'
+ $('paste').title='Paste a copy two metres farther east each time'
 
 }
 async function init(){
@@ -240,12 +247,46 @@ async function replaceObject(o){
  pick.value=o.type
  add('','Keeps the serial number, position, heading and orders.')
 }
+async function clipboardCommand(k){
+ if(busy||drag)return
+ const panel=document.getElementById('scene-tools')
+ const group=panel&&!panel.querySelector('.scene-body').hidden?panel:null
+ if(k==='duplicate'){
+  if(group)return group.duplicateSelection()
+  return change(k,{index,fields:{x:current().x+2}})
+ }
+ if(k==='copy'){
+  busy=true
+  try{
+   const indices=group?group.selection():[index]
+   const result=await api('copy',{indices})
+   clipboard={...result,offset:0}
+   $('paste').disabled=$('pasteCenter').disabled=false
+   notice('Copied '+result.count+(result.count===1?' object':' objects'))
+  }finally{busy=false}
+  return
+ }
+ if(!clipboard)return
+ const clip=clipboard,center=k==='pasteCenter'
+ const args={id:clip.id,center,x:clip.offset+2}
+ if(center){
+  const hit=view.ground(view.canvas.width/2,view.canvas.height/2)
+  if(!hit)return notice('Aim the center of the view at terrain')
+  args.x=snap(hit.x);args.y=snap(hit.y)
+  args.z=view.support(args.x,args.y)
+ }
+ if(group)await group.pasteSelection(args)
+ else await change('paste',args)
+ if(!center)clip.offset=args.x
+ notice('Pasted '+clip.count+(clip.count===1?' object':' objects'))
+}
 function operation(k){
+ if(['copy','paste','pasteCenter','duplicate'].includes(k))
+  return clipboardCommand(k)
  const o=current()
  if(k==='replace')return replaceObject(o)
  if(k==='center')return view.focus(o)
  if(k==='drop')return change('edit',{index,fields:{z:view.support(o.x,o.y,o)}})
- if(k==='duplicate')return change(k,{index,fields:{x:o.x+2}})
  if(k==='remove'&&confirm('Delete '+o.name+' #'+o.id+'? Script references will need review.'))return change(k,{index})
 }
 function snap(n){
@@ -358,11 +399,12 @@ function input(){
  window.onblur=()=>{keys.clear();finish(false)}
  window.onkeyup=e=>keys.delete(motion(e.code))
  window.onkeydown=e=>{
-  if(document.querySelector('dialog[open]')||e.target.matches('input,textarea,select'))return
+  if(document.querySelector('dialog[open]')||e.target.isContentEditable||e.target.matches('input:not([type=checkbox]),textarea,select'))return
   const key=e.key.toLowerCase()
   if(key==='escape'){finish(false);placing=null;$('notice').hidden=true;return}
   if(busy||drag)return
   const command=shortcut(e)
+  if(command==='copy'&&window.getSelection()?.toString())return
   if(command){e.preventDefault();if(!e.repeat)$(command)?.click();return}
   if(e.ctrlKey||e.metaKey||e.altKey)return
   const code=motion(e.code)
