@@ -7,6 +7,7 @@
 #include "mile_replay.hpp"
 #include "platform_replay.hpp"
 #include "transport_replay.hpp"
+#include "harbor_replay.hpp"
 #include "weapon.hpp"
 #include <cassert>
 #include <iostream>
@@ -917,6 +918,9 @@ int main(int argc, char **argv) {
             Player rider(test.start);
             campTransfer(insertion, t, rider, [](auto &&...) {});
         }
+        if (code == "TS01")
+            for (int hz : {10, 20})
+                qa::harborInsertion(root, m, t, hz);
         if (code == "BH03" || code == "TS01" || code == "TS11") {
             auto test = m;
             for (auto &o : test.objects)

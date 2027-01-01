@@ -929,3 +929,11 @@ On TS01 with the combined 1.4.0.20 archives, the WAC checker previously withheld
 Run the event and WAC suites against the installed campaigns. The TS01 dialogue test sets variable 4, checks the warning from actor 67, then supplies all event latches. All 70 further requests must load an audio sample and wait for the preceding voice. This checks the queue with controlled inputs. It does not verify the order of dialogue during live play.
 
 The extraction test places the player in area 10 with event 10 set and group 17 alive. Objective six and the win must fire together. Removing each prerequisite separately must withhold both. A separate run sets variable 1 and checks that the loss waits two seconds. These are isolated outcome tests. A complete playthrough is still outstanding.
+
+## Harbor landing zone
+
+Start TS01 with the original G3 and crew. In the 10 Hz scene test, dismount at 66 seconds and walk on heading 36 for 3.7 seconds. Before the fix, soldiers 32, 33 and 34 remained near the hull on point zero of routes 5, 6 and 4. At 135 seconds event 4 had still not fired.
+
+The first exit leg now allows the same collision-checked sidesteps as the squad's numbered patrols. In the 20 Hz case, walk on heading 105 for 1.6 seconds and then heading 15 for 2.1 seconds to clear the hull. The direct heading 36 can leave the player against the aircraft at this timestep.
+
+Linux x64 and Windows x64 under Wine reached event 4 at tick 1013 and tick 2026 respectively for 10 and 20 Hz. From 105 seconds walk north for 15 seconds. At 135 seconds both aircraft must have progressed on route 11. All three soldiers must be alive, in Blue Players, following route 126 and within eight metres of the player. Enemy sight and mission scripts remain unchanged. This test stops before the harbor fight.

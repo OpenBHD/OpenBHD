@@ -534,6 +534,7 @@ class Patrol {
                 // initial placements and the separate squad follow behavior.
                 bool ordered = walker.orderedPath && o.route < 125;
                 // The transferred TS01 squad runs even without a red alert.
+                bool exiting = squadRules && walker.leavingSeat && squadRunner(o);
                 bool run = red || (squadRules && o.group == 1 && squadRunner(o));
                 double speed = ordered ? (run ? 5.45 : 2.04) : (red ? 3.5 : 1.5);
                 if (walker.trailing)
@@ -662,7 +663,7 @@ class Patrol {
                     double fraction = std::min(budget, distance - clearance) / distance;
                     Vertex proposed{o.x + dx * fraction, o.y + dy * fraction, o.z};
                     bool accepted = walk(i, proposed);
-                    if (!accepted && (squad || ordered)) {
+                    if (!accepted && (squad || ordered || exiting)) {
                         // Allow a sidestep around a blocked squad mate or
                         // a doorway. Every attempt must pass the scene test.
                         for (int side : {1, -1}) {
@@ -674,7 +675,7 @@ class Patrol {
                     }
                     // A converging file can block both forward diagonals.
                     // Try stepping clear without skipping the collision test.
-                    if (!accepted && ordered && squadRules && o.group == 1 && squadRunner(o)) {
+                    if (!accepted && (exiting || (ordered && squadRules && o.group == 1 && squadRunner(o)))) {
                         for (int side : {1, -1}) {
                             proposed = {o.x - side * fraction * dy, o.y + side * fraction * dx, o.z};
                             if ((accepted = walk(i, proposed)))
