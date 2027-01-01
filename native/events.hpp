@@ -20,7 +20,12 @@ class EventRuntime {
     };
     inline static thread_local Observer *observer = nullptr;
     enum class Result { Running, BlueWin, RedWin };
-    explicit EventRuntime(const Mission &mission);
+    // Optional compiler diagnostics indexed by original BMS event.
+    struct Diagnostic {
+        enum Kind { Accepted, Schedule, Trigger, Action, Dependency, Outcome } kind = Accepted;
+        size_t index = 0;
+    };
+    explicit EventRuntime(const Mission &mission, std::vector<Diagnostic> *report = nullptr);
     // Commands use the original BMS object index and SSN. A zero route
     // leaves the current waypoint intact. Negative speeds mean unchanged.
     struct Command {

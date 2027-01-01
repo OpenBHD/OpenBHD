@@ -1510,3 +1510,8 @@ The initial scan found 20 rejected statements in 18 distinct blocks across 28 ma
 The installed WAC test supplies the signals for events 13 and 15 at time zero. It reads six clips from the game archives and checks the request order, speaker, duration and reply timing. The two calls without a range use 1,000, the value on all 13 explicit calls for those speakers. Compare their audible range with retail before treating that value as confirmed.
 
 The test isolates the script. Both events depend on event 11, which checks player condition 11 with argument 18 and entry into area 30. The engine still rejects that condition. A passing audio test gives no credit for reaching the objective.
+## Campaign event diagnostics
+
+On the combined 1.4.0.20 installation, the [BMS scan](tools/README.md#check-installed-campaigns) reported 467 disabled events in 3,733 slots across 28 maps. The first rejection was an action in 170 events, a trigger in 66 and a schedule in eight. Unresolved dependencies accounted for 133 more. The outcome guard withheld the remaining 90.
+
+In Drug Smuggling Harbor, events 26 and 28 reject action zero. Events 48, 56 and 57 depend on 26. The result guard withholds events 15 and 19. This identifies where to test the squad orders. It does not establish their meaning in the original game.

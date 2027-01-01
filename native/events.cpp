@@ -295,7 +295,7 @@ bool EventRuntime::matches(const Record &t, const Player &player, const Movement
     return value != bool(t[0]);
 }
 
-EventRuntime::EventRuntime(const Mission &mission)
+EventRuntime::EventRuntime(const Mission &mission, std::vector<Diagnostic> *report)
     : life(mission), triggered(mission.events.size()), implemented(mission.events.size()),
       ordered(mission.events.size()), areas(mission.areas), firstTrigger(mission.events.size()) {
     if (mission.batchedStartup && mission.profile == SimulationProfile::Current) {
@@ -304,6 +304,8 @@ EventRuntime::EventRuntime(const Mission &mission)
         for (size_t i = 0; i < mission.events.size(); ++i)
             startupTimers[i] = mission.startupTimer(i);
     }
+    if (report)
+        report->assign(mission.events.size(), {});
     groupOf[10000] = 1;
     std::map<int, size_t> portals;
     std::set<int> objectIds;
@@ -390,6 +392,8 @@ EventRuntime::EventRuntime(const Mission &mission)
                                  (event.flags == 1 && event.interval > 0) ||
                                  (event.flags == 2 && !event.interval &&
                                   (event.triggers.empty() || mission.profile == SimulationProfile::Current)));
+        if (report && !schedule)
+            (*report)[i] = {Diagnostic::Schedule};
         // MED stores OR on the left operand. Preserve the connectors
         // for playback but validate the predicate without the OR flag.
         Rule rule{event, i};
@@ -456,8 +460,15 @@ EventRuntime::EventRuntime(const Mission &mission)
                          !targets.count({1, test[3]});
             if (!((test[0] == 0 || test[0] == 1) && (test[2] == 4 || test[2] == 5) &&
                   test == Record{test[0], group ? 1 : 2, test[2], test[3], -1, -1, -1, 0} &&
-                  vacant(test[3], group)))
+                  vacant(test[3], group))) {
+                if (report && schedule) {
+                    // Empty groups may have been removed from the runtime copy.
+                    const auto &original = event.triggers;
+                    auto at = std::find(original.begin() + j, original.end(), tests[j]);
+                    (*report)[i] = {Diagnostic::Trigger, size_t(at - original.begin())};
+                }
                 schedule = false;
+            }
         }
         // Expand each order into explicit scene object indices. Resolve
         // "nearest" only when the delay expires, after the actors move.
@@ -872,6 +883,8 @@ EventRuntime::EventRuntime(const Mission &mission)
         for (size_t j = 0; schedule && j < event.actions.size(); ++j) {
             size_t start = rule.commands.size();
             schedule = compile(j);
+            if (report && !schedule)
+                (*report)[i] = {Diagnostic::Action, j};
             const auto &a = event.actions[j];
             if (hasTransfers && groupCommand(a))
                 for (size_t k = start; k < rule.commands.size(); ++k) {
@@ -952,18 +965,24 @@ EventRuntime::EventRuntime(const Mission &mission)
         if (!implemented[i])
             ready.insert(ready.end(), guarded[i].begin(), guarded[i].end());
     }
-    auto invalidate = [&] {
+    auto invalidate = [&](bool outcome) {
         while (!ready.empty()) {
             auto id = ready.back();
             ready.pop_back();
             if (!implemented[id])
                 continue;
+            if (report && outcome)
+                (*report)[id] = {Diagnostic::Outcome};
             implemented[id] = false;
             for (auto child : dependents[id])
                 ready.push_back(child);
         }
     };
-    invalidate();
+    invalidate(false);
+    if (report)
+        for (const auto &rule : rules)
+            if (!implemented[rule.index])
+                (*report)[rule.index] = {Diagnostic::Dependency};
     // A missing script or actor rule can change the terminal result.
     // Do not award a win from a partial interpretation.
     if (unsupported != isolated ||
@@ -986,7 +1005,7 @@ EventRuntime::EventRuntime(const Mission &mission)
         for (const auto &rule : rules)
             if (terminal(rule))
                 ready.push_back(rule.index);
-        invalidate();
+        invalidate(true);
     }
     auto keep = std::remove_if(rules.begin(), rules.end(),
                                [&](const Rule &r) { return !implemented[r.index]; });

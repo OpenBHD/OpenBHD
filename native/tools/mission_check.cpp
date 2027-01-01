@@ -83,6 +83,43 @@ void reportEvents(const Bytes &bytes, const Mission &m, const EventRuntime &runt
     }
 }
 
+size_t reportCampaignEvents(const Mission &m) {
+    using D = EventRuntime::Diagnostic;
+    std::vector<D> report;
+    EventRuntime runtime(m, &report);
+    size_t count = 0;
+    for (size_t i = 0; i < report.size(); ++i) {
+        auto [kind, index] = report[i];
+        if (kind == D::Accepted)
+            continue;
+        ++count;
+        const auto &event = m.events[i];
+        std::cout << m.code << " BMS event " << i << ": ";
+        if (kind == D::Trigger || kind == D::Action) {
+            bool trigger = kind == D::Trigger;
+            std::cout << (trigger ? "trigger " : "action ") << index;
+            for (auto word : (trigger ? event.triggers : event.actions).at(index))
+                std::cout << ' ' << word;
+        } else if (kind == D::Schedule) {
+            std::cout << "schedule flags " << event.flags << " interval " << event.interval
+                      << " delay " << event.delay;
+        } else if (kind == D::Dependency) {
+            std::cout << "dependency";
+            for (const auto &t : event.triggers)
+                if (t[1] == 3 && !runtime.implemented.at(t[3]) &&
+                    report.at(t[3]).kind != D::Outcome &&
+                    !(t[0] == 1 && t[3] == int(i) && !event.flags))
+                    std::cout << ' ' << t[3];
+        } else {
+            std::cout << "outcome guard";
+        }
+        std::cout << "\n";
+    }
+    if (count != runtime.unsupported)
+        throw std::logic_error("Event diagnostic count mismatch");
+    return count;
+}
+
 void reportScript(const Mission &m, const std::string &code) {
     for (const auto &issue : WacRuntime::diagnose(m)) {
         std::cout << code << " WAC line " << issue.line << " block " << issue.block
@@ -99,7 +136,8 @@ int wmain(int argc, wchar_t **argv) {
 #else
 int main(int argc, char **argv) {
 #endif
-    if (argc == 3 && fs::path(argv[1]) == "--campaign-wac") {
+    bool campaignEvents = argc == 3 && fs::path(argv[1]) == "--campaign-bms";
+    if (campaignEvents || (argc == 3 && fs::path(argv[1]) == "--campaign-wac")) {
         try {
             fs::path root = argv[2];
             auto codes = catalog(root);
@@ -108,13 +146,19 @@ int main(int argc, char **argv) {
             size_t total = 0, skipped = 0;
             for (const auto &id : codes) {
                 auto mission = load(root, id);
+                if (campaignEvents) {
+                    total += mission.events.size();
+                    skipped += reportCampaignEvents(mission);
+                    continue;
+                }
                 WacRuntime wac(mission);
                 total += wac.blockCount();
                 skipped += wac.unsupported;
                 if (wac.unsupported)
                     reportScript(mission, id);
             }
-            std::cout << codes.size() << " maps, " << skipped << " disabled WAC blocks of "
+            std::cout << codes.size() << " maps, " << skipped
+                      << (campaignEvents ? " disabled BMS events of " : " disabled WAC blocks of ")
                       << total << "\n";
             return skipped ? 1 : 0;
         } catch (const std::exception &e) {
@@ -137,7 +181,8 @@ int main(int argc, char **argv) {
         index = 3;
     }
     if (argc <= index || argc > index + 2) {
-        std::cerr << "Usage: mission_check [--base ID | --coop ID | --playtest ID] MAP.bms [SCRIPT.wac]\n";
+        std::cerr << "Usage: mission_check [--base ID | --coop ID | --playtest ID] MAP.bms [SCRIPT.wac]\n"
+                     "       mission_check --campaign-bms|--campaign-wac GAME_FOLDER\n";
         return 2;
     }
     fs::path current = argv[index];

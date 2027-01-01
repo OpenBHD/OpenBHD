@@ -1079,11 +1079,35 @@ static void rescueLosses(const Mission &source) {
     }
 }
 
+static void compilerDiagnostics() {
+    using D = EventRuntime::Diagnostic;
+    Mission m;
+    Record show{0, 35, 0, 1, 1, -1, -1, 0};
+    Record win{0, 8, 0, -1, -1, -1, -1, 0};
+    Record unknown{0, 99, 0, 1, -1, -1, -1, 0};
+    Record after{0, 3, 0, 1, -1, -1, -1, 0};
+    m.events = {{{}, {show}}, {{}, {show, unknown}}, {{after}, {show}},
+                {{}, {win}}, {{unknown}, {show}}, {{}, {show}, 1}, {}};
+    std::vector<D> report;
+    EventRuntime baseline(m), traced(m, &report);
+    assert(baseline.implemented == traced.implemented && baseline.unsupported == 5);
+    assert(traced.unsupported == baseline.unsupported && report.size() == m.events.size());
+    assert(report[0].kind == D::Accepted && report[6].kind == D::Accepted);
+    assert(report[1].kind == D::Action && report[1].index == 1);
+    assert(report[2].kind == D::Dependency && report[3].kind == D::Outcome);
+    assert(report[4].kind == D::Trigger && report[4].index == 0);
+    assert(report[5].kind == D::Schedule);
+    m.events.clear();
+    EventRuntime empty(m, &report);
+    assert(report.empty());
+}
+
 int main(int argc, char **argv) {
     eventGuards();
     alleyOrders();
     absentTriggers();
     emptyGroups();
+    compilerDiagnostics();
     campClearance();
     repeatFlags();
     mixedTriggers();
