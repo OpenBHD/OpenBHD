@@ -34,6 +34,40 @@ static void flagProbe() {
     assert(e.triggered[4] && e.triggered[6] && e.dialogueRequests.empty());
 }
 
+static void harborOutcome(const Mission &m) {
+    // Isolate the extraction and failure rules with controlled prerequisites.
+    auto area = std::find_if(m.areas.begin(), m.areas.end(), [](const Record &a) {
+        return a[0] == 10;
+    });
+    assert(area != m.areas.end());
+    for (int missing : {0, 1, 2, 3}) {
+        Player p(m.start);
+        EventRuntime e(m);
+        assert(!e.unsupported);
+        e.step(0, p);
+        if (missing != 1)
+            e.triggered[10] = true;
+        if (missing != 2) {
+            p.x = (double((*area)[1]) + (*area)[2]) / 131072;
+            p.y = (double((*area)[3]) + (*area)[4]) / 131072;
+            p.z = (double((*area)[5]) + (*area)[6]) / 131072;
+        }
+        if (missing == 3)
+            assert(e.life.apply({0, 2, 0, 17, -1, -1, -1, 0}));
+        e.step(0, p);
+        assert(e.triggered[15] == !missing && e.completed[5] == !missing);
+        assert(e.result == (missing ? EventRuntime::Result::Running : EventRuntime::Result::BlueWin));
+    }
+    Player p(m.start);
+    EventRuntime lost(m);
+    lost.step(0, p);
+    lost.variables[1] = 1;
+    lost.step(1.99, p);
+    assert(lost.latched(19) && lost.result == EventRuntime::Result::Running);
+    lost.step(.01, p);
+    assert(lost.triggered[19] && lost.result == EventRuntime::Result::RedWin);
+}
+
 static void radioAidid(const Mission &m) {
     EventRuntime events(m);
     assert(!events.unsupported && events.implemented[156] && events.implemented[178]);
@@ -820,6 +854,8 @@ int main(int argc, char **argv) {
                 if (code == "BH20")
                     assert(events.triggered[29] && !events.life.blind(77));
             }
+            if (code == "TS01")
+                harborOutcome(mission);
             if (code == "BH08")
                 radioAidid(mission);
             if (code == "BH18")

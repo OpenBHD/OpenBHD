@@ -1010,6 +1010,21 @@ bool WacRuntime::validatedEffects(const Mission &mission, const EventRuntime &in
                     }))
                     continue;
             }
+            if (c.op == "waveready" || (c.op == "previous" && b.predecessor))
+                continue;
+            if (c.op == "event") {
+                auto event = number(c.args[0]);
+                if (!event || *event < 0 || size_t(*event) >= initial.implemented.size() ||
+                    !initial.implemented[*event])
+                    return false;
+                continue;
+            }
+            if (c.op == "ssnalive") {
+                auto id = number(c.args[0]);
+                if (!id || (*id != 10000 && !initial.life.active(*id)))
+                    return false;
+                continue;
+            }
             if (c.op == "never" || c.op == "past" || (c.op == "chain" && b.predecessor))
                 continue;
             // The Radio Aidid flyby watches a moving helicopter. Check
@@ -1036,6 +1051,27 @@ bool WacRuntime::validatedEffects(const Mission &mission, const EventRuntime &in
                 if (s.child)
                     continue;
                 const auto &c = s.action;
+                // Verify literal speaker IDs, file names and hearing distances.
+                // Nearest-speaker requests still require a live scene.
+                if (c.op == "ssnradio" || c.op == "ssnwave") {
+                    auto id = number(c.args[0]);
+                    if (!id || (*id != 10000 && !initial.life.active(*id)) ||
+                        (c.op == "ssnwave" && !number(c.args[2])) ||
+                        !probe.code->command(c, probe, scratch, player, nullptr))
+                        return false;
+                    continue;
+                }
+                // The boundary warning in TS01 consumes its own variable.
+                // Do not infer that other assignments are harmless.
+                if (c.op == "text" ||
+                    (c.op == "set" && branch == &b.yes && b.condition.size() == 1 &&
+                     !b.condition.front().invert && b.condition.front().op == "eq" &&
+                     b.condition.front().args == Words{c.args[0], "1"} && variable(c.args[0]) &&
+                     c.args[1] == "0")) {
+                    if (!probe.code->command(c, probe, scratch, player, nullptr))
+                        return false;
+                    continue;
+                }
                 bool targeted = c.op == "ammo2tgt" || c.op == "ammoarea" || c.op == "sound2tgt";
                 if (c.op == "sound2tgt" &&
                     !probe.code->targets.count(number(c.args[1]).value_or(-1)))

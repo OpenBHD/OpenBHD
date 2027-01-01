@@ -879,6 +879,51 @@ static void radioFollowup(const std::filesystem::path &root, const Mission &m) {
     assert(w.audio.empty());
 }
 
+static void dialoguePreflight() {
+    Mission m;
+    m.events = {{{}, {{0, 35, 0, 1, 1, -1, -1, 0}}},
+                {{}, {{0, 8, 0, -1, -1, -1, -1, 0}}}};
+    auto valid = [&](std::string condition, std::string command) {
+        m.script = "if " + condition + " then\n" + command + "\nendif\n";
+        EventRuntime events(m);
+        return events.implemented[1] && WacRuntime::validatedEffects(m, events);
+    };
+    const std::string radio = "ssnradio(10000, \"test.wav\")";
+    assert(valid("waveready() and event(0)", radio));
+    assert(valid("eq(v4,1)", "text \"Warning\"\nset v4, 0"));
+    assert(!valid("event(2)", radio));
+    assert(!valid("previous()", radio));
+    assert(!valid("ssnalive(123)", radio));
+    assert(!valid("never()", "ssnwave(123, \"test.wav\", 50)"));
+    assert(!valid("never()", "ssnwave(10000, \"test.wav\", 0)"));
+    assert(!valid("never()", "ssnwave(10000, \"test.wav\", v1)"));
+    assert(!valid("never()", "ssnradio(10000, \"../test.wav\")"));
+    assert(!valid("eq(v4,1)", "set v5, 0"));
+    assert(!valid("eq(v4,1)", "set v4, 2"));
+    assert(!valid("eq(v4,1)", "text \"Warning\"\nelse\nset v4, 0"));
+}
+
+static void harborDialogue(const std::filesystem::path &root, const Mission &m) {
+    EventRuntime events(m);
+    assert(!events.unsupported && events.implemented[15] && events.implemented[19]);
+    Player player(m.start);
+    WacRuntime w(m, root);
+    // Force the input latches to exercise every recorded line without playing the mission.
+    events.variables[4] = 1;
+    w.step(0, player, events);
+    assert(events.variables.at(4) == 0 && !w.message.empty());
+    assert(w.audio.size() == 1 && w.audio.front().target == 67 && w.audio.front().bytes);
+    std::fill(events.triggered.begin(), events.triggered.end(), true);
+    w.step(1200, player, events);
+    std::cout << "TS01 voice requests " << w.audio.size() << std::endl;
+    assert(w.audio.size() == 70);
+    double ready = 0;
+    for (const auto &request : w.audio) {
+        assert(request.bytes && request.duration > 0 && request.time >= ready);
+        ready = request.time + request.duration;
+    }
+}
+
 static void retail(const std::filesystem::path &root) {
     for (const auto &code : catalog(root)) {
         auto mission = load(root, code);
@@ -897,6 +942,8 @@ static void retail(const std::filesystem::path &root) {
             retailEffects(root, mission);
         if (code == "BH10")
             radioFollowup(root, mission);
+        if (code == "TS01")
+            harborDialogue(root, mission);
         if (code == "TS04")
             retailDialogue(root, mission);
         Player player(mission.start);
@@ -964,6 +1011,7 @@ int main(int argc, char **argv) {
         m.script = std::string("if never then\n") + invalid + "\nendif";
         assert(WacRuntime(m).unsupported == 1);
     }
+    dialoguePreflight();
     artilleryRollback();
     passengerTests();
     effectTests();
