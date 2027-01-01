@@ -31,7 +31,7 @@ The Windows and Linux clients share a Vulkan renderer. Software rendering is ava
 
 | Project | Purpose |
 | --- | --- |
-| [Mission editor](https://github.com/OpenBHD/OpenOpenBHD) | Edit missions in a separate desktop application. |
+| [Mission editor](https://github.com/OpenBHD/OpenBHD-Editor) | Edit missions in a separate desktop application. |
 | [Launcher](https://github.com/OpenBHD/OpenBHD-Launcher) | Start the client, editor or dedicated server from one window. |
 | [Dedicated server](https://github.com/OpenBHD/OpenBHD-Server) | Host up to 32 players in competitive modes or 2 to 4 in co-op. Includes a desktop console, optional RCON and Docker Compose. |
 | [Vulkan renderer](https://github.com/OpenBHD/OpenBHD-Renderer) | Render OpenBHD on Windows and Linux. Includes a separate bridge for the original game. |
