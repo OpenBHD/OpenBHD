@@ -93,7 +93,7 @@ struct Facet {
         detail = std::clamp(1.45 - density * frequency * .55, 0., 1.);
     }
     uint32_t shade(uint32_t rgb, Vertex uv, Vertex weights, Vertex view,
-                   const Surface &surface) const {
+                   const Surface &surface, const double haze[3]) const {
         auto kind = surface.kind;
         auto n = unitNormal(normal[0] * weights.x + normal[1] * weights.y + normal[2] * weights.z);
         if (dot(n, n) < .5)
@@ -148,23 +148,39 @@ struct Facet {
         double spec = a2 * nl / (4 * denom * denom * (nv * (1 - k) + k) * (nl * (1 - k) + k));
         double f = 1 - vh;
         f = f * f * f * f * f;
-        double ambient = (.94 - .22 * n.y) * occlusion;
+        // Match the enhanced Vulkan mesh pass in linear light.
+        double sky = .5 - .5 * n.y;
+        double luma = .299 * haze[0] + .587 * haze[1] + .114 * haze[2] + 48;
+        double grazing = 1 - nv;
+        grazing = grazing * grazing * grazing * grazing * grazing;
         // Broad wrap light for skin and a thin backlit edge on leaves.
         if (kind == Finish::Skin)
             nl = .19 + .81 * nl;
         if (kind == Finish::Leaf)
             nl += .45 * std::max(0., -dot(n, sun));
-        double diffuse = (ambient + energy * (nl * .86 - .15)) * (1 - .39 * metallic);
+
         double response = surface.sourceLevel || surface.metalFactor >= 0 ? 1 : 1 + detail * (g.tint - 1);
-        auto channel = [&](int shift) {
-            double v = ((rgb >> shift) & 255) / 255.;
+        constexpr double ground[] = {1.05, .98, .90};
+        double value[3];
+        for (int i = 0; i < 3; ++i) {
+            double tint = std::clamp((haze[i] + 48) / luma, .72, 1.28);
+            double bounce = ground[i] * (1 - sky) + (.45 + .55 * tint) * sky;
+            double ambient = bounce * (.72 + .44 * sky - .15 * energy) * occlusion;
+            double diffuse = (ambient + energy * nl * .86) * (1 - .39 * metallic);
+            double v = ((rgb >> (16 - i * 8)) & 255) / 255.;
             double albedo = v * v * response;
             double f0 = .04 + (albedo - .04) * metallic;
-            double value = diffuse * albedo + energy * spec * (f0 + (1 - f0) * f) * .65;
-            return uint32_t(std::clamp(255 * std::sqrt(std::max(0., value)) + .5, 0., 255.))
-                   << shift;
+            double rim = f0 + (1 - f0) * grazing;
+            value[i] = diffuse * albedo + energy * spec * (f0 + (1 - f0) * f) * .65 +
+                       bounce * rim * occlusion * (1 - rough) * (.04 + .12 * metallic);
+        }
+        double peak = std::max({value[0], value[1], value[2]});
+        double excess = peak - .72;
+        double gain = peak > .72 ? (.72 + .28 * excess / (.28 + excess)) / peak : 1;
+        auto channel = [&](int i) {
+            return uint32_t(255 * std::sqrt(std::clamp(value[i] * gain, 0., 1.)) + .5);
         };
-        return channel(16) | channel(8) | channel(0);
+        return (channel(0) << 16) | (channel(1) << 8) | channel(2);
     }
 };
 } // namespace bhd

@@ -877,3 +877,26 @@ The title label comparison at 1024 by 768 was within two pixels on Linux and one
 With 32 scripted native peers over 500 ticks, observed send rates after startup were 31.93 to 32, 37.92 to 38.98, 63.74 to 64 and 124.57 to 124.87 Hz for targets of 32, 40, 64 and 125 Hz. A separate virtual display run with one rendered client and 31 bots advanced at about 12 ticks per second with OpenGL and 16 with Vulkan at a 40 Hz target. Repeat on hardware before drawing conclusions about GPU performance.
 
 Run `sh .github/test-crash.sh native client` from the repository root for offline crash review checks. See [crash privacy](../CRASHES.md).
+
+### Enhanced light and shadows
+
+Enhanced terrain uses the same estimated sun direction as the shadow map.
+Central height differences shade slopes and a local height comparison darkens
+hollows. A filtered shadow test softens projected edges. The material pass
+estimates sky colour from haze, adds ground bounce and compresses bright
+reflections before quantization. These are approximations.
+
+For the paired check, use the matching OpenBHD-Renderer checkout and run
+the following commands from the engine root. Compare the right half of each
+pair between revisions for Vulkan. The error limit measures CPU agreement.
+
+```sh
+sh native/tools/vulkan_compare.sh "$GAME" "$OUT" --enhanced --size 1280 720 --require-direct --frames 3 --max-mae 0.5 BH00 BH06 TS03 TS10 BH08
+sh native/tools/vulkan_compare.sh "$GAME" "$OUT" --classic --size 960 540 --require-direct --frames 1 BH00 TS10
+```
+
+On Linux with a Radeon RX 6900 XT and Mesa 26.3.3 the highest enhanced
+mean absolute channel error was 0.071 on BH06. Classic frame pairs matched
+the earlier engine deeafb6 and renderer 7c319ff byte for byte on BH00 and
+TS10. These checks use stationary opening views without HUD or presentation
+filter. They do not measure sustained frame rate or retail accuracy.

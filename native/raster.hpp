@@ -142,7 +142,7 @@ struct Raster {
                         if (surface) {
                             Vertex weights{(1 - i - j) * a.z, i * b.z, j * c.z};
                             auto view = unitNormal({w * .5 - x, horizon - y, -focal});
-                            color = facet.shade(color, uv, weights, view, *surface);
+                            color = facet.shade(color, uv, weights, view, *surface, lighting->haze);
                         }
                     }
                     depth[n] = float(z);

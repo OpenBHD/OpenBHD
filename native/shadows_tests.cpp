@@ -11,6 +11,22 @@ int main() {
     weather.sun = {110, 110, 110};
     shadows.build(world, {}, weather, false);
     assert(shadows.shade({-1.3, .84, 0}) > .38);
+    assert(shadows.shade({-1.3, .84, 0}, true) > .38);
+    assert(shadows.shade({32, 0, 0}, true) == 0);
+    assert(shadows.shade({-31.99, 0, 0}, true) == 0);
+    Terrain terrain;
+    terrain.hasHeight = true;
+    terrain.side = 1;
+    terrain.sectors = {1};
+    terrain.depths.assign(1024 * 1024, 256);
+    auto slope = [&] { return shadows.terrainShade(terrain, 5, -5, 1); };
+    double flat = slope();
+    terrain.depths[terrain.index(6, 5)] = 384;
+    terrain.depths[terrain.index(4, 5)] = 128;
+    assert(slope() > flat);
+    shadows.build(world, {}, weather, true);
+    assert(slope() < flat);
+    shadows.build(world, {}, weather, false);
     assert(shadows.shade({0, 0, 2}) == 0);
     assert(shadows.shade({0, 0, 0}) == 0);
     world.objects[0].position.x += 3;
@@ -23,4 +39,5 @@ int main() {
     world.objects[0].visible = true;
     shadows.build(world, {}, weather, false);
     assert(!shadows.shade({1.7, .84, 0}));
+    assert(slope() == flat);
 }

@@ -19,6 +19,20 @@ int main(int argc, char **argv) {
     assert(map.sample(NAN, 0, false, 0) == 0x998c75);
     map.develop();
     assert(map.relief.size() == 4);
+    Facet facet;
+    facet.geom = {0, 0, 1};
+    facet.sun = facet.geom;
+    const double warm[] = {255, 145, 30}, cool[] = {30, 145, 255};
+    auto shade = [&](const double *haze) {
+        return facet.shade(0x808080, {}, {}, facet.geom, map, haze);
+    };
+    facet.energy = 0;
+    assert((shade(warm) >> 16) > (shade(cool) >> 16));
+    assert((shade(warm) & 255) < (shade(cool) & 255));
+    facet.energy = 1;
+    auto bright = facet.shade(0xffeedd, {}, {}, facet.geom, map, warm);
+    assert((bright >> 16) > ((bright >> 8) & 255));
+    assert(((bright >> 8) & 255) > (bright & 255));
     assert(!MaterialLoad::current);
     if (argc > 1) {
         auto before = loadRig(argv[1], "delta01.3di");

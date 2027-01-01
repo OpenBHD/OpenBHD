@@ -91,8 +91,9 @@ void groundFrame(const Terrain &t, const Player &p, int w, int h, uint32_t *dst,
                     continue;
                 bool relief =
                     !wet && material && !material->empty() && (enhanced ? continuous : d < 45);
-                double slope = t.height(x - .7, y + .7) - z;
-                double shadow = std::clamp(.055 + slope * .42, 0., .52);
+                double shadow = enhanced && shadows && !wet
+                    ? shadows->terrainShade(t, x, y, z)
+                    : std::clamp(.055 + (t.height(x - .7, y + .7) - z) * .42, 0., .52);
                 uint32_t rgb = 0;
                 if (field && !relief)
                     rgb = wet ? water : t.color(x, y);
@@ -160,7 +161,7 @@ void groundFrame(const Terrain &t, const Player &p, int w, int h, uint32_t *dst,
                             shadowAt = std::clamp((eye - z) * focal / (ceiling + .5 - horizon),
                                                   d - .18 - d * .014, d);
                         shade =
-                            shadows->shade({p.x + dx * shadowAt, p.y + dy * shadowAt, z});
+                            shadows->shade({p.x + dx * shadowAt, p.y + dy * shadowAt, z}, enhanced);
                         if (!field && shade > 0)
                             dst[pos] = mix(dst[pos], 0x060a12, shade);
                     }
