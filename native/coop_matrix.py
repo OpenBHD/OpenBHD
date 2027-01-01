@@ -44,6 +44,10 @@ def run(case):
             prefix = f"rescue {count} "
         if len(set(rows)) != 1 or not rows[0].startswith(prefix):
             raise RuntimeError(str(rows))
+        if fixture == "--rescue":
+            if " pickup " not in rows[0] or " events " not in rows[0]:
+                raise RuntimeError("Incomplete rescue report")
+            return True, rows[0]
         return True, f"{fixture or code} {count} passed"
     except (RuntimeError, subprocess.TimeoutExpired) as exc:
         return False, f"{fixture or code} {count} failed {exc}"

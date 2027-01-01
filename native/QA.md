@@ -1014,7 +1014,7 @@ On Linux x64 and Windows x64 under Wine the focused replay finished at tick 2,68
 
 ## Full LAN mission tests
 
-Run `python3 native/coop_mile.py "$game" --jobs 3` with Campaign Co-op installed. Use `--mission BH08`, `--mission BH18`, `--mission BH19` or `--mission TS01` for a single mission. Omit `--jobs 3` to run one squad at a time. The runner prints the mission source before building. The results below use the installed Campaign Co-op files on Linux x64.
+Run `python3 native/coop_mile.py "$game" --jobs 3` with Campaign Co-op installed. Use `--mission` with BH08, BH18, BH19, TS01 or TS04 for a single mission. Omit `--jobs 3` to run one squad at a time. The runner prints the mission source before building. The results below use the installed Campaign Co-op files on Linux x64.
 
 Each player runs in a separate process over loopback TCP. The test compares the final tick, objective results, event IDs, health, ammunition and positions across peers.
 
@@ -1024,13 +1024,13 @@ Last Stand requires both mortars destroyed, all five objectives and every surviv
 
 The three-player Radio Aidid squad takes a short detour past the roadblock on the way into the station. In two-player Last Stand the guest leaves 1.5 seconds before the host. Both changes affect replay input only.
 
-| Players | Radio Aidid | Last Stand with final credit | Mogadishu Mile | Drug Smuggling Harbor |
-| ---: | ---: | ---: | ---: | ---: |
-| 2 | 2,448 ticks | 2,699 ticks | 4,199 ticks | 7,340 ticks |
-| 3 | 2,420 ticks | 2,666 ticks | 4,194 ticks | 7,336 ticks |
-| 4 | 2,419 ticks | 2,615 ticks | 4,198 ticks | 7,337 ticks |
+| Players | Radio Aidid | Last Stand with final credit | Mogadishu Mile | Drug Smuggling Harbor | Attempted Arrest |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 2,448 ticks | 2,699 ticks | 4,199 ticks | 7,340 ticks | 5,600 ticks |
+| 3 | 2,420 ticks | 2,666 ticks | 4,194 ticks | 7,336 ticks | 5,617 ticks |
+| 4 | 2,419 ticks | 2,615 ticks | 4,198 ticks | 7,337 ticks | 5,626 ticks |
 
-The final reports matched between Linux x64 and Windows x64 under Wine in all twelve sessions. One player died in the three-player Last Stand run and one in the two-player escort. Each mission still requires every peer to report the same outcome. These runs do not test a retail client or a remote network.
+The final reports matched between Linux x64 and Windows x64 under Wine in all fifteen sessions. One player died in the three-player Last Stand run and one in the two-player escort. Each mission still requires every peer to report the same outcome. These runs do not test a retail client or a remote network.
 
 ### Blocked starts
 
@@ -1246,7 +1246,7 @@ The replay uses the original Barrett and satchels with 100 ms frames. It checks 
 
 The first direct pursuit left the pilot near (336, -819). Following the player around the bend exposed a second problem at the raised bridge entrance near x = 350. The pilot now follows the centre of the player trail. Infantry can step up to 65 cm onto bridge geometry and check for the next plank within half a metre. These movement limits are provisional. They have not been measured in retail.
 
-Run `sh native/test.sh "$game"` with Team Sabre installed. Linux x64 and Windows x64 under Wine reached the wreck checkpoint at tick 3936 with 64 health and won at tick 5533 with 46 health. The test requires all seven objectives, the pilot alive at extraction, both demolition targets destroyed and the scripted Blue win. This counts as one native solo completion. Multiplayer completion and a full comparison with retail 1.4.0.20 are still open.
+Run `sh native/test.sh "$game"` with Team Sabre installed. Linux x64 and Windows x64 under Wine reached the wreck checkpoint at tick 3936 with 64 health and won at tick 5533 with 46 health. The test requires all seven objectives, the pilot alive at extraction, both demolition targets destroyed and the scripted Blue win. This counts as one native solo completion. A full comparison with retail 1.4.0.20 is still open.
 
 ## Attempted Arrest co-op rescue
 
@@ -1254,7 +1254,9 @@ With Campaign Co-op installed, run `sh native/coop_test.sh "$game" TS04 --jobs 3
 
 At tick 4080 all players must be alive on foot, the wreck destroyed, the pilot alive and objectives one, two, three and seven complete. Each peer reports player health, centimetre positions and the fired event list. The matrix compares these reports within each session.
 
-For the unfinished crossing, continue the south route after tick 4080. In a longer two-player trial the guest stalled near (302, -816) and died at tick 5012. With three or four players the host stopped near (285, -708). The rescue checkpoint gives no completion credit for the bridge or pickup.
+The host turns east of the trees on the larger rosters. Guests approach the hill from the west, cover the bridge and follow the host to separate positions at the landing zone. The extraction test requires the pilot alive, the bridge destroyed, all seven objectives credited and every player on foot within 16 m of pickup. Each peer also reports the final tick, ammunition and event list. Run `python3 native/coop_mile.py "$game" --mission TS04 --jobs 3` for these three sessions alone.
+
+The three-player and four-player routes bring two guests within a few centimetres of each other while leaving the wreck. This checks their ability to finish the mission together. It does not establish correct player collision or formation spacing.
 
 ## Rope bridge footing
 

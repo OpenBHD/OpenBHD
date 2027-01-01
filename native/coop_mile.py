@@ -1,4 +1,4 @@
-"""Build and exercise BH08, BH18, BH19 and TS01 with separate native participants on loopback TCP."""
+"""Build and exercise BH08, BH18, BH19, TS01 and TS04 with separate native participants on loopback TCP."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import os
@@ -6,15 +6,15 @@ from pathlib import Path
 import socket
 import subprocess
 import tempfile
+import coop_matrix
 
 
-def build(out, harbor=False):
+def build(out, name):
     flags = "-std=c++17 -O1 -Wall -Wextra -pthread -ffp-contract=off"
     objects = [out / (unit + ".o") for unit in
                ("scene", "runtime", "events", "routes", "landscape", "wac", "world")]
     subprocess.run(["make", "-r", "-s", "-f", "check.mk", "-j", os.getenv("BHD_TEST_JOBS", "3"),
                     f"out={out}", f"CXXFLAGS={flags}", *objects], check=True)
-    name = "coop_harbor" if harbor else "coop_mile"
     exe = out / name
     subprocess.run([os.getenv("CXX", "g++"), *flags.split(), name + ".cpp",
                     *objects, "-o", exe], check=True)
@@ -22,6 +22,10 @@ def build(out, harbor=False):
 
 
 def run(exe, game, players, code="BH19"):
+    if code == "TS04":
+        ok, report = coop_matrix.run((exe, game, code, players, "--rescue"))
+        print(report, flush=True)
+        return ok
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = str(probe.getsockname()[1])
@@ -56,22 +60,24 @@ def main():
     parser.add_argument("game", type=Path)
     parser.add_argument("--jobs", type=int, choices=(1, 2, 3), default=1)
     choices = parser.add_mutually_exclusive_group()
-    choices.add_argument("--mission", choices=("BH08", "BH18", "BH19", "TS01"))
+    choices.add_argument("--mission", choices=("BH08", "BH18", "BH19", "TS01", "TS04"))
     choices.add_argument("--harbor", dest="mission", action="store_const", const="TS01")
     args = parser.parse_args()
     game = args.game.resolve()
     os.chdir(Path(__file__).resolve().parent)
-    missions = (args.mission,) if args.mission else ("BH08", "BH18", "BH19", "TS01")
+    missions = (args.mission,) if args.mission else ("BH08", "BH18", "BH19", "TS01", "TS04")
     cases = [(n, code) for code in missions for n in (2, 3, 4)]
     for code in missions:
         source = game / f"CampaignCoop/LAN/cc{code.lower()}.bms"
-        if code == "TS01" and not source.is_file():
-            parser.error("Install Campaign Co-op before testing TS01")
+        if code in ("TS01", "TS04") and not source.is_file():
+            parser.error(f"Install Campaign Co-op before testing {code}")
         print(code, "source", source if source.exists() else game / "localres.pff", flush=True)
     with tempfile.TemporaryDirectory() as folder:
-        binaries = {flag: build(Path(folder), flag) for flag in {code == "TS01" for code in missions}}
+        special = {"TS01": "coop_harbor", "TS04": "coop_tests"}
+        names = {code: special.get(code, "coop_mile") for code in missions}
+        binaries = {name: build(Path(folder), name) for name in sorted(set(names.values()))}
         with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-            results = list(pool.map(lambda case: run(binaries[case[1] == "TS01"], game, *case), cases))
+            results = list(pool.map(lambda case: run(binaries[names[case[1]]], game, *case), cases))
         print(f"{sum(results)} of {len(results)} full co-op sessions passed")
         return int(not all(results))
 

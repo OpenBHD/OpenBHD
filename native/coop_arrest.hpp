@@ -13,12 +13,12 @@ class ArrestPeer {
         Order order;
     };
     std::vector<Step> course;
-    size_t next = 0;
+    size_t next = 0, ridge = 0, turn = 0;
     int frames = 0, idle = 0;
     bool restore = false;
 
   public:
-    explicit ArrestPeer(unsigned slot) {
+    ArrestPeer(unsigned slot, unsigned count) {
         auto walk = [&](const auto &path) {
             for (auto leg : path)
                 course.push_back({leg, Order::Walk});
@@ -41,9 +41,33 @@ class ArrestPeer {
         if (!slot)
             course.push_back({{}, Order::Detonate});
         course.push_back({{0, 60, 40}, Order::Wait});
+        turn = course.size();
         walk(arrest::south);
+        if (slot)
+            course[course.size() - 2].target.x = 294;
+        course.push_back({{0, 45, 65}, Order::Wait});
+        ridge = course.size();
+        course.push_back({{0, 90, 45}, Order::Wait});
+        walk(arrest::bank);
+        double cover = slot == 0 ? 230 : slot == 1 ? 80 : 90;
+        course.push_back({{0, cover, 35}, Order::Wait});
+        walk(arrest::deck);
+        if (!slot)
+            course.push_back({{0, 90, -8}, Order::Plant});
+        auto crossing = course.size();
+        walk(arrest::pickup);
+        if (!slot && count == 2)
+            course[crossing + 2].target.x = 409.8;
+        // Spread out to cover the landing zone.
+        constexpr arrest::Leg coverPoints[] = {{448, -827, 55}, {444, -825, 55},
+                                               {446, -829, 55}, {449, -825, 55}};
+        course.back().target = coverPoints[slot];
+        course.push_back({{0, 110, 60}, Order::Wait});
+        if (!slot)
+            course.push_back({{}, Order::Detonate});
+        course.push_back({{0, 510, 160}, Order::Wait});
     }
-    coop::Input controls(coop::Match &game) {
+    coop::Input controls(coop::Match &game, const Terrain &terrain) {
         coop::Input c;
         auto action = [&](Action a) { game.actions |= 1u << int(a); };
         const auto &s = game.players[game.local];
@@ -60,6 +84,10 @@ class ArrestPeer {
         while (next < course.size()) {
             auto [target, order] = course[next];
             auto [x, y, range] = target;
+            if (next == turn && !game.local && game.count > 2 && game.tick >= 4000) {
+                x = 287;
+                y = -706;
+            }
             if (order == Order::Plant || order == Order::Detonate) {
                 action(order == Order::Plant ? Action::Charge : Action::Detonator);
                 action(Action::Use);
@@ -82,7 +110,8 @@ class ArrestPeer {
                 action(Action::Jump);
             ++frames;
             double yaw = std::atan2(x - p.x, y - p.y) * 57.2957795;
-            auto aim = combatFrame(s, game.map.actorStart, yaw, walk, true, range);
+            auto aim = combatFrame(s, game.map.actorStart, yaw, walk, true, range,
+                                   next >= ridge ? &terrain : nullptr);
             c.f = aim.forward;
             c.s = aim.right;
             c.heading = aim.heading;
@@ -104,12 +133,12 @@ class ArrestPeer {
 inline void arrestRescue(coop::Match &game, const Terrain &terrain) {
     using coop::require;
     require(game.map.code == "TS04" && game.generatedStarts, "Install Campaign Co-op TS04");
-    ArrestPeer controller(game.local);
+    ArrestPeer controller(game.local, game.count);
     auto &me = game.players[game.local];
     const auto &events = me.scene.missionEvents();
-    while (game.tick < 4080) {
+    auto step = [&] {
         auto before = me.player;
-        auto input = controller.controls(game);
+        auto input = controller.controls(game, terrain);
         bool fired = false;
         auto limit = std::chrono::steady_clock::now() + std::chrono::seconds(60);
         double dt = .1;
@@ -119,7 +148,11 @@ inline void arrestRescue(coop::Match &game, const Terrain &terrain) {
             std::this_thread::sleep_for(std::chrono::microseconds(150));
         }
         controller.moved(me.player, before);
-        require(me.player.alive && !me.ended(), "TS04 ended before the rescue");
+        require(me.player.alive, "Lost a player during TS04");
+    };
+    while (game.tick < 4080) {
+        require(!me.ended(), "TS04 ended before the rescue");
+        step();
     }
     for (int id : {1, 31, 64, 46, 0, 43, 9, 38})
         require(events.triggered.at(id), "Missing rescue event");
@@ -132,6 +165,25 @@ inline void arrestRescue(coop::Match &game, const Terrain &terrain) {
         require(p.alive && !p.carrier && p.x > 260 && p.y < -660, "Player missed the wreck");
         std::cout << ' ' << p.health << ',' << std::lround(p.x * 100) << ',' << std::lround(p.y * 100);
     }
+    while (game.tick < 6100 && !me.ended())
+        step();
+    require(events.result == EventRuntime::Result::BlueWin, "TS04 extraction failed");
+    require(events.life.alive(1101) && !me.scene.health(1429), "Invalid bridge outcome");
+    for (int id : {8, 10, 12, 15, 23})
+        require(events.triggered.at(id), "Missing pickup event");
+    for (int i = 0; i < 7; ++i)
+        require(events.completed[i] && !events.failed[i], "Missing TS04 objective");
+    std::cout << " pickup " << game.tick;
+    for (unsigned i = 0; i < game.count; ++i) {
+        const auto &p = game.players[i].player;
+        require(p.alive && !p.carrier && std::hypot(p.x - 455., p.y + 833.) < 16,
+                "Player missed extraction");
+        std::cout << ' ' << p.health << ',' << std::lround(p.x * 100) << ',' << std::lround(p.y * 100);
+    }
+    std::cout << " ammo";
+    for (unsigned i = 0; i < game.count; ++i)
+        std::cout << ' ' << game.players[i].rifle.ammoText();
+    std::cout << " events";
     for (size_t i = 0; i < events.triggered.size(); ++i)
         if (events.triggered[i])
             std::cout << ' ' << i;
