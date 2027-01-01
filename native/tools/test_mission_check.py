@@ -95,6 +95,15 @@ def check(binary, folder, game):
     diagnostics = re.findall(r"^(\w{4}) WAC line \d+ block (\d+):", result.stdout, re.M)
     assert len(set(diagnostics)) == blocks
     assert f"{count} maps, {blocks} disabled WAC blocks" in result.stdout
+    result = subprocess.run([binary, "--campaign-bms", game], text=True,
+                            capture_output=True, timeout=90)
+    assert result.returncode == int(disabled > 0), result.stderr
+    rows = re.findall(r"^(\w{4}) BMS event (\d+): (.+)$", result.stdout, re.M)
+    assert len(rows) == len({(code, event) for code, event, _ in rows}) == disabled
+    assert f"{count} maps, {disabled} disabled BMS events" in result.stdout
+    for _, _, row in rows:
+        assert re.fullmatch(r"(trigger|action) \d+( -?\d+){8}|dependency( \d+)+|outcome guard|"
+                            r"schedule flags -?\d+ interval -?\d+ delay -?\d+", row), row
     assert count == 28
     print(f"{count} maps, {disabled} disabled events, {blocks} disabled script blocks")
 

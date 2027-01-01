@@ -21,7 +21,16 @@ dist/tools/mission_check Convoy.bms Convoy.wac
 
 ## Check installed campaigns
 
-Run `mission_check --campaign-wac GAME_FOLDER` to scan the installed campaign scripts. Quote paths containing spaces. This mode reads the campaign archives and reports disabled blocks without running a mission. Status 1 means at least one block was disabled.
+Both commands read the installed archives without starting a mission. Quote paths containing spaces. Exit status 1 means the checker found disabled events or script blocks. Status 2 means it could not finish the scan.
+
+```sh
+mission_check --campaign-bms GAME_FOLDER
+mission_check --campaign-wac GAME_FOLDER
+```
+
+The BMS scan prints one line per disabled event. Start with schedule errors and rejected triggers or actions. The number after `trigger` or `action` is the zero-based index in the original event. The next eight numbers are its operands. The checker stops at the first rejection in each event, so repeat the scan after a fix.
+
+A `dependency` line lists unresolved event IDs. Check for cycles if the references lead back to the starting event. The `outcome guard` withholds a result and its dependent events when the simulation cannot verify the mission rules. Check the WAC scan as well.
 
 The same compiler checks loose scripts and installed missions. Each diagnostic includes the mission ID, physical line, block number and rejected operation when available. A single block may have several bad statements. Count distinct mission and block pairs when comparing against the roadmap. Block zero is the script root. Structural errors disable the entire script.
 
