@@ -74,6 +74,15 @@ void previousLauncher(const fs::path &root) {
     auto payload = cp::save(current, moves, squad, root);
     auto resumed = cp::restore(payload, moves, root, squad, flat, false);
     assert(resumed.scene.positions().at(1).group == 1);
+    Mission patrol;
+    patrol.code = "BH01";
+    patrol.primary = m.primary;
+    patrol.objects = {{6005, 578, 10, 50, 0, 0, "", 0, 18, 0},
+                      {6200, 32, 10, 10, 0, 0, "", 6}};
+    patrol.actorStart = 1;
+    patrol.objects.back().team = 1;
+    patrol.events = {{{}, {{0, 25, 0, 32, 1, -1, -1, 0}, {0, 19, 0, 32, 18, 0, -1, 0}}}};
+    previousMovement(root, patrol, flat, SimulationProfile::Groups);
     auto old = m;
     old.profile = SimulationProfile::Acquisition;
     Session original;

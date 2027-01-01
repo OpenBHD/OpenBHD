@@ -44,7 +44,7 @@ class Patrol {
     std::vector<bool> dispatched;
     size_t count;
     double elapsed = 0;
-    bool currentRules;
+    bool currentRules, squadRules;
     size_t rosterRevision = 0;
 
     const std::vector<size_t> *targets(bool group, int id) const {
@@ -411,7 +411,7 @@ class Patrol {
     }
     explicit Patrol(const Mission &m)
         : dispatched(m.events.size()), count(m.objects.size()),
-          currentRules(m.patrolRules()) {
+          currentRules(m.patrolRules()), squadRules(m.profile == SimulationProfile::Current) {
         for (const auto &a : m.areas)
             if (!areas.emplace(a[0], a).second)
                 areas[a[0]] = {};
@@ -533,7 +533,9 @@ class Patrol {
                 // covers 30 m in 342 ticks. Preserve explicit MED speeds,
                 // initial placements and the separate squad follow behavior.
                 bool ordered = walker.orderedPath && o.route < 125;
-                double speed = ordered ? (red ? 5.45 : 2.04) : (red ? 3.5 : 1.5);
+                // The transferred TS01 squad runs even without a red alert.
+                bool run = red || (squadRules && o.group == 1 && squadRunner(o));
+                double speed = ordered ? (run ? 5.45 : 2.04) : (red ? 3.5 : 1.5);
                 if (walker.trailing)
                     speed = 5.5;
                 if (kmh >= 0)
@@ -666,6 +668,15 @@ class Patrol {
                         for (int side : {1, -1}) {
                             proposed = {o.x + fraction * (.5 * dx - side * .866 * dy),
                                         o.y + fraction * (.5 * dy + side * .866 * dx), o.z};
+                            if ((accepted = walk(i, proposed)))
+                                break;
+                        }
+                    }
+                    // A converging file can block both forward diagonals.
+                    // Try stepping clear without skipping the collision test.
+                    if (!accepted && ordered && squadRules && o.group == 1 && squadRunner(o)) {
+                        for (int side : {1, -1}) {
+                            proposed = {o.x - side * fraction * dy, o.y + side * fraction * dx, o.z};
                             if ((accepted = walk(i, proposed)))
                                 break;
                         }

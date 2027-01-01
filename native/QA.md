@@ -900,3 +900,24 @@ mean absolute channel error was 0.071 on BH06. Classic frame pairs matched
 the earlier engine deeafb6 and renderer 7c319ff byte for byte on BH00 and
 TS10. These checks use stationary opening views without HUD or presentation
 filter. They do not measure sustained frame rate or retail accuracy.
+
+## Drug Smuggling Harbor squad orders
+
+In TS01 event 4 transfers soldiers 32, 33 and 34 to Blue Players. Events 26 and 28 issue AI order 28 followed by individual routes. To isolate those orders on retail 1.4.0.20, run the following from the native directory. Each output directory must be new.
+
+```sh
+python3 -B probe_squad.py GAME control18 --route 18 --mode 0
+python3 -B probe_squad.py GAME run18 --route 18 --mode 5
+python3 -B probe_squad.py GAME control19 --route 19 --mode 0
+python3 -B probe_squad.py GAME run19 --route 19 --mode 1
+```
+
+Copy one set of loose files at a time into a disposable installation. Start Weapons Range South, stand still and press F5 at about four, seven and ten seconds. Archive the saves separately before changing maps. Run the comparison for each set with its own BMS file.
+
+```sh
+compare_events --map run18/spbhd_00.bms --actor 32 --actor 33 --actor 34 GAME saves18/*.bmx
+```
+
+With no enemies present, both orders preserved the subsequent routes. At tick 441 all three 1460-byte actor records matched their respective retail controls. The original squad ran about 5.45 metres per second. On the control for route 18, native soldier 32 was 8.24 metres behind at tick 243 and 30.08 metres behind at tick 640. Restoring running pace alone left two soldiers blocked at the first marker. A lateral step with collision checks let them continue.
+
+The five runs included an additional mode 1 test on route 18. Across 15 saves all three event flags matched. Maximum horizontal position error was 5.734 metres. These tests cover movement after explicit redirects. They do not establish the effect of either order alone or during combat. The TS01 result still requires WAC validation.

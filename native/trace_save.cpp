@@ -30,7 +30,8 @@ int main(int argc, char **argv) {
                   << std::fixed << std::setprecision(4);
         SimulationProfile profile = SimulationProfile::Current;
         auto label = [&] {
-            return profile == SimulationProfile::Approach ? "approach" :
+            return profile == SimulationProfile::Groups ? "groups" :
+                   profile == SimulationProfile::Approach ? "approach" :
                    profile == SimulationProfile::Recipients ? "recipients" :
                    profile == SimulationProfile::Launcher ? "launcher" :
                    profile == SimulationProfile::Acquisition ? "acquisition" :

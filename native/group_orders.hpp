@@ -22,7 +22,7 @@ inline bool groupCommand(const Record &a) {
 // Keep this index separate from the live roster. The actual recipient
 // depends on earlier actions, even actions in the same delayed event.
 inline Subjects possibleOrders(const Mission &m, const Subjects &live) {
-    if (m.profile != SimulationProfile::Current)
+    if (m.profile != SimulationProfile::Current && m.profile != SimulationProfile::Groups)
         return {};
     std::map<int, std::set<int>> from;
     std::map<int, std::set<std::pair<size_t, int>>> extra;

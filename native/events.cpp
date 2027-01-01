@@ -376,6 +376,26 @@ EventRuntime::EventRuntime(const Mission &mission)
                 hasVacantOrders = true;
                 return true;
             }
+            // In the range probe both Blue Players modes left the subsequent
+            // individual routes intact. Require an explicit redirect for each
+            // possible squad member. The normal compiler validates each route.
+            if (mission.profile == SimulationProfile::Current &&
+                (a == Record{0, 3, 28, 1, 5, -1, -1, 0} ||
+                 a == Record{0, 3, 28, 1, 1, -1, -1, 0})) {
+                auto squad = targets.find({1, 1});
+                if (squad == targets.end() || squad->second.empty())
+                    return false;
+                for (auto [index, id] : squad->second) {
+                    if (!life.known(id) || !squadRunner(mission.objects[index]) ||
+                        std::none_of(event.actions.begin() + actionIndex + 1, event.actions.end(),
+                                     [id](const Record &r) {
+                                         return r[4] > 0 && r[4] < 125 &&
+                                                r == Record{0, 19, 0, id, r[4], 0, -1, 0};
+                                     }))
+                        return false;
+                }
+                return true;
+            }
             if ((!groupSpeed && supported(a)) || life.supports(a))
                 return true;
             if (a[1] == 34)

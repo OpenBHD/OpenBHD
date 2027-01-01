@@ -28,6 +28,10 @@ struct Object {
     bool repeatedTail = false; // second marker with the same final number in a verified foot path
 };
 
+inline bool squadRunner(const Object &o) {
+    return o.team == 1 && (o.type == 6200 || o.type == 6217 || o.type == 6218);
+}
+
 struct Event {
     std::vector<Record> triggers, actions;
     int flags = 0, interval = 0, delay = 0;
@@ -35,7 +39,7 @@ struct Event {
 
 // V1 journals predate versioned simulation rules. Keep named profiles for
 // deterministic replay of already distributed builds.
-enum class SimulationProfile { Current, Patrol, Campaign, Slots, Departure, Road, Acquisition, Launcher, Recipients, Approach };
+enum class SimulationProfile { Current, Patrol, Campaign, Slots, Departure, Road, Acquisition, Launcher, Recipients, Approach, Groups };
 
 struct Mission {
     std::string code, title, terrain;
@@ -58,7 +62,8 @@ struct Mission {
     bool satchels = false;
     SimulationProfile profile = SimulationProfile::Current;
     bool approachRules() const {
-        return profile == SimulationProfile::Current || profile == SimulationProfile::Approach;
+        return profile == SimulationProfile::Current || profile == SimulationProfile::Groups ||
+               profile == SimulationProfile::Approach;
     }
     bool recipientRules() const {
         return approachRules() || profile == SimulationProfile::Recipients;

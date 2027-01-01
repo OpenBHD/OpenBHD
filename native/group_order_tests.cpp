@@ -153,7 +153,52 @@ static void rescue(const std::filesystem::path &root) {
     std::cout << "BH17 four controlled pickups and six extraction orders passed\n";
 }
 
+static void squadOrders() {
+    for (int mode : {1, 5}) {
+        Mission m;
+        const int list = mode == 1 ? 19 : 18;
+        m.objects = {{6005, 600, 0, 30, 0, 0, "", 0, list, 0}};
+        m.actorStart = 1;
+        Event transfer, dispatch;
+        dispatch.triggers = {{0, 3, 0, 0, -1, -1, -1, 0}};
+        dispatch.actions = {{0, 3, 28, 1, mode, -1, -1, 0}};
+        int id = 32;
+        for (int type : {6200, 6218, 6217}) {
+            m.objects.push_back({type, id, 0, 0, 0, 0, "", 6});
+            m.objects.back().team = 1;
+            transfer.actions.push_back({0, 25, 0, id, 1, -1, -1, 0});
+            dispatch.actions.push_back({0, 19, 0, id, list, 0, -1, 0});
+            ++id;
+        }
+        m.events = {transfer, dispatch};
+        RouteRuntime routes(m);
+        Patrol patrol(m);
+        EventRuntime events(m);
+        events.manageOrders();
+        Player p(m.start);
+        EventRuntime::Movement motion{routes.objects, {}};
+        motion.issue = [&](const auto &commands) { return patrol.issue(routes, commands); };
+        events.step(.1, p, &motion);
+        assert(events.fired == 2);
+        patrol.step(1., routes.objects, p, events, [](size_t) { return false; },
+                    [](size_t, Vertex &) { return true; });
+        for (size_t i = 1; i <= 3; ++i) {
+            auto &o = routes.objects[i];
+            assert(o.group == 1 && o.route == list && std::abs(o.y - 5.45) < .001);
+        }
+        m.profile = SimulationProfile::Groups;
+        assert(!EventRuntime(m).implemented[1]);
+        m.profile = SimulationProfile::Current;
+        m.objects.back().team = 2;
+        assert(!EventRuntime(m).implemented[1]);
+        m.objects.back().team = 1;
+        m.events.back().actions.pop_back();
+        assert(!EventRuntime(m).implemented[1]);
+    }
+}
+
 int main(int argc, char **argv) {
+    squadOrders();
     if (argc == 2)
         rescue(argv[1]);
     retailProbe(false);
