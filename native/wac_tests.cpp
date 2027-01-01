@@ -35,6 +35,48 @@ static void weatherChannelTests() {
     }
 }
 
+static void locationTests() {
+    Mission m;
+    m.areas.push_back({2, 0, 65536, 0, 65536, 0, 0, 0});
+    m.areas.push_back({6, 131072, 196608, 0, 65536, 0, 0, 0});
+    m.script = R"(
+        if location 2 and never then
+            set(v1,1)
+        endif
+        if LOCATION(6) and never and previous then
+            set(v2,1)
+        endif
+        if eq(v1,1) and eq(v2,1) and never and location 2 then
+            set(v3,1)
+        endif
+        if not location(7) then
+            set(v4,1)
+        else
+            set(v4,2)
+        endif
+    )";
+    EventRuntime e(m);
+    WacRuntime w(m);
+    Player p(m.start);
+    p.y = .5;
+    p.x = 2.5;
+    w.step(0, p, e);
+    assert(!w.unsupported && !e.variables[1] && !e.variables[2]);
+    p.x = 1;
+    w.step(1, p, e);
+    assert(e.variables[1] && !e.variables[2] && !e.variables[3]);
+    p.x = 2.5;
+    w.step(1, p, e);
+    assert(e.variables[2] && !e.variables[3]);
+    p.x = 0;
+    w.step(1, p, e);
+    assert(e.variables[3] && !e.variables[4]);
+    for (auto args : {"()", "(0)", "(-1)", "(1,2)", "(v1)", "(2147483648)"}) {
+        m.script = std::string("if location") + args + " then\nset(v4,1)\nendif";
+        assert(WacRuntime(m).unsupported == 1);
+    }
+}
+
 static void scriptTests() {
     Mission mission;
     mission.areas.push_back({5, -65536, 65536, -65536, 65536, 0, 0, 0});
@@ -978,6 +1020,17 @@ static void retail(const std::filesystem::path &root) {
             assert((w.weather.skyFog == Color{15, 31, 47}));
             assert((w.weather.fog == Color{5, 15, 25}));
         }
+        if (code == "BH13") {
+            auto box = std::find_if(mission.areas.begin(), mission.areas.end(), [](auto &a) { return a[0] == 2; });
+            assert(box != mission.areas.end() && !w.unsupported);
+            auto visitor = player;
+            visitor.x = (double((*box)[1]) + (*box)[2]) / 131072;
+            visitor.y = (double((*box)[3]) + (*box)[4]) / 131072;
+            EventRuntime visit(mission);
+            WacRuntime locations(mission);
+            locations.step(0, visitor, visit);
+            assert(visit.variables[1] == 1 && !visit.variables[2]);
+        }
         if (code == "BH19")
             assert(w.weather.fogDistance == 270 && w.weather.fogType == 3 &&
                    w.weather.skyHeight == 42);
@@ -1016,6 +1069,7 @@ int main(int argc, char **argv) {
     passengerTests();
     effectTests();
     weatherChannelTests();
+    locationTests();
     scriptTests();
     unitTests();
     dialogueTests();

@@ -146,6 +146,12 @@ bool decode(Call &call, const Words &w, size_t i, size_t end, bool test) {
         } else if (parens && i < end)
             return false;
     }
+    // The BH13 WAC header uses location(1501) for entering area 1501.
+    if (test && call.op == "location") {
+        if (call.args.size() != 1 || number(call.args[0]).value_or(0) <= 0)
+            return false;
+        call.op = "area";
+    }
     const auto &op = call.op;
     size_t count = call.args.size();
     if (test) {

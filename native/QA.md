@@ -1058,3 +1058,9 @@ Run `sh native/test.sh "$game"` with Black Hawk Down 1.4.0.20 and Team Sabre. Th
 The player enters area 21, cuts power, climbs three flights, disables a radio and takes the west ladder to the roof. After planting a charge, the player returns downstairs and detonates inside area 21. The replay checks that the tower fell, the delayed orders fired and both vehicles reached their waypoints. The route passes ammunition crate 3206 on the return trip. Without that stop the player ran dry and died before extraction.
 
 Linux x64 and Windows x64 under Wine both finished in 2,480 frames of 100 ms each. The player completed all five objectives with 10 health, 359 firing frames and 21 rounds loaded plus 185 in reserve. A full 32-bit retail comparison remains open.
+
+## Diplomatic Immunity location checks
+
+The BH13 script describes entering an area with `location`. The installed map defines area 2 but has no area 6. Entering area 2 sets V1. The missing area leaves the second test unresolved, so it cannot set V2 or authorize the later kill order. All five blocks parse. That count does not establish that all five can fire.
+
+The WAC suite checks the installed script at the centre of area 2. A separate fixture visits area 6 too early, then enters 2, 6 and 2 in sequence. It checks boundary points, malformed arguments and both branches of a negated missing location. Linux x64 and Windows x64 under Wine produced matching WAC reports for all 28 maps.
