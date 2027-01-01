@@ -75,6 +75,8 @@ void Scene::move(Player &p, const Terrain &t, double dt, double f, double s, dou
         // Freeze the world while delayed death triggers and closing lines finish.
         d.elapsed += dt;
         d.events.step(dt, p);
+        if (d.events.result == EventRuntime::Result::RedWin && d.team.empty())
+            d.people.step(d.world, d.routes.objects, p, d.elapsed, d.events.life, d.combat);
         d.wac.audio.clear();
         d.speech();
         return;

@@ -154,8 +154,9 @@ inline Session restore(std::string_view payload, Journal &history, const std::fi
     auto expected = in.integer();
     validateControls(in);
     Session next;
-    auto replay = [&](const Mission &rules) {
+    auto replay = [&](Mission rules, bool legacy = true) {
         Reader records = in;
+        rules.legacyAllyProtection |= legacy;
         next.begin(root, rules, terrain, enhanced);
         while (!records.data.empty()) {
             auto c = records.next();
@@ -262,7 +263,14 @@ inline Session restore(std::string_view payload, Journal &history, const std::fi
         prior.profile = SimulationProfile::Patrol;
         return replay(prior);
     };
-    if (!replay(map) && !priorPatrolBoats() && !priorClock() && !priorPaths() && !priorBoats() && !priorSquad() &&
+    auto priorAllyProtection = [&] {
+        if (map.legacyAllyProtection || std::none_of(map.objects.begin(), map.objects.end(),
+                [](const Object &o) { return o.team == 1; }))
+            return false;
+        return replay(map);
+    };
+    if (!replay(map, false) && !priorAllyProtection() && !priorPatrolBoats() && !priorClock() &&
+        !priorPaths() && !priorBoats() && !priorSquad() &&
         !priorGroups() && !priorApproach() && !priorRecipients() && !priorLauncher() && !originalConvoy()) {
         // Retry each earlier profile at most once, with the same validated
         // input records. Only a full state match can replace the live scene.

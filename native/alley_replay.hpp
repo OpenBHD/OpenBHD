@@ -10,7 +10,7 @@ namespace bhd::qa {
 // Humvee before it resolves the shot. Only past transforms are available.
 template <class Frame>
 inline void alleyAim(Frame &c, const Mission &m, const Session &s, const Carriage &gun,
-                     const Instance &hull, size_t index, Vertex &last, double &yaw) {
+                     const Instance &hull, size_t index, Vertex &last, double &yaw, double clearance = 0) {
     const auto &objects = s.scene.positions();
     const auto &world = *s.scene.world();
     const auto &e = s.scene.missionEvents();
@@ -35,6 +35,25 @@ inline void alleyAim(Frame &c, const Mission &m, const Session &s, const Carriag
         if (!exposedBody(world, j, eye, target, o.z))
             continue;
         auto ray = unitNormal(target - eye - travel);
+        // Leave room for a friendly crossing the predicted line during
+        // the next 100 ms, including a missed shot beyond the target.
+        bool unsafe = false;
+        for (size_t k = m.actorStart; clearance > 0 && k < objects.size(); ++k) {
+            const auto &ally = objects[k];
+            if (ally.team != 1 || !e.life.alive(ally.id))
+                continue;
+            auto delta = Vertex{ally.x, ally.y, ally.z + 1} - eye - travel;
+            double along = dot(delta, ray);
+            if (along < 1 || along > 170)
+                continue;
+            auto offset = delta - ray * along;
+            if (dot(offset, offset) < clearance * clearance) {
+                unsafe = true;
+                break;
+            }
+        }
+        if (unsafe)
+            continue;
         best = distance;
         c.heading = std::atan2(ray.x, ray.y) * degrees - turn;
         c.pitch = std::asin(ray.z) * degrees - s.rifle.kick * std::exp(-.8);

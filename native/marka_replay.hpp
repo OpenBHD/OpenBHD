@@ -21,7 +21,7 @@ inline void markaReplay(const std::filesystem::path &root, const Mission &m, con
     for (int i = 0; i < 2250; ++i) {
         auto c = run.input(Action::Frame, .1);
         c.held = false;
-        alleyAim(c, m, run, gun, hull, index, last, yaw);
+        alleyAim(c, m, run, gun, hull, index, last, yaw, 1.0);
         run.apply(t, c);
     }
     assert(events.triggered[35] && events.completed[0]);

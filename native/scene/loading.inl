@@ -3,7 +3,8 @@ inline Scene::Data::Data(const std::filesystem::path &root, const Mission &m, co
     : info(loadBriefing(root, m)), events(m), wac(m, root), world(loadWorld(root, m)),
       patrol(m), nav(root, m), combat(m),
       rockets(!m.launcherRules()), assets(root), actorStart(m.actorStart), routes(m),
-      wheels(m.objects.size()), range(m.code == "BH00") {
+      wheels(m.objects.size()), range(m.code == "BH00"),
+      legacyAllyProtection(m.legacyAllyProtection) {
     rhibLanding = m.profile == SimulationProfile::Current && m.code == "TS06";
     harborCrossing = m.code == "TS01" && routes.harborBoat(6252);
     bridgeSteps = m.profile == SimulationProfile::Current &&
