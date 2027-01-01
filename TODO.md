@@ -13,7 +13,7 @@ The reference is the 32-bit game with Team Sabre installed. Compare the default 
 | Campaign Co-op start markers read | 109 of 109 | 100.0% |
 | Opening checkpoints exchanged between Linux x64 and Windows x64 under Wine | 28 of 28 | 100.0% |
 | BMS rules accepted | 2,730 of 3,197 | 85.4% |
-| WAC blocks enabled | 1,379 of 1,397 | 98.7% |
+| WAC blocks enabled | 1,381 of 1,397 | 98.9% |
 | Campaign missions completed by the automated player | 1 of 27 | 3.7% |
 | Full campaign missions verified against retail from start to finish | 0 of 27 | 0.0% |
 
@@ -44,7 +44,7 @@ BMS coverage measures the share of nonempty event rules accepted at load time. A
 | BH20 | Aidid Takedown | 88.6% | 8 | 1 | Verify the truck exit, alley approach and final extraction orders. |
 | TS01 | Drug Smuggling Harbor | 89.4% | 7 | 0 | Compare the helicopter turns and landing after tick 1328. |
 | TS02 | Jungle Airfield Takedown | 81.2% | 19 | 0 | Clear the camp on foot and destroy both radios without moving the player by script. |
-| TS03 | Jungle Raid | 41.5% | 31 | 2 | Resolve both WAC blocks and compare jungle movement and visibility. |
+| TS03 | Jungle Raid | 41.5% | 31 | 0 | Trace player condition 11 in events 10 and 11. Compare the two inferred voice ranges with retail. |
 | TS04 | Attempted Arrest | 89.7% | 7 | 0 | Follow the target vehicle, verify arrest conditions and test escape. |
 | TS05 | Island Villa Assault | 73.5% | 13 | 2 | Check the landing order, release from the minigun and rear ramp exit. |
 | TS06 | Kharq Island Infiltration | 91.5% | 13 | 0 | Follow the squad into the water and board the RHIB without assistance. |

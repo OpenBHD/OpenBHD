@@ -393,6 +393,16 @@ struct WacRuntime::Program {
                 }
             } else {
                 Statement statement;
+                // Jungle Raid omits the range on two lines. All 13 explicit
+                // calls for these speakers use 1000. Keep other scripts strict.
+                if (mission.code == "TS03" && mission.profile == SimulationProfile::Current &&
+                    w.size() == 6 && w[0] == "ssnwave" && w[1] == "(" && w[3] == "," &&
+                    isQuoted(w[4]) && w[5] == ")") {
+                    auto clip = voiceName(unquote(w[4]));
+                    if ((w[2] == "443" && clip == "tdltc103.wav") ||
+                        (w[2] == "1722" && clip == "tdltb117.wav"))
+                        w.insert(w.end() - 1, {",", "1000"});
+                }
                 if (!decode(statement.action, w, 0, w.size(), false)) {
                     b.disabled = true;
                     if (issues)

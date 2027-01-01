@@ -906,3 +906,9 @@ filter. They do not measure sustained frame rate or retail accuracy.
 Reference checkout 376e315, combined 1.4.0.20 installation. Run the [mission checker](tools/README.md#check-installed-campaigns) with `--campaign-wac` and the game directory. No simulation ticks run. The previous loose-file checker reported a generic invalid condition at BH03 line 239. The compiler identifies the rejected `ssndead` predicate in block 11.
 
 The initial scan found 20 rejected statements in 18 distinct blocks across 28 maps. Three group orders at BH16 lines 213 through 215 belong to block 6. Count this block once. Linux x64 and Windows x64 under Wine produced identical diagnostics after normalizing line endings. This measures load-time acceptance only.
+
+## Jungle Raid dialogue
+
+The installed WAC test supplies the signals for events 13 and 15 at time zero. It reads six clips from the game archives and checks the request order, speaker, duration and reply timing. The two calls without a range use 1,000, the value on all 13 explicit calls for those speakers. Compare their audible range with retail before treating that value as confirmed.
+
+The test isolates the script. Both events depend on event 11, which checks player condition 11 with argument 18 and entry into area 30. The engine still rejects that condition. A passing audio test gives no credit for reaching the objective.
