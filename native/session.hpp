@@ -36,6 +36,12 @@ struct Session {
     bool ended() const {
         return !player.alive || scene.missionEvents().result != EventRuntime::Result::Running;
     }
+    // A win can precede an already scheduled objective credit. Scene
+    // advances only the closing clock and speech after the result.
+    void advanceVictory(const Terrain &terrain, double dt) {
+        if (scene.missionEvents().result == EventRuntime::Result::BlueWin)
+            scene.move(player, terrain, dt, 0, 0, 0);
+    }
     Control input(Action a, double dt = 0, int f = 0, int s = 0, int turn = 0, int lean = 0) const {
         return {a, player.heading, pitch, dt, f, s, turn, lean, rifle.held, rifle.pressed, rifle.sight};
     }
