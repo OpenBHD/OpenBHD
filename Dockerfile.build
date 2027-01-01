@@ -9,8 +9,8 @@ WORKDIR /build
 COPY --chown=1000:1000 . .
 USER 1000:1000
 
-RUN curl -fsSL --retry 3 https://codeload.github.com/OpenBHD/OpenBHD-Renderer/tar.gz/703ad37d1758faeff8d990b8bdc63185b4e2aa40 -o renderer.tar.gz \
-    && echo '9425ba3892489e5e302759f4f8a1126609c83a3e453c59de151b248dedab4faa  renderer.tar.gz' | sha256sum -c - \
+RUN curl -fsSL --retry 3 https://codeload.github.com/OpenBHD/OpenBHD-Renderer/tar.gz/d14c39fb7ffa6731aa4689fb7999e5a3b875819b -o renderer.tar.gz \
+    && echo '765dedfd1bf2e744fa8ba5d442973f4ac56481f8934c751b5f19660150ab23b0  renderer.tar.gz' | sha256sum -c - \
     && mkdir renderer && tar -xzf renderer.tar.gz --strip-components=1 -C renderer
 ENV OPENBHD_RENDERER=/build/renderer
 

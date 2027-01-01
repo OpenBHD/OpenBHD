@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: OpenBHD/OpenBHD-Renderer
-          ref: 703ad37d1758faeff8d990b8bdc63185b4e2aa40
+          ref: d14c39fb7ffa6731aa4689fb7999e5a3b875819b
           path: renderer
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -106,7 +106,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: OpenBHD/OpenBHD-Renderer
-          ref: 703ad37d1758faeff8d990b8bdc63185b4e2aa40
+          ref: d14c39fb7ffa6731aa4689fb7999e5a3b875819b
           path: renderer
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
