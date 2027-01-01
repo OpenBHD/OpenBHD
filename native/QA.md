@@ -1491,3 +1491,11 @@ Native uses the installed cower animation for nearby shots. The 20 metre radius 
 The unmodified BH01 script loaded all ten blocks but the outcome checks rejected the player sound, escort health orders and two conditional ride commands. The installed WAC test sets the ride inputs on a controlled player. At second 100 it checks all three escort health orders. At second 101 the jeep reminder must set variable 13. The penalty must spare a passenger aboard helicopter 245 and trigger after leaving it. WAC evaluates these conditions once per mission second.
 
 Invalid health, an unknown vehicle, a reversed penalty condition and a nonboolean ride signal must still block victory. Both x64 test builds produced matching BMS and WAC logs across 28 installed maps, with Windows run under Wine. Three empty BH01 waypoint listeners remain unavailable.
+
+## Marka Breakdown extraction
+
+Run the installed scene test against the combined 1.4.0.20 game. The solo replay starts on Humvee 5, fires from the mount for 2,250 frames and gets off after event 35. Wait near the convoy until the Black Hawk reaches its holding point. Crossing too early can leave the pilot waiting for a resume order that has already fired.
+
+The helicopter stops on its wheels without a scripted landing order. The player has no previous seat. Boarding from six metres away must fail. Approach the side of the cabin and board. The first frame of the climb must leave the player on foot. Event 78 credits the ride, event 98 credits the convoy and event 108 ends the mission.
+
+Linux x64 and Windows x64 under Wine both finished aboard aircraft 245 with 28 health after 6,146 frames on the replay counter following dismount. The test uses 100 ms frames and checks six credits and no casualty failure. It keeps the original actors, scripts and enemy sight. Native LAN extraction, Windows hardware and a complete retail comparison remain untested for this route.

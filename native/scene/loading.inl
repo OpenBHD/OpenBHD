@@ -82,6 +82,7 @@ inline Scene::Data::Data(const std::filesystem::path &root, const Mission &m, co
     wildlife.load(root, m, world);
     grass.load(root, m);
     indexWorld();
+    pickupCabin = m.profile == SimulationProfile::Current;
     if (m.profile == SimulationProfile::Current &&
         std::any_of(dynamic.begin(), dynamic.end(),
                     [&](size_t i) { return world.objects[i].type == 1290; })) {

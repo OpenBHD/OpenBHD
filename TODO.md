@@ -14,10 +14,10 @@ The reference is the 32-bit game with Team Sabre installed. Compare the default 
 | Opening checkpoints exchanged between Linux x64 and Windows x64 under Wine | 28 of 28 | 100.0% |
 | BMS rules accepted | 2,867 of 3,197 | 89.7% |
 | WAC blocks enabled | 1,382 of 1,397 | 98.9% |
-| Campaign missions completed by the automated player | 8 of 27 | 29.6% |
+| Campaign missions completed by the automated player | 9 of 27 | 33.3% |
 | Full campaign missions verified against retail from start to finish | 0 of 27 | 0.0% |
 
-Weapons Range South is a training map. The 27 campaign missions include 16 in Black Hawk Down and 11 in Team Sabre. Automated players finished Gasoline Alley, Radio Aidid, Valiant Soldiers, Last Stand, Mogadishu Mile, Drug Smuggling Harbor, Attempted Arrest and Kharq Island Infiltration solo and with two, three and four native LAN players. No overall parity percentage is available.
+Weapons Range South is a training map. The 27 campaign missions include 16 in Black Hawk Down and 11 in Team Sabre. Automated players finished Gasoline Alley, Radio Aidid, Valiant Soldiers, Last Stand, Mogadishu Mile, Drug Smuggling Harbor, Attempted Arrest and Kharq Island Infiltration solo and with two, three and four native LAN players. Marka Breakdown also passed solo. No overall parity percentage is available.
 
 ## Campaigns
 
@@ -26,7 +26,7 @@ BMS coverage measures the share of nonempty event rules accepted at load time. A
 | ID | Mission | BMS accepted | BMS skipped | WAC disabled | Next check |
 | --- | --- | ---: | ---: | ---: | --- |
 | BH00 | Weapons Range South | 85.0% | 3 | 0 | Walk across each boundary and return before each warning. Check the save count after leaving. |
-| BH01 | Marka Breakdown | 98.1% | 3 | 0 | Check event 115, the first casualty and event 35 in the ambush. |
+| BH01 | Marka Breakdown | 98.1% | 3 | 0 | Test Black Hawk boarding and extraction with two to four native LAN players. |
 | BH02 | Bandit's Crossing | 93.8% | 11 | 0 | Check group 59 after its last marker and the truck turn after tick 5592. |
 | BH03 | River Raid | 73.5% | 39 | 1 | Trace each boat and passenger order through dismount and extraction. |
 | BH04 | Gasoline Alley | 100.0% | 0 | 0 | Compare the convoy damage, rear boarding and unlock timing with retail. |

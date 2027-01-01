@@ -159,6 +159,7 @@ struct Scene::Data {
     std::vector<Socket> truckSeats;
     Vertex truckEntry{};
     Carriage ride, returnSeat;
+    bool pickupCabin = false;
     bool boardingCabin = false;
     bool walkingDeck = false;
     // Placed RHIBs have a bare pedestal. Use the retail weapon socket

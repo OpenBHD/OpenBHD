@@ -136,20 +136,22 @@ void Scene::move(Player &p, const Terrain &t, double dt, double f, double s, dou
         if (d.boardingCabin && d.jump.time >= d.jump.duration) {
             d.boardingCabin = false;
             const auto &hull = d.world.objects.at(d.returnSeat.index);
-            bool truck = hull.type == 1290 && d.returnSeat.seated;
+            const bool pickup = d.returnSeat.pickup;
             auto goal = hull.point(d.returnSeat.feet);
             auto offset = goal - d.jump.to;
             if (hull.visible && d.stationary.count(hull.object) &&
-                (truck ? d.routes.objects[hull.object].team == 1 && dot(offset, offset) < .01
-                       : d.routes.landing.count(hull.object))) {
+                (pickup ? d.routes.objects[hull.object].team == 1 && dot(offset, offset) < .01 &&
+                              d.events.life.alive(d.returnSeat.ssn)
+                        : d.routes.landing.count(hull.object))) {
                 d.ride = d.returnSeat;
+                d.ride.pickup = false;
                 d.returnSeat = {};
                 p.carrier = d.ride.ssn;
                 d.routes.carrier = hull.object;
                 d.velocity = 0;
                 d.immersion.grounded = true;
             } else {
-                if (truck) {
+                if (pickup) {
                     p.x = d.jump.from.x;
                     p.y = d.jump.from.y;
                     p.z = d.jump.from.z;

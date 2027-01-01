@@ -452,6 +452,61 @@ bool Scene::reboard(const Player &p, const Terrain &t) {
         d.jump.time < d.jump.duration || d.selected != Slot::Primary ||
         d.events.result != EventRuntime::Result::Running)
         return false;
+    auto reserved = [&](size_t index, Vertex at) {
+        for (size_t j = 0; j < d.team.size(); ++j) {
+            if (j == d.current || !d.events.members[j]->alive)
+                continue;
+            const auto &peer = d.team[j];
+            const auto &other = peer.boardingCabin ? peer.returnSeat : peer.ride;
+            if (other.index == int(index) &&
+                std::hypot(other.feet.x - at.x, other.feet.z - at.z) < .75)
+                return true;
+        }
+        return false;
+    };
+    // BH01 stops at a ground-level waypoint without issuing a Land
+    // order. The player arrived by Humvee and has no saved cabin seat.
+    if (!seat.active() && d.pickupCabin) {
+        Vertex feet{p.x, p.y, p.z};
+        for (size_t index : d.dynamic) {
+            const auto &v = d.world.objects[index];
+            if (v.type != 1272 || !v.visible || !d.stationary.count(v.object))
+                continue;
+            const auto &state = d.routes.objects[v.object];
+            auto depth = d.routes.gearDepth.find(v.object);
+            if (depth == d.routes.gearDepth.end() || state.team != 1 ||
+                !d.events.life.alive(state.id))
+                continue;
+            auto local = v.local(feet - v.position);
+            if (std::abs(local.x) < 1.3 || std::abs(local.x) > 3.2 || std::abs(local.z) > 1.8 ||
+                std::abs(local.y + depth->second) > .25)
+                continue;
+            auto foot = v.position - Vertex{0, 0, depth->second};
+            if (std::abs(foot.z - t.height(foot.x, foot.y)) > .2 &&
+                d.trace(foot + Vertex{0, 0, .2}, {0, 0, -1}, .4, nullptr, v.object, nullptr,
+                        true) >= .4)
+                continue;
+            Vertex cabin{std::copysign(.58, local.x), .95 - depth->second,
+                         std::clamp(local.z, -1., 1.35)};
+            cabin.y = Carriage::deckSurface(v, cabin);
+            if (!std::isfinite(cabin.y) || cabin.y + depth->second < .5)
+                continue;
+            auto end = v.point(cabin);
+            Data::Jump path;
+            if (reserved(index, cabin) || end.z - p.z > 1.4 || !d.safeExit(t, v, end, feet, path) ||
+                std::abs(p.z - path.to.z) > .25)
+                continue;
+            d.returnSeat = {};
+            d.returnSeat.index = int(index);
+            d.returnSeat.ssn = state.id;
+            d.returnSeat.feet = cabin;
+            d.returnSeat.eyeHeight = 1.45;
+            d.returnSeat.pickup = true;
+            d.jump = {feet, end, path.duration};
+            d.boardingCabin = true;
+            return true;
+        }
+    }
     // The five-ton truck uses a shared rear entry and six bench sockets.
     // Reserve the destination now, but keep meride false during the climb.
     if (!d.truckSeats.empty()) {
@@ -467,18 +522,7 @@ bool Scene::reboard(const Player &p, const Terrain &t) {
                 std::abs(here.z - d.truckEntry.z) > 1.65 || std::abs(here.y) > .65)
                 continue;
             for (const auto &socket : d.truckSeats) {
-                bool taken = false;
-                for (size_t j = 0; j < d.team.size(); ++j) {
-                    if (j == d.current || !d.events.members[j]->alive)
-                        continue;
-                    const auto &peer = d.team[j];
-                    const auto &other = peer.boardingCabin ? peer.returnSeat : peer.ride;
-                    if (other.index == int(index) &&
-                        std::hypot(other.feet.x - socket.position.x,
-                                   other.feet.z - socket.position.z) < .75)
-                        taken = true;
-                }
-                if (taken)
+                if (reserved(index, socket.position))
                     continue;
                 auto end = truck.point(socket.position);
                 Vertex start = feet + Vertex{0, 0, .9};
@@ -493,6 +537,7 @@ bool Scene::reboard(const Player &p, const Terrain &t) {
                 d.returnSeat.ssn = state.id;
                 d.returnSeat.feet = socket.position;
                 d.returnSeat.seated = true;
+                d.returnSeat.pickup = true;
                 d.returnSeat.eyeHeight = .59;
                 d.jump = {feet, end, .85};
                 d.boardingCabin = true;
@@ -503,7 +548,8 @@ bool Scene::reboard(const Player &p, const Terrain &t) {
     if (!seat.active())
         return false;
     const auto &hull = d.world.objects.at(seat.index);
-    if (!hull.visible || !d.stationary.count(hull.object) || !d.routes.landing.count(hull.object))
+    if (!hull.visible || !d.stationary.count(hull.object) || !d.routes.landing.count(hull.object) ||
+        (d.pickupCabin && reserved(seat.index, seat.feet)))
         return false;
     Vertex here{p.x, p.y, p.z};
     auto local = hull.local(here - hull.position);
