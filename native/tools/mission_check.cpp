@@ -33,7 +33,7 @@ size_t eventTable(const Bytes &b, const Mission &m) {
 std::string reason(const Mission &m, const EventRuntime &runtime, size_t index) {
     const Event &e = m.events[index];
     if (e.delay < 0 || e.interval < 0 || e.flags < 0 || e.flags > 2 ||
-        (e.flags == 1 && !e.interval) || (e.flags == 2 && (e.interval || !e.triggers.empty())))
+        (e.flags == 1 && !e.interval) || (e.flags == 2 && e.interval))
         return "invalid schedule, check flags, delay and repeat interval";
     for (const auto &t : e.triggers) {
         if (t[1] == 3 && !((t[0] == 1) && t[3] == int(index) && !e.flags)) {

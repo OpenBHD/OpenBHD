@@ -12,7 +12,7 @@ The reference is the 32-bit game with Team Sabre installed. Compare the default 
 | Native co-op automated completions by roster size | 12 of 81 | 14.8% |
 | Campaign Co-op start markers read | 109 of 109 | 100.0% |
 | Opening checkpoints exchanged between Linux x64 and Windows x64 under Wine | 28 of 28 | 100.0% |
-| BMS rules accepted | 2,737 of 3,197 | 85.6% |
+| BMS rules accepted | 2,740 of 3,197 | 85.7% |
 | WAC blocks enabled | 1,382 of 1,397 | 98.9% |
 | Campaign missions completed by the automated player | 4 of 27 | 14.8% |
 | Full campaign missions verified against retail from start to finish | 0 of 27 | 0.0% |
@@ -34,7 +34,7 @@ BMS coverage measures the share of nonempty event rules accepted at load time. A
 | BH08 | Radio Aidid | 100.0% | 0 | 0 | Compare ladder speed, tower damage and extraction timing with retail. |
 | BH10 | Russian Underground | 86.3% | 20 | 7 | Resolve the seven disabled script blocks and follow the door gun transfer. |
 | BH11 | Shattered Palace | 87.2% | 17 | 1 | Trace the first missing event dependency and confirm squad arrival times. |
-| BH13 | Diplomatic Immunity | 80.2% | 20 | 0 | Check the escort turn at tick 2538, the player death at 59 seconds and embassy pickups. |
+| BH13 | Diplomatic Immunity | 83.2% | 17 | 0 | Check the escort turn at tick 2538, the player death at 59 seconds and embassy pickups. |
 | BH14 | Shore Patrol | 83.0% | 28 | 0 | Compare the minefield directive, mortar impacts and follow-up triggers. |
 | BH15 | Irene | 80.4% | 19 | 0 | Compare the airfield orders and flashbang timing at the breach. |
 | BH16 | Lost Convoy | 87.8% | 16 | 1 | Record a complete convoy route with a disabled vehicle. |

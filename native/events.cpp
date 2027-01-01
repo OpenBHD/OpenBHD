@@ -315,7 +315,8 @@ EventRuntime::EventRuntime(const Mission &mission)
         bool schedule =
             event.delay >= 0 && ((event.flags == 0 && event.interval >= 0) ||
                                  (event.flags == 1 && event.interval > 0) ||
-                                 (event.flags == 2 && !event.interval && event.triggers.empty()));
+                                 (event.flags == 2 && !event.interval &&
+                                  (event.triggers.empty() || mission.profile == SimulationProfile::Current)));
         // MED stores OR on the left operand. Preserve the connectors
         // for playback but validate the predicate without the OR flag.
         Rule rule{event, i};
@@ -799,6 +800,13 @@ EventRuntime::EventRuntime(const Mission &mission)
                                [&](const Rule &r) { return !implemented[r.index]; });
     unsupported += size_t(rules.end() - keep);
     rules.erase(keep, rules.end());
+    // Evaluate launch conditions before the first simulation step can
+    // commit an ordinary delayed action. Keep file order within each set.
+    if (std::any_of(rules.begin(), rules.end(), [](const Rule &r) {
+            return r.event.flags == 2 && !r.event.triggers.empty();
+        }))
+        std::stable_partition(rules.begin(), rules.end(),
+                              [](const Rule &r) { return r.event.flags == 2; });
     ruleIndex.assign(triggered.size(), SIZE_MAX);
     for (size_t n = 0; n < rules.size(); ++n)
         ruleIndex[rules[n].index] = n;
@@ -990,8 +998,13 @@ void EventRuntime::step(double dt, const Player &player, const Movement *movemen
                 when = joinOr ? std::min(when, time) : std::max(when, time);
                 joinOr = nextOr;
             }
-            if (!std::isfinite(when))
+            // A startup rule samples its conditions once. A late change
+            // cannot arm it, but a matched rule keeps its own action delay.
+            if (!std::isfinite(when) || (e.flags == 2 && when > start)) {
+                if (e.flags == 2)
+                    rule.done = true;
                 continue;
+            }
             rule.pending = true;
             rule.due = when + e.delay * unit;
             if (observer)

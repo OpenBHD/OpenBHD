@@ -1064,3 +1064,24 @@ Linux x64 and Windows x64 under Wine both finished in 2,480 frames of 100 ms eac
 The BH13 script describes entering an area with `location`. The installed map defines area 2 but has no area 6. Entering area 2 sets V1. The missing area leaves the second test unresolved, so it cannot set V2 or authorize the later kill order. All five blocks parse. That count does not establish that all five can fire.
 
 The WAC suite checks the installed script at the centre of area 2. A separate fixture visits area 6 too early, then enters 2, 6 and 2 in sequence. It checks boundary points, malformed arguments and both branches of a negated missing location. Linux x64 and Windows x64 under Wine produced matching WAC reports for all 28 maps.
+
+## Startup event conditions
+
+Generate a modified training map outside the game directory. Copy its loose files into a disposable 1.4.0.20 installation. In Instant Action select Weapons Range South. Stand still and save around five seconds and again after fifteen seconds.
+
+```sh
+python3 -B native/probe_startup.py "$game" /tmp/bhd-startup
+python3 -B native/probe_startup.py "$copy/0spbhd_001.bmx" "$copy/0spbhd_002.bmx"
+```
+
+Event 9 changes variable 88 after ten seconds. Each row pairs a startup rule with an ordinary rule. The retail saves gave these latch values.
+
+| Condition | Events | Tick 555 | Tick 1169 |
+| --- | --- | --- | --- |
+| Variable equals one | 5 and 6 | 0 and 0 | 0 and 1 |
+| Variable equals zero | 7 and 8 | 1 and 1 | 1 and 1 |
+| Event 9 fired | 11 and 12 | 0 and 0 | 0 and 1 |
+
+The engine previously rejected flag 2 with any condition. It now samples the condition once before ordinary delayed actions can run. Ordering between simultaneous startup and ordinary writes remains provisional. The BH13 test supplies late waypoint arrivals and checks that events 80, 87 and 88 stay inactive. TS04 event 6 still references an absent group.
+
+Linux x64 and Windows x64 under Wine agreed on all 28 BMS and WAC reports. The training map isolates scheduling. It does not verify the full embassy mission.

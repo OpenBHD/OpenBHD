@@ -5,6 +5,39 @@
 #include <iostream>
 
 using namespace bhd;
+static void startupProbe() {
+    Mission m;
+    const int second = 4194304;
+    const Record mark{0, 35, 0, 1, 1, -1, -1, 0};
+    const Record changed{0, 4, 1, 88, 1, -1, -1, 0};
+    const Record initial{0, 4, 1, 88, 0, -1, -1, 0};
+    const Record after{0, 3, 0, 4, -1, -1, -1, 0};
+    m.events = {{{changed}, {mark}, 2}, {{changed}, {mark}},
+                {{initial}, {mark}, 2}, {{initial}, {mark}},
+                {{}, {{0, 5, 1, 88, 1, -1, -1, 0}}, 0, 0, 10 * second},
+                {{after}, {mark}, 2}, {{after}, {mark}},
+                {{initial}, {mark}, 2, 0, 12 * second},
+                {{initial}, {mark}, 2, second},
+                {{{0, 3, 0, 99, -1, -1, -1, 0}}, {mark}, 2}};
+    Player p(m.start);
+    EventRuntime e(m);
+    assert(e.unsupported == 2 && !e.implemented[8] && !e.implemented[9]);
+    e.step(0, p);
+    assert(!e.latched(0) && !e.latched(1) && e.triggered[2] && e.triggered[3]);
+    assert(!e.latched(5) && !e.latched(6) && e.latched(7) && !e.triggered[7]);
+    e.step(10, p);
+    e.step(2, p);
+    assert(!e.latched(0) && e.triggered[1] && e.triggered[4]);
+    assert(!e.latched(5) && e.triggered[6] && e.triggered[7]);
+    EventRuntime large(m);
+    large.step(12, p);
+    large.step(0, p); // Revisit ordinary listeners earlier in file order.
+    assert(large.triggered == e.triggered);
+    m.profile = SimulationProfile::Squad;
+    EventRuntime previous(m);
+    assert(!previous.implemented[0] && !previous.implemented[2]);
+}
+
 static void flagProbe() {
     // Same operands as the disposable BH00 probe. The OR connector
     // belongs to the left operand and bit 0 negates its predicate.
@@ -738,6 +771,7 @@ int main(int argc, char **argv) {
     campClearance();
     repeatFlags();
     mixedTriggers();
+    startupProbe();
     flagProbe();
     satchelZones();
     contacts();
@@ -796,6 +830,16 @@ int main(int argc, char **argv) {
             EventRuntime runtime(mission);
             Player player(mission.start);
             runtime.step(0, player);
+            if (code == "BH13") {
+                EventRuntime startup(mission);
+                startup.step(0, player);
+                // The route history becomes available after startup. Late
+                // arrivals cannot reactivate the three initial group checks.
+                EventRuntime::Movement arrived{mission.objects, [](size_t, int, int) { return true; }};
+                startup.step(1, player, &arrived);
+                for (int id : {80, 87, 88})
+                    assert(startup.implemented[id] && !startup.latched(id));
+            }
             if (code == "BH17") {
                 assert(runtime.triggered[0] && runtime.latched(72) && !runtime.triggered[72]);
                 runtime.step(.99, player);
