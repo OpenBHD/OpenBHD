@@ -281,6 +281,12 @@ Mission parse(const Bytes &d, const std::string &code, MapMode mode) {
                 ++totals[o.route];
         for (int route = 1; route < 125; ++route) {
             size_t row = end + route * 136, n = u32(d, row + 4);
+            // TS03 list 57 is explicitly one-way but contains no destinations.
+            // A missing directory, orphan markers or stale indices are different.
+            if (!n && !totals[route] && u32(d, row) == 1 &&
+                std::all_of(d.begin() + row + 8, d.begin() + row + 136,
+                            [](uint8_t byte) { return byte == 0; }))
+                m.emptyOneWay[route] = true;
             if (n < 2 || n > 32 || n != totals[route])
                 continue;
             std::array<Object *, 32> list{};

@@ -1167,3 +1167,11 @@ compare_events --map "$probe/spbhd_00.bms" --actor 9999 --actor 9995 \
 The numbered run compares a list of three zeros with a conventional list at velocity 20. The reverse run changes the first lane's table order while leaving its marker positions and IDs intact. Both lanes use velocity 30. The first jeep turns east before driving north. In the default run both lists contain only zeros and neither vehicle gets a speed order. The second vehicle is type 1239.
 
 Linux x64 and Windows x64 under Wine produced identical reports. These samples informed the steering and braking estimates. They measure isolated vehicles on flat ground. Recheck convoy spacing in Mogadishu Mile before applying those estimates to groups with several vehicles.
+
+### Vehicle dispatch to an empty list
+
+Use the same procedure with the `empty` variant. Two technicals from Jungle Raid group 57 start on path 65. After three seconds a group order selects path 57, a one-way list with no markers. A variable write follows in the same action list. A third event checks both the variable and the preceding event.
+
+Retail stopped both vehicles and continued the script. At tick 205 the third event was already set in native and still clear in retail. At 402, 661 and 983 all three latches matched. The largest horizontal error was 2.75 m rounded up. Both x64 builds reported the same values. See [issue 61](https://github.com/OpenBHD/OpenBHD/issues/61) for the timing discrepancy.
+
+The loader requires an explicit one-way flag, zero count, zero indices and no markers. The test suite also checks missing directory flags, stale indices, unsupported recipients, old save behavior and stops at 32, 62, 64 and 125 updates per second.

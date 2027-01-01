@@ -36,6 +36,8 @@ const std::vector<size_t> *RouteRuntime::targets(bool group, int id) const {
 RouteRuntime::RouteRuntime(const Mission &mission)
     : objects(mission.objects), legacyReplay(mission.slotRules()),
       currentRules(mission.profile == SimulationProfile::Current), activated(mission.events.size()) {
+    if (mission.vehiclePathRules())
+        emptyOneWay = mission.emptyOneWay;
     for (const auto &a : mission.areas)
         if (!areas.emplace(a[0], a).second)
             areas[a[0]] = {};
@@ -98,12 +100,19 @@ RouteRuntime::RouteRuntime(const Mission &mission)
     // shares a pace with its trucks, including the BH19 front and rear guards.
     if (mission.vehiclePathRules())
         for (const auto &entry : groups) {
-            if (entry.second.size() != 1)
-                continue;
-            auto index = entry.second.front();
-            const auto &o = objects[index];
-            auto &driver = drivers.at(index);
-            driver.parkedJeep = !o.route && !driver.convoy && (o.type == 1239 || o.type == 1276);
+            // TS03 group 57 contains two technicals with the same handling.
+            if (entry.second.size() > 1) {
+                if (entry.second.size() != 2)
+                    continue;
+                int a = objects[entry.second.front()].type, b = objects[entry.second.back()].type;
+                if (std::min(a, b) != 1239 || std::max(a, b) != 1274)
+                    continue;
+            }
+            for (auto index : entry.second) {
+                const auto &o = objects[index];
+                auto &driver = drivers.at(index);
+                driver.parkedJeep = !o.route && !driver.convoy && dispatchJeep(o.type);
+            }
         }
     auto ride = carriers.find(mission.code);
     if (ride != carriers.end())
@@ -155,7 +164,14 @@ RouteRuntime::RouteRuntime(const Mission &mission)
                 if (order.number != 0 && unnumberedStart(order.route))
                     continue;
                 auto it = points.find({order.route, order.number});
-                if (order.number >= 0 && (it == points.end() || it->second == objects.size()))
+                if (emptyPath(order.route) &&
+                    (!group || order.number != 0 ||
+                     !std::all_of(indices->begin(), indices->end(), [&](size_t index) {
+                         return dispatchJeep(objects[index].type);
+                     })))
+                    continue;
+                if (!emptyPath(order.route) && order.number >= 0 &&
+                    (it == points.end() || it->second == objects.size()))
                     continue;
             } else if (a[5] == -1 && a[4] >= 0) {
                 if ((a[1] == 11 || a[1] == 23) && !a[2])
@@ -366,18 +382,22 @@ void RouteRuntime::advance(size_t index, Driver &driver, double dt) {
         // sideways while the wheels are still turning.
         auto it = points.find({o.route, o.waypoint});
         if (it == points.end() || it->second >= objects.size()) {
-            if (jeep && driver.coast > 0 && driver.velocity > 0) {
-                // The axle crosses the final marker while braking.
+            // A dispatch to an empty list brakes from the current speed.
+            // The retail technicals travel another 13 m before stopping.
+            bool braking = emptyPath(o.route);
+            if (jeep && (braking || driver.coast > 0) && driver.velocity > 0) {
                 double before = driver.velocity;
-                driver.velocity = std::max(0., before - 8. * dt);
+                driver.velocity = std::max(0., before - (braking ? 3.8 : 8.) * dt);
                 double travel = (before + driver.velocity) * .5 * dt;
                 double heading = o.heading * .017453292519943295;
                 o.x += travel * std::sin(heading);
                 o.y += travel * std::cos(heading);
             }
-            driver.coast -= dt;
-            if (driver.coast <= 0)
-                driver.velocity = 0;
+            if (!braking) {
+                driver.coast -= dt;
+                if (driver.coast <= 0)
+                    driver.velocity = 0;
+            }
             return;
         }
         const auto &target = objects[it->second];

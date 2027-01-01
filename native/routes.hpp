@@ -47,6 +47,9 @@ class RouteRuntime {
     bool dispatched(size_t source) const { return confirmed.count(source) > 0; }
     size_t fired = 0, moving = 0, reached = 0;
 
+    bool emptyPath(int route) const {
+        return route > 0 && route < 125 && emptyOneWay[route];
+    }
     bool unnumberedStart(int route) const {
         auto it = points.find({route, 0});
         return currentRules && it != points.end() && it->second < objects.size() &&
@@ -75,6 +78,7 @@ class RouteRuntime {
 
   private:
     bool legacyReplay, currentRules;
+    std::array<bool, 125> emptyOneWay{};
     using Point = std::pair<int, int>;
     struct Driver {
         double patrol = 0, combat = 0, velocity = 0, coast = 0, approach = 1, roadScale = .88;

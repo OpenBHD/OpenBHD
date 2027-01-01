@@ -696,9 +696,12 @@ EventRuntime::EventRuntime(const Mission &mission)
                                                       initialCarrier(mission, o) < 0;
                                            });
                     }
-                    if (it == waypoints.end())
-                        return false;
-                    if (it->second != 1) {
+                    if (it == waypoints.end()) {
+                        if (!mission.vehiclePathRules() || a[1] != 1 || a[5] ||
+                            !mission.emptyOneWay[a[4]] || !targets.count({1, a[3]}))
+                            return false;
+                        vehicleOnly = true;
+                    } else if (it->second != 1) {
                         if (a[5] || vehicleMarkers[a[4]] < 3 || vehicleMarkers[a[4]] != it->second)
                             return false;
                         vehicleOnly = true;
@@ -739,6 +742,8 @@ EventRuntime::EventRuntime(const Mission &mission)
                     return false;
                 const auto &o = mission.objects[index];
                 bool vehicle = RouteRuntime::vehicle(o);
+                if (vehicleOnly && mission.emptyOneWay[a[4]] && !dispatchJeep(o.type))
+                    return false;
                 if ((footOnly && vehicle) || (vehicleOnly && !vehicle))
                     return false;
                 if (!vehicle) {

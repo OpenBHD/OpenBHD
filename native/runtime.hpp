@@ -12,6 +12,8 @@ using Record = std::array<int32_t, 8>;
 // Both editor items use fhum50.3di and its roof-mounted .50.
 inline bool armedHumvee(int type) { return type == 1276 || type == 1241; }
 
+inline bool dispatchJeep(int type) { return type == 1239 || type == 1274 || type == 1276; }
+
 struct Object {
     int type = 0, id = 0;
     double x = 0, y = 0, z = 0, heading = 0;
@@ -64,6 +66,7 @@ struct Mission {
     int saveLimit = 0;
     bool satchels = false;
     SimulationProfile profile = SimulationProfile::Current;
+    std::array<bool, 125> emptyOneWay{};
     bool legacyVehiclePaths = false;
     bool vehiclePathRules() const {
         return profile == SimulationProfile::Current && !legacyVehiclePaths;

@@ -169,7 +169,7 @@ inline Session restore(std::string_view payload, Journal &history, const std::fi
     };
     auto priorPaths = [&] {
         if (!map.vehiclePathRules() || std::none_of(map.objects.begin(), map.objects.end(), [](const Object &o) {
-                return o.vehiclePoint >= 0 || (!o.route && (o.type == 1239 || o.type == 1276));
+                return o.vehiclePoint >= 0 || (!o.route && dispatchJeep(o.type));
             }))
             return false;
         Mission prior = map;

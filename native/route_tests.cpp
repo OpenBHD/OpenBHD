@@ -104,6 +104,53 @@ void vehicleLists() {
     }
 }
 
+void emptyDispatch() {
+    Mission m;
+    m.objects = {{1239, 19, 0, 0, 0, 0, "G_Jeep", 57},
+                 {1274, 20, 56, 0, 0, 0, "G_Jeep", 57},
+                 {6005, 21, 0, 40, 0, 0, "", 0, 65}};
+    m.events = {{{}, {{0, 1, 0, 57, 65, 0, -1, 0}}},
+                {{}, {{0, 1, 0, 57, 57, 0, -1, 0}, {0, 5, 1, 1, 2, -1, -1, 0}}},
+                {{{0, 3, 0, 1, -1, -1, -1, 0}, {0, 4, 1, 1, 2, -1, -1, 0}},
+                 {{0, 35, 0, 1, 1, -1, -1, 0}}}};
+    m.events[1].delay = 3 * 64 * 65536;
+    assert(!EventRuntime(m).implemented[1]);
+    m.emptyOneWay[57] = true;
+    for (int hz : {32, 62, 64, 125}) {
+        EventRuntime events(m);
+        events.manageOrders();
+        RouteRuntime routes(m);
+        Patrol patrol(m);
+        Player p(m.start);
+        EventRuntime::Movement motion{routes.objects, [](size_t, int, int) { return false; }};
+        motion.issue = [&](const auto &batch) { return patrol.issue(routes, batch); };
+        auto advance = [&](int seconds) {
+            for (int i = 0; i < hz * seconds; ++i) {
+                events.step(1. / hz, p, &motion);
+                routes.step(1. / hz, p, events);
+            }
+        };
+        advance(2);
+        assert(events.triggered[0] && !events.triggered[1] && !events.triggered[2]);
+        advance(2);
+        assert(events.triggered[1] && events.triggered[2]);
+        assert(routes.objects[0].route == 57 && routes.objects[1].route == 57);
+        const auto y = routes.objects[0].y;
+        advance(4);
+        auto &a = routes.objects[0], &b = routes.objects[1];
+        assert(a.y > y && std::hypot(a.x, a.y - 31.94) < 3);
+        assert(std::hypot(b.x - 32.55, b.y - 21.18) < 4);
+        auto first = a.y, second = b.y;
+        advance(3);
+        assert(a.y == first && b.y == second && !routes.reached);
+    }
+    m.objects[1].type = 1216;
+    assert(!EventRuntime(m).implemented[1]);
+    m.objects[1].type = 1274;
+    m.legacyVehiclePaths = true;
+    assert(!EventRuntime(m).implemented[1]);
+}
+
 void circuit() {
     Mission m;
     m.objects = {{1286, 19, 0, 0, 0, 0, "G_Jeep", 3},
@@ -403,7 +450,7 @@ void retail(const std::filesystem::path &root) {
                 jungleBoat(mission);
                 for (int route : {52, 55, 65})
                     assert(r.unnumberedStart(route));
-                for (int index : {13, 21, 22})
+                for (int index : {13, 17, 21, 22})
                     assert(events.implemented.at(index));
             }
             if (code == "TS02") {
@@ -470,6 +517,7 @@ void retail(const std::filesystem::path &root) {
 int main(int argc, char **argv) {
     testOrders();
     vehicleLists();
+    emptyDispatch();
     highRateCarrier();
     circuit();
     verticalLeg();

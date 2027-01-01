@@ -71,6 +71,14 @@ def check(binary, folder, game):
 
     run(fixture())
     run(vehicle_path())
+    empty = vehicle_path()
+    offset = 616 + 5 * 176 + 57 * 136
+    struct.pack_into("<i", empty, len(empty) - 20, 57)
+    assert "BMS event 0" in run(empty, status=(1,))
+    struct.pack_into("<I", empty, offset, 1)
+    run(empty)
+    struct.pack_into("<I", empty, offset + 8, 3)
+    assert "BMS event 0" in run(empty, status=(1,))
     for broken in (vehicle_path((1, 1, 3)), vehicle_path((1, 2)), vehicle_path((0, 2, 3)),
                    vehicle_path((1, 2, 0xffffffff)), vehicle_path(flags=0),
                    vehicle_path(ids=(11, 11, 13)), vehicle_path(point=1), vehicle_path(point=-1)):
