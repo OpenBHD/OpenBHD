@@ -4,6 +4,50 @@
 #include <iostream>
 
 namespace bhd::qa {
+// Controlled visit to area 16. Let the original patrol and attachment
+// commands move soldier 41 from his starting position to the truck.
+inline void valiantGunner(const std::filesystem::path &root, const Mission &m, const Terrain &t) {
+    Session s;
+    s.begin(root, m, t, false);
+    s.player.x = 580;
+    s.player.y = -2360;
+    s.player.z = 35;
+    const auto &events = s.scene.missionEvents();
+    for (int i = 0; i < 50 && !events.triggered.at(88); ++i)
+        s.apply(t, s.input(Action::Frame, .1));
+    assert(events.triggered.at(87) && events.triggered.at(88));
+    s.apply(t, s.input(Action::Frame, .1));
+    const auto &objects = s.scene.positions();
+    auto actor = std::find_if(objects.begin(), objects.end(), [](const Object &o) { return o.id == 41; });
+    assert(actor != objects.end() && events.life.alive(actor->id));
+    assert(std::hypot(actor->x - 570.97, actor->y + 2421.15, actor->z - 35.615) < .02);
+
+    // Duplicate the patrol with a second arrival one metre behind the first.
+    // Its waypoint must latch, but the occupied gun cannot change hands.
+    Mission occupied = m;
+    auto second = m.objects.at(size_t(actor - objects.begin()));
+    second.id = 5900;
+    second.x -= 1;
+    occupied.objects.push_back(second);
+    auto route = m.events.at(87);
+    for (auto &action : route.actions)
+        action[3] = second.id;
+    occupied.events.push_back(route);
+    auto claim = m.events.at(88);
+    claim.triggers.front()[3] = claim.actions.front()[3] = second.id;
+    occupied.events.push_back(claim);
+    Session pair;
+    pair.begin(root, occupied, t, false);
+    pair.player.x = 580;
+    pair.player.y = -2360;
+    pair.player.z = 35;
+    for (int i = 0; i < 44; ++i)
+        pair.apply(t, pair.input(Action::Frame, .1));
+    const auto &contest = pair.scene.missionEvents();
+    assert(contest.triggered.at(88) && contest.latched(occupied.events.size() - 1));
+    assert(contest.life.alive(second.id) && !contest.triggered.back());
+}
+
 inline void valiantRescue(const std::filesystem::path &root, const Mission &m, const Terrain &t) {
     Session s;
     s.begin(root, m, t, false);

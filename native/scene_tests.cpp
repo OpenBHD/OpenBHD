@@ -963,8 +963,10 @@ int main(int argc, char **argv) {
             Rifle gun(test.primary);
             platformDemolition(platform, test, t, at, gun, [](auto &&...) {});
         }
-        if (code == "BH17")
+        if (code == "BH17") {
+            qa::valiantGunner(root, m, t);
             qa::valiantRescue(root, m, t);
+        }
         if (code == "BH18") {
             qa::lastStand(root, m, t);
             mortarOpening(root, m, t);

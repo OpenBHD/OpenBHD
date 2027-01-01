@@ -12,7 +12,7 @@ The reference is the 32-bit game with Team Sabre installed. Compare the default 
 | Native co-op automated completions by roster size | 15 of 81 | 18.5% |
 | Campaign Co-op start markers read | 109 of 109 | 100.0% |
 | Opening checkpoints exchanged between Linux x64 and Windows x64 under Wine | 28 of 28 | 100.0% |
-| BMS rules accepted | 2,829 of 3,197 | 88.5% |
+| BMS rules accepted | 2,830 of 3,197 | 88.5% |
 | WAC blocks enabled | 1,382 of 1,397 | 98.9% |
 | Campaign missions completed by the automated player | 5 of 27 | 18.5% |
 | Full campaign missions verified against retail from start to finish | 0 of 27 | 0.0% |
@@ -38,7 +38,7 @@ BMS coverage measures the share of nonempty event rules accepted at load time. A
 | BH14 | Shore Patrol | 83.0% | 28 | 0 | Compare the minefield directive, mortar impacts and follow-up triggers. |
 | BH15 | Irene | 80.4% | 19 | 0 | Compare the airfield orders and flashbang timing at the breach. |
 | BH16 | Lost Convoy | 90.8% | 12 | 1 | Record a complete convoy route with a disabled vehicle. |
-| BH17 | Valiant Soldiers | 89.8% | 13 | 0 | Reach the fourth pickup with combat, check squad survival and resolve the blocked win at event 119. |
+| BH17 | Valiant Soldiers | 90.6% | 12 | 0 | Reach the fourth pickup with combat, check squad survival and resolve the blocked win at event 119. |
 | BH18 | Last Stand | 99.4% | 1 | 0 | Compare the convoy arrival and delayed fifth objective with a full retail run. |
 | BH19 | Mogadishu Mile | 100.0% | 0 | 0 | Repeat the automated finish manually. Compare squad survival and scoring. |
 | BH20 | Aidid Takedown | 88.6% | 8 | 1 | Verify the truck exit, alley approach and final extraction orders. |

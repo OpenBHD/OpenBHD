@@ -1295,3 +1295,9 @@ The fourth pickup and extraction still use controlled zone visits in the group o
 Run the event suite against the combined 1.4.0.20 archives. In the BH17 fixture only the five squad loss events retain their original conditions, delay and actions. Controlled rosters and stage markers put each event at its casualty threshold. Only the matching stage may end the mission after two seconds. Invalid actors, positive cycles and invalid actions must still block dependent events.
 
 The full BH17 map still has unresolved triggers and orders. In particular, event 68 asks actor 4235 to reach point 12 on list 23, which ends at point 11. Do not infer a win from the isolated test. Linux and Windows x64 under Wine agreed on the event reports and the three rescue replay.
+
+## Valiant Soldiers truck gun
+
+In the combined 1.4.0.20 installation, event 87 sends soldier 41 to list 33. Event 88 orders him onto the gun after waypoint 1 beside pickup 3616. The scene test places the player inside area 16 and lets the soldier walk. The mount fired after 27 frames at 10 Hz. The next frame placed his feet at (570.97, -2421.15, 35.615). A second fixture duplicates the soldier a metre behind him and checks that the occupied seat stays unavailable.
+
+The emplacement test checks the installed gun controls, muzzle rotation, height and visibility. The full three-rescue replay remained at 10 health on tick 2,085 on Linux and Windows x64 under Wine. The activation distance is an estimate based on the marker and truck geometry.

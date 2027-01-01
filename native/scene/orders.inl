@@ -32,8 +32,14 @@ inline bool Scene::Data::issue(Player &p, const Terrain &t,
             const auto &o = routes.objects.at(c.index);
             if (!events.life.alive(o.id))
                 return false;
-            int nearest = emplacements.nearest(world, {o.x, o.y, o.z});
+            int nearest = emplacements.nearest(world, {o.x, o.y, o.z}, c.destination);
             if (nearest < 0 ||
+                (c.destination != SIZE_MAX &&
+                 (!events.life.alive(routes.objects[c.destination].id) ||
+                  std::any_of(gunners.begin(), gunners.end(), [&](auto seat) {
+                      return seat.second == size_t(nearest) && seat.first != c.index &&
+                             events.life.alive(routes.objects[seat.first].id);
+                  }))) ||
                 !occupied.insert(routes.objects[world.objects[nearest].object].id).second)
                 return false;
             assigned.emplace(c.index, size_t(nearest));

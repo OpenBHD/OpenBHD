@@ -521,24 +521,41 @@ EventRuntime::EventRuntime(const Mission &mission)
                 return true;
             if (a[0] || a[6] != -1 || a[7] || a[3] <= 0)
                 return false;
-            // Attach to the nearest emplaced weapon. Only the VBL and
-            // MH-53 sockets have a native gunner implementation so far.
+            // Attach to an emplaced weapon at spawn or after a waypoint visit.
             if (a[1] == 37 && !a[2] && a[4] == -1 && a[5] == -1) {
                 auto it = targets.find({2, a[3]});
                 if (it == targets.end() || it->second.size() != 1 || !life.known(a[3]))
                     return false;
                 auto [index, id] = it->second.front();
                 const auto &gunner = mission.objects[index];
-                if (index < mission.actorStart || actorModel(gunner.type).empty() ||
-                    std::none_of(
-                        mission.objects.begin(), mission.objects.end(),
-                        [&](const auto &obj) {
-                            return (obj.type == 6207 || obj.type == 6284) &&
-                                   std::hypot(obj.x - gunner.x, obj.y - gunner.y,
-                                              obj.z - gunner.z) < 4.;
-                        }))
+                if (index < mission.actorStart || actorModel(gunner.type).empty())
                     return false;
                 Command c{index, id, false};
+                // BH17 sends the gunner to a marker beside the cab. His
+                // starting position is across the street from the pickup.
+                if (mission.profile == SimulationProfile::Current && tests.size() == 1 &&
+                    tests.front() == Record{0, 2, 7, id, tests.front()[4], tests.front()[5], -1, 0}) {
+                    const auto &test = tests.front();
+                    for (const auto &marker : mission.objects) {
+                        if (marker.type != 6005 || marker.route != test[4] || marker.waypoint != test[5])
+                            continue;
+                        for (size_t j = 0; j < mission.objects.size(); ++j) {
+                            const auto &v = mission.objects[j];
+                            if (v.type != 1255 || std::hypot(v.x - marker.x, v.y - marker.y,
+                                                            v.z - marker.z) >= 3.)
+                                continue;
+                            if (c.destination != SIZE_MAX || !life.known(v.id))
+                                return false;
+                            c.destination = j;
+                        }
+                    }
+                }
+                if (c.destination == SIZE_MAX &&
+                    std::none_of(mission.objects.begin(), mission.objects.end(), [&](const auto &obj) {
+                        return (obj.type == 6207 || obj.type == 6284) &&
+                               std::hypot(obj.x - gunner.x, obj.y - gunner.y, obj.z - gunner.z) < 4.;
+                    }))
+                    return false;
                 c.emplace = true;
                 rule.commands.push_back(c);
                 rule.previewVehicleOnly = false;
