@@ -919,6 +919,7 @@ int main(int argc, char **argv) {
             campTransfer(insertion, t, rider, [](auto &&...) {});
         }
         if (code == "TS01") {
+            qa::harborGround(root, m, t);
             qa::harborCrossing(root, m, t);
             qa::harborCrossing(root, m, t, true);
             qa::harborPickup(root, m, t);

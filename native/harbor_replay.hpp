@@ -6,6 +6,36 @@
 #include <iostream>
 
 namespace bhd::qa {
+// Compare simulated feet and rendered bodies with the same terrain.
+// The historical profile must retain authored heights for old journals.
+inline void harborGround(const std::filesystem::path &root, Mission m, const Terrain &t) {
+    for (auto profile : {SimulationProfile::Current, SimulationProfile::Squad}) {
+        m.profile = profile;
+        Scene scene;
+        scene.load(root, m, t);
+        int buried = 0, elevated = 0;
+        for (const auto &v : scene.world()->objects) {
+            if (size_t(v.object) < m.actorStart)
+                continue;
+            const auto &o = m.objects.at(v.object);
+            if (o.team != 2 || o.route || (o.group != 11 && o.group != 12 && o.group != 14))
+                continue;
+            double floor = t.height(o.x, o.y);
+            if (o.z < floor - .03)
+                ++buried;
+            else if (o.z > floor + 2.)
+                ++elevated;
+            else
+                continue;
+            double expected = profile == SimulationProfile::Current ? std::max(floor, o.z) : o.z;
+            assert(std::abs(scene.positions().at(v.object).z - expected) < .001);
+            assert(std::abs(v.position.z - expected) < .001);
+        }
+        assert(buried == 20 && elevated >= 4);
+    }
+    std::cout << "TS01 ground defenders and elevated guards passed\n";
+}
+
 // Original TS01 placement, combat and script. Use the passenger control
 // after touchdown, walk clear of the cabin and wait for the transfer.
 inline void harborInsertion(const std::filesystem::path &root, const Mission &m, const Terrain &t,

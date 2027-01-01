@@ -114,6 +114,13 @@ inline Scene::Data::Data(const std::filesystem::path &root, const Mission &m, co
             continue;
         auto &o = routes.objects[actor.object];
         double floor = terrain.height(o.x, o.y);
+        // In TS01 the ground patrols at Foxtrot and the village have
+        // marker heights up to 2.49 m below the rendered terrain.
+        if (harborCrossing && o.team == 2 && o.route == 0 && o.z < floor &&
+            floor >= terrain.water && initialCarrier(m, o) < 0) {
+            actor.position.z = o.z = floor;
+            continue;
+        }
         if (o.z <= floor + .03 || o.z > floor + 1.6 || floor < terrain.water ||
             initialCarrier(m, o) >= 0)
             continue;

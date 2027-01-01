@@ -961,3 +961,9 @@ Run the scene suite with the combined 1.4.0.20 installation. The first crossing 
 Thirty seconds after boarding, check objective one, event 27 and all three living passengers. The timeout may fire, but none of the three kill actions may run. This test ends during the river passage.
 
 The second run moves enemies north of the pickup approach out of range to isolate the landing. Keep the player aboard. Event 28 should send all three soldiers over the stern into the water. At the end of route 19 they should be on the bank near (-892, -381). This controlled run does not count toward campaign completion. The timing and placement of the deck crossing still need a retail comparison.
+
+## TS01 ground placement
+
+Compare a retail 1.4.0.20 save at tick 981 with the native scene. Inspect the stationary defenders in groups 11, 12 and 14. Twenty markers put the feet more than three centimetres below the terrain. The corresponding retail actor origins were between 0.848 and 1.037 metres above that terrain. Actor 3 at Foxtrot had native feet at 35.237 metres, a terrain height of 37.726 and a retail origin at 38.722.
+
+The scene test checks both body geometry and simulation positions. Keep the four raised guards at their authored heights and preserve the old placement for the Squad checkpoint profile. In a live replay clear group 12 with the G3 and check event 12 and objective three. This comparison does not establish the exact retail posture or foot offset.
