@@ -5,6 +5,7 @@
 #include "raster.hpp"
 #include "scene.hpp"
 #include "mile_replay.hpp"
+#include "radio_tests.hpp"
 #include "platform_replay.hpp"
 #include "transport_replay.hpp"
 #include "weapon.hpp"
@@ -902,6 +903,7 @@ int main(int argc, char **argv) {
         if (code == "BH00" || code == "BH08")
             powerCut(root, m, t);
         if (code == "BH08") {
+            qa::radioDemolition(root, m, t);
             squadClearance(root, m, t);
             proneRoll(root, m, t);
             rollAgainstWall(root, m, t);

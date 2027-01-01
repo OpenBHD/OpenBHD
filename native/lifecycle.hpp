@@ -4,6 +4,12 @@
 #include <set>
 
 namespace bhd {
+// The radio mast, mortar and launcher require explosive damage.
+// Keep them distinct from the generator and small radio sets.
+inline bool demolitionTarget(int type) {
+    return type == 1615 || type == 1868 || type == 6325;
+}
+
 // Attribute bits checked with one-hot bmsi_attributes in MED 2.06b,
 // item properties and the corresponding v17 binary export. Blind does
 // not mean hidden. A unit removed by Vaporize has no known death result.
@@ -37,7 +43,7 @@ class Lifecycle {
                 u.structureHealth = armedHumvee(o.type) ? 100 : 200;
             else if (o.type == 1239 || o.type == 1631 || o.type == 1632)
                 u.structureHealth = o.type == 1239 ? 100 : 50;
-            else if (u.gunship || o.type == 1048 || o.type == 1868 || o.type == 6325)
+            else if (u.gunship || o.type == 1048 || demolitionTarget(o.type))
                 u.structureHealth = 100;
             u.alert = o.alert == 0   ? Alert::Green
                       : o.alert == 1 ? Alert::Yellow

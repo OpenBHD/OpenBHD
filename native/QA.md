@@ -900,3 +900,13 @@ mean absolute channel error was 0.071 on BH06. Classic frame pairs matched
 the earlier engine deeafb6 and renderer 7c319ff byte for byte on BH00 and
 TS10. These checks use stationary opening views without HUD or presentation
 filter. They do not measure sustained frame rate or retail accuracy.
+
+## Radio Aidid rooftop demolition
+
+Run `sh native/test.sh "$game"` with Black Hawk Down 1.4.0.20 and Team Sabre installed. The BH08 fixture in `radio_tests.hpp` moves the player between floors. It leaves enemy sight enabled and uses the mission's own targets and event chain. It does not count as a playthrough.
+
+Before the fix, the generator and radio equipment credited objectives two and three. Event 120 detected a charge near the mast. Detonation left SSN 618 alive because type 1615 had no structural health. Objective four remained open.
+
+The test fires at the mast and then places a charge facing west from (488, -1716.46, 54.65). Planting alone must leave the mast alive. A close explosion destroys it, removes the mesh and fires event 123. Events 132 and 136 follow after the delay with the player back in area 21. A charge on the ground floor and a separate run with the protection flag set on the mast must both leave the objective open.
+
+All three cases passed on Linux x64 and Windows x64 under Wine. The mast uses the existing blast falloff and line of sight check. Its 100 health and resistance to rifle fire are provisional. The [mission walkthrough](https://portforward.com/games/walkthroughs/Delta-Force-Black-Hawk-Down/Mission-6-Radio-Aidid.htm) describes rooftop demolition. A retail damage comparison is still needed.
