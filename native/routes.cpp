@@ -96,6 +96,10 @@ RouteRuntime::RouteRuntime(const Mission &mission)
             // and BH13. Explicit mission orders, including a stop, take precedence.
             if (o.type == 1269 || o.type == 1236)
                 driver.patrol = 110;
+            // Kharq dispatches both rope teams without a speed order. Use
+            // the Black Hawk cruise estimate until an explicit order arrives.
+            if (currentRules && mission.code == "TS06" && o.type == 1289 && !o.route)
+                driver.patrol = 70;
         }
     }
     // The test lanes dispatch one parked jeep per group. A mixed convoy

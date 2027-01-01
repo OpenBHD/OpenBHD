@@ -184,8 +184,7 @@ inline void kharqLanding(const std::filesystem::path &root, const Mission &m, co
     dispatched(4, 31, 3);
     assert(unit(2050).route == 61);
     auto approach = [&](double x, double y, double radius, int limit) {
-        while (limit-- > 0 && std::hypot(x - p.x, y - p.y) > radius) {
-            assert(!run.ended());
+        while (limit-- > 0 && !run.ended() && std::hypot(x - p.x, y - p.y) > radius) {
             advance(x, y);
         }
     };
@@ -263,6 +262,26 @@ inline void kharqLanding(const std::filesystem::path &root, const Mission &m, co
     approach(215, -130, 2, 75);
     detonate(832, p.x, p.y);
     assert(events.triggered[78] && events.completed[1] && scene.charges() == 1);
+    // Cover the two landing zones, then swing east around the wall
+    // that blocks a direct approach to the last defender.
+    approach(174, -155, 2, 185);
+    approach(182, -176, 2, 125);
+    approach(232, -172, 2, 194);
+    approach(181, -157, 2, 60);
+    approach(223, -161, 2, 140);
+    approach(249, -166, 2, 190);
+    approach(286, -190, 2, 150);
+    approach(290, -239, 2, 175);
+    approach(306, -226, 2, 65);
+    approach(306, -250, 2, 80);
+    for (int i = 82; i <= 107; ++i)
+        assert(events.triggered[i]);
+    for (int i : {113, 114, 129, 131})
+        assert(events.triggered[i]);
+    while (!run.ended() && steps < 4400)
+        advance(215, -160);
+    assert(p.alive && events.triggered[132] && events.result == EventRuntime::Result::BlueWin);
+    assert(events.completed[0] && events.completed[1] && events.completed[2]);
     std::cout << "TS06 inland steps " << steps << " health " << p.health
               << " ammo " << run.rifle.ammoText() << '\n';
 }

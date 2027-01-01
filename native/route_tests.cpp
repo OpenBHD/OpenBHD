@@ -446,6 +446,37 @@ void riverLanding(const Mission &mission) {
     sample(5592, 540.754, -307.095, 0);
 }
 
+void reliefFlight(Mission m) {
+    RouteRuntime routes(m);
+    EventRuntime events(m);
+    Player p(m.start);
+    int dispatched = 0;
+    for (size_t i = 0; i < m.objects.size(); ++i) {
+        const auto &o = m.objects[i];
+        if (o.id != 775 && o.id != 852)
+            continue;
+        assert(o.type == 1289 && !o.route);
+        routes.step(.1, p, events);
+        const auto &aircraft = routes.objects[i];
+        assert(aircraft.x == o.x && aircraft.y == o.y);
+        EventRuntime::Command dispatch{i, o.id, true, o.id == 775 ? 18 : 22, 0};
+        routes.command(dispatch);
+        routes.step(2, p, events);
+        assert(std::hypot(aircraft.x - o.x, aircraft.y - o.y) > 1);
+        routes.command({i, o.id, true, 0, -1, 0});
+        routes.command(dispatch);
+        const auto stopped = aircraft;
+        routes.step(1, p, events);
+        assert(routes.speed(i) == 0 && aircraft.x == stopped.x && aircraft.y == stopped.y);
+        m.profile = SimulationProfile::Patrol;
+        RouteRuntime legacy(m);
+        legacy.command(dispatch);
+        assert(legacy.speed(i) == 0);
+        ++dispatched;
+    }
+    assert(dispatched == 2);
+}
+
 void patrolBoats(Mission m) {
     EventRuntime events(m);
     RouteRuntime routes(m);
@@ -542,6 +573,7 @@ void retail(const std::filesystem::path &root) {
             riverLanding(mission);
         } else if (code == "TS06") {
             patrolBoats(mission);
+            reliefFlight(mission);
         } else if (code == "TS01" || code == "TS02" || code == "TS03") {
             assert(r.carrier >= 0);
             auto &o = r.objects[r.carrier];

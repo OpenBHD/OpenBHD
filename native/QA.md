@@ -162,7 +162,9 @@ The replay switches to 10 Hz and heads south of the ridge, stopping to fire and 
 
 The player passes supply box 844 on the way to area 13. The loss of gunner 2051 triggers event 61 and destroys the jeep. At inland step 1,310 event 62 confirms the player is inside the area and groups 14, 15 and 39 are clear. Objective one stays pending until event 63 fires 600 steps later.
 
-The player enters the first anti-aircraft emplacement from the north and the other two from the south. Two satchels destroy guns 834 and 833. The player collects supplies at 1794 before destroying gun 832. Linux and Windows x64 under Wine both reached event 78 at inland step 2,953 with 64 health, 235 rounds and one charge. The helicopter insertion that follows remains unverified.
+The player enters the first anti-aircraft emplacement from the north and the other two from the south. Two satchels destroy guns 834 and 833. The player collects supplies at 1794 before destroying gun 832. Linux and Windows x64 under Wine both reached event 78 at inland step 2,953 with 64 health, 235 rounds and one charge. The next order sends two Black Hawks to the island without specifying a cruise speed. The current simulation uses the existing estimate of 70 until a speed order arrives. Retail flight timing still needs measurement.
+
+Both aircraft must stop over their landing zones. Events 86 through 105 cover ten rope descents and releases. The test checks both departures, both technicals and the final area clearance. The Linux and Windows x64 solo replays reached event 132 at inland step 3,934 with 64 health and 140 rounds.
 
 The Breath gauge drains in about 45 seconds based on short retail clips. The five second recovery and ten health lost per second after depletion are estimates. The aircraft speed, stopping distance, hover clearance and boarding reach are approximate. Emplaced gun assignment covers nearby VBL and MH-53 sockets only.
 
