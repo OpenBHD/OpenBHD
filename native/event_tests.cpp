@@ -5,6 +5,71 @@
 #include <iostream>
 
 using namespace bhd;
+static void startupClock() {
+    const Record mark{0, 35, 0, 1, 1, -1, -1, 0};
+    for (auto [count, width] : {std::pair{53, 15}, {60, 16}, {181, 47}}) {
+        Mission m;
+        m.batchedStartup = true;
+        m.events.resize(count);
+        for (auto &e : m.events) {
+            e.actions.push_back(mark);
+            e.delay = 64 * 65536;
+        }
+        EventRuntime runtime(m);
+        Player p(m.start);
+        runtime.step(79. / 62, p);
+        assert(!runtime.fired && runtime.latched(0));
+        for (int i = 1; i <= 4; ++i) {
+            runtime.step((i == 1 ? 1 : 16) / 62., p);
+            for (int j = 0; j < count; ++j)
+                assert(runtime.triggered[j] == (j < i * width));
+        }
+        m.batchedStartup = false;
+        EventRuntime legacy(m);
+        legacy.step(1., p);
+        assert(legacy.fired == size_t(count));
+    }
+    for (int spacing : {11, 16}) {
+        Mission m;
+        m.batchedStartup = true;
+        m.events.resize(1);
+        for (int i = 1; i <= 60; ++i) {
+            int source = int(m.events.size());
+            m.events.push_back({{}, {{0, 5, 1, i, 2, -1, -1, 0}}, 0, 0, i * spacing * 65536});
+            m.events.push_back({{{0, 3, 0, source, -1, -1, -1, 0}}, {mark}});
+            m.events.push_back({{{0, 4, 1, i, 2, -1, -1, 0}}, {mark}});
+        }
+        for (int hz : {32, 62, 64, 125}) {
+            EventRuntime runtime(m);
+            Player p(m.start);
+            double elapsed = 0;
+            auto snapshot = [&](int tick, int pairs) {
+                double at = tick / 62.;
+                while (elapsed < at) {
+                    double dt = std::min(at - elapsed, 1. / hz);
+                    runtime.step(dt, p);
+                    elapsed += dt;
+                }
+                for (int i = 1; i <= 60; ++i) {
+                    assert(runtime.latched(i * 3 - 2));
+                    assert(runtime.triggered[i * 3 - 1] == (i <= pairs));
+                    assert(runtime.triggered[i * 3] == (i <= pairs));
+                }
+            };
+            if (spacing == 16) {
+                snapshot(191, 8);
+                snapshot(388, 20);
+                snapshot(648, 36);
+                snapshot(1327, 60);
+            } else {
+                snapshot(221, 15);
+                snapshot(471, 34);
+                snapshot(1246, 60);
+            }
+        }
+    }
+}
+
 static void manualPickup() {
     Mission m;
     m.objects = {{2181, 925, 0, 0, 0, 0, "", 18}, {2181, 926, 5, 0, 0, 0, "", 19}};
@@ -846,6 +911,7 @@ int main(int argc, char **argv) {
     repeatFlags();
     mixedTriggers();
     manualPickup();
+    startupClock();
     startupProbe();
     flagProbe();
     satchelZones();

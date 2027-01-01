@@ -11,7 +11,7 @@
 namespace bhd {
 namespace {
 // The common delay increment in BMS v17 is 64 fixed-point ticks.
-// This timing model is an approximation until compared to retail playback.
+// Repeating intervals still use continuous time. Startup delays use the BMS table.
 constexpr double unit = 1.0 / (64 * 65536);
 
 // sample.mis events 0, 5-6 and 10-12 identify visibility, win/loss
@@ -287,6 +287,12 @@ bool EventRuntime::matches(const Record &t, const Player &player, const Movement
 EventRuntime::EventRuntime(const Mission &mission)
     : life(mission), triggered(mission.events.size()), implemented(mission.events.size()),
       ordered(mission.events.size()), areas(mission.areas), firstTrigger(mission.events.size()) {
+    if (mission.batchedStartup && mission.profile == SimulationProfile::Current) {
+        batchSize = mission.batchSize();
+        startupTimers.resize(mission.events.size());
+        for (size_t i = 0; i < mission.events.size(); ++i)
+            startupTimers[i] = mission.startupTimer(i);
+    }
     groupOf[10000] = 1;
     std::map<int, size_t> portals;
     std::set<int> objectIds;
@@ -376,6 +382,7 @@ EventRuntime::EventRuntime(const Mission &mission)
         // MED stores OR on the left operand. Preserve the connectors
         // for playback but validate the predicate without the OR flag.
         Rule rule{event, i};
+        rule.delay = mission.eventDelay(i);
         // TS02 event 12 names groups 10, 9 and 11. The last group has
         // no members. Retail accepts the clearance after both populated
         // groups die. Never drop a lone test, an OR, a negative test or
@@ -1067,7 +1074,24 @@ void EventRuntime::step(double dt, const Player &player, const Movement *movemen
                 const bool nextOr = (t[0] & 2) != 0;
                 t[0] &= 1;
                 double time = start;
-                const bool pass = matches(t, player, movement);
+                bool pass = matches(t, player, movement);
+                // A later batch cannot see a countdown's effect until it is
+                // scanned. Event and variable watches share this boundary.
+                if (pass && batchSize && !t[0] && (t[1] == 3 || t[1] == 4)) {
+                    size_t source = SIZE_MAX;
+                    if (t[1] == 3)
+                        source = t[3];
+                    else if (auto it = startupWrites.find(t[3]); it != startupWrites.end())
+                        source = it->second;
+                    if (source < startupTimers.size() && startupTimers[source]) {
+                        size_t from = source / batchSize, to = rule.index / batchSize;
+                        size_t scans = (to + 4 - from) % 4;
+                        if (to == from && rule.index < source)
+                            scans = 4;
+                        time = std::max(time, firstTrigger[source] + scans * 16. / 62.);
+                        pass = time <= elapsed + dt + 1e-9;
+                    }
+                }
                 if (observer)
                     observer->predicate(rule.index, predicateIndex++, pass);
                 if (!pass)
@@ -1075,7 +1099,7 @@ void EventRuntime::step(double dt, const Player &player, const Movement *movemen
                 else if (t[1] == 7 && t[2] == 36 && !t[0])
                     time = std::max(start, elapsed + dt - awolSeconds + t[3]);
                 else if (t[1] == 3 && !t[0])
-                    time = std::max(start, firstTrigger[t[3]]);
+                    time = std::max(time, firstTrigger[t[3]]);
                 when = joinOr ? std::min(when, time) : std::max(when, time);
                 joinOr = nextOr;
             }
@@ -1087,7 +1111,7 @@ void EventRuntime::step(double dt, const Player &player, const Movement *movemen
                 continue;
             }
             rule.pending = true;
-            rule.due = when + e.delay * unit;
+            rule.due = when + rule.delay;
             if (observer)
                 observer->pending(rule.index, rule.due);
         }
@@ -1109,8 +1133,15 @@ void EventRuntime::step(double dt, const Player &player, const Movement *movemen
                        !movement->dispatched || !movement->dispatched(rule.index))
                 continue;
         }
-        for (const auto &a : e.actions)
+        for (const auto &a : e.actions) {
             apply(a);
+            if (batchSize && a[1] == 5) {
+                if (startupTimers[rule.index])
+                    startupWrites[a[3]] = rule.index;
+                else
+                    startupWrites.erase(a[3]);
+            }
+        }
         if (!triggered[rule.index])
             firstTrigger[rule.index] =
                 !rule.commands.empty() ? std::max(elapsed, rule.due) : rule.due;

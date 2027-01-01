@@ -153,6 +153,7 @@ Mission parse(const Bytes &d, const std::string &code, MapMode mode) {
     Mission m;
     m.code = code;
     m.title = field(d, 4, 32);
+    m.batchedStartup = true;
     m.saveLimit = std::min(9, int(d[555]));
     m.terrain = field(d, 68, 16);
     // BMS v17. Toggling this bit alone moves the compass north marker

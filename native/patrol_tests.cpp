@@ -136,7 +136,8 @@ void crossing(Mission m) {
     Player player(m.start);
     EventRuntime::Movement motion{routes.objects, [](size_t, int, int) { return false; }};
     motion.issue = [&](const auto &batch) { return patrol.issue(routes, batch); };
-    events.step(1.99, player, &motion);
+    const double departure = 144. / 62;
+    events.step(departure - .01, player, &motion);
     assert(events.latched(1) && !events.triggered[1]);
     events.step(.01, player, &motion);
     assert(events.triggered[1] && events.visible[0]);
@@ -156,7 +157,7 @@ void crossing(Mission m) {
     }
     assert(members == 2);
     // Isolate path following from terrain, combat and subsequent orders.
-    patrol.step(1900. / 62 - 2., routes.objects, player, events, freeToMove, level);
+    patrol.step(1900. / 62 - departure, routes.objects, player, events, freeToMove, level);
     for (const auto &o : routes.objects)
         if (o.id == 1429)
             assert(std::hypot(o.x - 486.7, o.y + 372.1) < 1.);

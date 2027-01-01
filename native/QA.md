@@ -1175,3 +1175,28 @@ Use the same procedure with the `empty` variant. Two technicals from Jungle Raid
 Retail stopped both vehicles and continued the script. At tick 205 the third event was already set in native and still clear in retail. At 402, 661 and 983 all three latches matched. The largest horizontal error was 2.75 m rounded up. Both x64 builds reported the same values. See [issue 61](https://github.com/OpenBHD/OpenBHD/issues/61) for the timing discrepancy.
 
 The loader requires an explicit one-way flag, zero count, zero indices and no markers. The test suite also checks missing directory flags, stale indices, unsupported recipients, old save behavior and stops at 32, 62, 64 and 125 updates per second.
+
+### Startup timer batches
+
+Use a clean disposable Team Sabre 1.4.0.20 copy for each run. Generate a Weapons Range South replacement, start it from Instant Action, stay still and save several times in the first 15 seconds. Use the same spacing value for generation and inspection.
+
+```sh
+python3 -B native/probe_clock.py "$game" --spacing 16 --write "$probe"
+cp "$probe"/spbhd_00.* "$copy/"
+python3 -B native/probe_clock.py "$game" "$copy"/0spbhd_00?.bmx --spacing 16
+compare_events --map "$probe/spbhd_00.bms" "$game" "$copy"/0spbhd_00?.bmx
+```
+
+Each timer writes a variable. One event watches the timer and another watches the value. The table shows how many pairs fired in retail. Each native replay matched every nonempty event flag at these saves.
+
+| Spacing in timer units | Save ticks | Pairs fired |
+| --- | --- | --- |
+| 16 | 191, 388, 648, 1327 | 8, 20, 36, 60 |
+| 11 | 221, 471, 1246 | 15, 34, 60 |
+| 23 | 370, 564, 758 | 13, 19, 19 |
+
+Spacing 23 uses 57 rows and was recorded after the timing model was chosen. The other two maps include the blank opening row. The empty-list probe above now matches all three flags at tick 205 as well as the later saves.
+
+For the countdown alone, replace the spacing option with `--timers 181`, `--timers 53` or `--timers 60`. Each row has the same long delay. The low 16 bits of its live delay record count down in steps of 64. At ticks 408, 614 and 820 the 181-row save had advanced the first 47, 94 and 141 rows by an extra step. The smaller tables advanced in groups of 15 and 16.
+
+The native model scans one batch every 16 ticks and includes empty rows when computing batch size. It applies to unconditional, nonrepeating startup delays in compiled missions. Conditional delays, repeat intervals and exact scan boundaries still need separate measurements. For Bandit's Crossing, retest the delayed departure at tick 144, the soldier at tick 1900 and the truck at tick 5592. Keep the earlier clock available for checkpoint replay.

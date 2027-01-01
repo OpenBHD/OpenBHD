@@ -68,6 +68,22 @@ struct Mission {
     SimulationProfile profile = SimulationProfile::Current;
     std::array<bool, 125> emptyOneWay{};
     bool legacyVehiclePaths = false;
+    bool batchedStartup = false;
+    // BMS v17 advances startup countdowns in four batches. Include blank
+    // records when finding a row's slot. See probe_clock.py.
+    size_t batchSize() const { return (events.size() + 3) / 4 + 1; }
+    bool startupTimer(size_t index) const {
+        const auto &e = events[index];
+        return batchedStartup && profile == SimulationProfile::Current && e.triggers.empty() &&
+               e.delay > 0 && !(e.delay & 65535) && !e.flags && !e.interval;
+    }
+    double eventDelay(size_t index) const {
+        const auto &e = events[index];
+        if (!startupTimer(index))
+            return e.delay / (64. * 65536);
+        unsigned cycles = ((unsigned(e.delay) >> 16) + 63) / 64;
+        return (cycles * 64 + (index / batchSize() + 1) * 16) / 62.;
+    }
     bool vehiclePathRules() const {
         return profile == SimulationProfile::Current && !legacyVehiclePaths;
     }

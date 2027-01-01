@@ -19,6 +19,8 @@ void previousMovement(const fs::path &root, const Mission &map, const Terrain &t
                       SimulationProfile expectedProfile) {
     auto prior = map;
     prior.profile = expectedProfile;
+    if (expectedProfile == SimulationProfile::Current)
+        prior.batchedStartup = false;
     Session original;
     original.begin(root, prior, terrain, false);
     cp::Journal journal;
@@ -237,6 +239,7 @@ int main(int argc, char **argv) {
             previousMovement(root, m, terrain, SimulationProfile::Slots);
         }
         if (code == "BH02" && !exchange) {
+            previousMovement(root, m, terrain, SimulationProfile::Current);
             previousMovement(root, m, terrain, SimulationProfile::Campaign);
             crossing(root, m, terrain);
         }

@@ -488,7 +488,7 @@ class Patrol {
             auto &e = m.events[i];
             if (e.delay < 0 || e.interval || (e.flags && !(e.flags == 2 && e.triggers.empty())))
                 continue;
-            Rule rule{i, e.delay / (64. * 65536), e.triggers, {}};
+            Rule rule{i, m.eventDelay(i), e.triggers, {}};
             for (auto &a : e.actions) {
                 if (a[0] || a[6] != -1 || a[7])
                     continue;

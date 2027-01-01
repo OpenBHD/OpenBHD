@@ -133,7 +133,7 @@ RouteRuntime::RouteRuntime(const Mission &mission)
             continue;
         Rule rule;
         rule.source = source;
-        rule.delay = event.delay / (64.0 * 65536);
+        rule.delay = mission.eventDelay(source);
         rule.conditions = event.triggers;
         // BH10 couples a takeoff order with releasing the insertion team.
         // The passenger can cross the rooftop trigger inside the cabin.

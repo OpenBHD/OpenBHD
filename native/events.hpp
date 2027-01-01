@@ -100,7 +100,7 @@ class EventRuntime {
         std::vector<Command> commands{};
         bool previewVehicleOnly = true;
         bool hasOr = false, done = false, pending = false;
-        double due = 0, eligible = 0;
+        double due = 0, eligible = 0, delay = 0;
     };
     struct Encounter {
         Contact kind;
@@ -114,6 +114,9 @@ class EventRuntime {
     std::vector<Rule> rules;
     std::vector<size_t> ruleIndex;
     std::vector<double> firstTrigger;
+    std::map<int, size_t> startupWrites;
+    std::vector<bool> startupTimers;
+    size_t batchSize = 0;
     double elapsed = 0;
     bool hasBoundary = false;
     const Record *area(int id) const;
