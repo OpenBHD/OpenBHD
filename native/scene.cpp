@@ -100,6 +100,7 @@ struct Scene::Data {
     bool climbing = false;
     std::set<size_t> swimmers;
     bool harborCrossing = false;
+    bool bridgeSteps = false;
 
     struct Line {
         size_t instance;

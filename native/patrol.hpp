@@ -44,7 +44,7 @@ class Patrol {
     std::vector<bool> dispatched;
     size_t count;
     double elapsed = 0;
-    bool currentRules, squadRules;
+    bool currentRules, squadRules, escortRules;
     size_t rosterRevision = 0;
 
     const std::vector<size_t> *targets(bool group, int id) const {
@@ -63,10 +63,13 @@ class Patrol {
     void updateTrail(size_t i, Walker &walker, const std::vector<Object> &objects, const Player &p,
                      const EventRuntime &events) const {
         const auto &o = objects[i];
-        if (o.group != 1 && walker.trail.empty())
+        // A rescued pilot follows the centre of the trail. A direct line
+        // to the player cuts the corner at the TS04 bridge approach.
+        bool escort = escortRules && o.type == 6368 && o.route == 127;
+        if (!escort && o.group != 1 && walker.trail.empty())
             return;
         const auto *unit = events.life.find(o.id);
-        if (o.group != 1 || o.route != 126 || !followOrder(o.route, o.waypoint) || !unit ||
+        if ((!escort && (o.group != 1 || o.route != 126)) || !followOrder(o.route, o.waypoint) || !unit ||
             unit->team != 1 || !p.alive || p.carrier || !events.life.alive(o.id) ||
             (walker.gate != -1 && !occurred(walker.gate, events))) {
             walker.trailing = false;
@@ -85,6 +88,10 @@ class Patrol {
         }
         if (!walker.trailing && path.size() > 2 && std::hypot(p.x - o.x, p.y - o.y) > 5.) {
             walker.trailing = true;
+            if (escort) {
+                walker.slot = 1;
+                return;
+            }
             auto &members = groups.at(o.group);
             walker.slot = unsigned(std::find(members.begin(), members.end(), i) - members.begin());
         }
@@ -415,7 +422,8 @@ class Patrol {
     }
     explicit Patrol(const Mission &m)
         : dispatched(m.events.size()), count(m.objects.size()),
-          currentRules(m.patrolRules()), squadRules(m.squadRules()) {
+          currentRules(m.patrolRules()), squadRules(m.squadRules()),
+          escortRules(m.profile == SimulationProfile::Current) {
         for (const auto &a : m.areas)
             if (!areas.emplace(a[0], a).second)
                 areas[a[0]] = {};
@@ -568,7 +576,7 @@ class Patrol {
                 while (budget > 0) {
                     bool follow = followOrder(o.route, o.waypoint);
                     double dx, dy, clearance;
-                    bool squad = walker.trailing && follow && o.route == 126 && o.group == 1;
+                    bool squad = walker.trailing && follow;
                     if (walker.crowded &&
                         (!follow || o.route != 126 || walker.trailing || walker.trail.empty()))
                         walker.crowded = false;

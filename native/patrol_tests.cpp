@@ -243,6 +243,27 @@ void following() {
     preview.step(1, m.objects, p, events, freeToMove, level);
     assert(m.objects[1].x > 1 && m.objects[1].route == 127);
 }
+void rescuedPilot() {
+    Mission m;
+    m.objects = {object(6368, 1101, 0, 127)};
+    auto &pilot = m.objects.front();
+    pilot.group = 21;
+    pilot.team = 1;
+    EventRuntime events(m);
+    Patrol patrol(m);
+    Player p(m.start);
+    // Follow a right angle onto a narrow walkway. Cutting the corner
+    // would take the pilot off the walkway and leave him behind.
+    auto walkway = [](size_t, Vertex &v) {
+        return std::abs(v.y) < 1 || std::abs(v.x - 20) < 1;
+    };
+    for (int n = 0; n < 100; ++n) {
+        p.x = std::min(20., n * .5);
+        p.y = std::clamp(n * .5 - 20, 0., 20.);
+        patrol.step(.1, m.objects, p, events, freeToMove, walkway);
+    }
+    assert(std::abs(pilot.x - 20) < .1 && pilot.y > 14 && pilot.y < 19);
+}
 void playerSquad() {
     Mission m;
     m.objects = {object(1744, 132, 0, 126), object(1744, 133, 0, 126), object(1745, 134, 0, 126),
@@ -395,6 +416,7 @@ int main(int argc, char **argv) {
     coordinated();
     groupFollow();
     playerSquad();
+    rescuedPilot();
     if (argc < 2)
         return 0;
     size_t total = 0;

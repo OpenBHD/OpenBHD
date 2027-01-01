@@ -48,7 +48,8 @@ inline bool exposedBody(const World &world, size_t index, Vertex eye, Vertex &ai
 
 // Choose aim and movement together for the next 100 ms of gameplay.
 inline Control combatFrame(const Session &session, size_t actors, double heading, bool run,
-                           bool checkBody = false, double range = 160.) {
+                           bool checkBody = false, double range = 160.,
+                           const Terrain *terrain = nullptr) {
     const auto &s = session.scene;
     const auto &p = session.player;
     const auto &rifle = session.rifle;
@@ -82,6 +83,18 @@ inline Control combatFrame(const Session &session, size_t actors, double heading
         if (length < .01)
             continue;
         ray = ray * (1. / length);
+        if (terrain) {
+            bool blocked = false;
+            for (double h = .1; h < length; h += .2) {
+                auto point = eye + ray * h;
+                if (point.z <= terrain->surface(point.x, point.y)) {
+                    blocked = true;
+                    break;
+                }
+            }
+            if (blocked)
+                continue;
+        }
         if (!checkBody && !clearShot(*s.world(), i, eye, ray, length))
             continue;
         double yaw = std::atan2(ray.x, ray.y) * degrees;

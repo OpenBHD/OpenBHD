@@ -1238,8 +1238,12 @@ Run the installed scene tests with Team Sabre. The controlled test in `arrest_re
 
 The centre planks of span 1429 sit around 25.4 metres above datum. Its origin is at 6.57 metres. Check the supporting triangle under a settled charge. A blast at the origin would test the riverbed instead. Deck contact and wreck durability are provisional until compared with retail. This fixture skips the village and keeps the two enemy groups alive, so it must leave objective five open.
 
-## Attempted Arrest village replay
+## Attempted Arrest solo replay
 
 The installed scene suite also runs `arrestApproach` on the unmodified mission. Stay aboard through touchdown, follow the ridge, clear the village and wait for the Black Hawk. After the ambush, head east to the wreck. Lead the pilot away before detonating the charge.
 
-The replay uses the original Barrett and satchels with 100 ms frames. It verifies events 31 and 64 for the village fight, the ambush sequence, the living pilot and credit for objectives one, two, three and seven. Linux x64 and Windows x64 under Wine reached tick 3936 with 64 health. The bridge, pilot handoff and final pickup are still outside this replay.
+The replay uses the original Barrett and satchels with 100 ms frames. It checks events 31 and 64 for the village fight, the ambush sequence and the wreck demolition. At the bridge, move north of the soldier at the midpoint and wait for the pilot on the east bank. Destroy the bridge, cover the landing zone and wait for the pilot to reach the helicopter.
+
+The first direct pursuit left the pilot near (336, -819). Following the player around the bend exposed a second problem at the raised bridge entrance near x = 350. The pilot now follows the centre of the player trail. Infantry can step up to 65 cm onto bridge geometry and check for the next plank within half a metre. These movement limits are provisional. They have not been measured in retail.
+
+Run `sh native/test.sh "$game"` with Team Sabre installed. Linux x64 and Windows x64 under Wine reached the wreck checkpoint at tick 3936 with 64 health and won at tick 5533 with 46 health. The test requires all seven objectives, the pilot alive at extraction, both demolition targets destroyed and the scripted Blue win. This counts as one native solo completion. Multiplayer completion and a full comparison with retail 1.4.0.20 are still open.

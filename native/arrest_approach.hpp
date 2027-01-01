@@ -18,8 +18,10 @@ inline void arrestApproach(const std::filesystem::path &root, const Mission &m, 
             game.apply(t, game.input(Action::Board));
     }
     assert(e.triggered[1] && !p.carrier && game.scene.charges() == 2);
+    bool checkTerrain = false;
     auto advance = [&](double heading, bool walk, double range) {
-        auto frame = combatFrame(game, m.actorStart, heading, walk, true, range);
+        auto frame = combatFrame(game, m.actorStart, heading, walk, true, range,
+                                 checkTerrain ? &t : nullptr);
         if (!frame.held)
             frame.pitch = 0;
         else
@@ -84,5 +86,30 @@ inline void arrestApproach(const std::filesystem::path &root, const Mission &m, 
     assert(e.completed[2] && e.completed[6] && e.triggered[38] && !game.scene.health(2209));
     assert(e.life.alive(1101) && p.alive && !game.ended());
     std::cout << "TS04 wreck tick " << tick << " health " << p.health << std::endl;
+    // Head south to the bridge and cover the pilot across the deck.
+    follow({{285, -711, 45}, {263, -716, 35}, {263, -757, 35}, {275, -787, 28},
+            {275, -797, 25}, {304, -809, 28}, {300, -823, 65}});
+    wait(45, 65);
+    checkTerrain = true;
+    wait(90, 45);
+    follow({{335, -826, 65}, {348, -826, 40}});
+    wait(230, 35);
+    follow({{360, -826, 55}, {367.9, -826, 0}});
+    equipment(Action::Charge, 90, -8);
+    follow({{389, -824.6, 0}, {397, -824.6, 0}, {410, -826, 55},
+            {435, -826, 55}, {448, -827, 55}});
+    wait(110, 60);
+    const auto &objects = game.scene.positions();
+    auto pilot = std::find_if(objects.begin(), objects.end(),
+                              [](const Object &o) { return o.id == 1101; });
+    assert(pilot != objects.end() && pilot->x > 435 && pilot->z > 25 && e.life.alive(1101));
+    equipment(Action::Detonator, 0, 0);
+    wait(700, 160);
+    std::cout << "TS04 extraction tick " << tick << " health " << p.health << std::endl;
+    assert(p.alive && e.result == EventRuntime::Result::BlueWin);
+    assert(!game.scene.health(1429) && e.triggered[8] && e.triggered[10] && e.triggered[12] &&
+           e.triggered[15] && e.triggered[23] && e.life.alive(1101));
+    for (int i = 0; i < 7; ++i)
+        assert(e.completed[i] && !e.failed[i]);
 }
 } // namespace bhd::qa

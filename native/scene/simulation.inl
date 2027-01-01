@@ -306,13 +306,34 @@ void Scene::move(Player &p, const Terrain &t, double dt, double f, double s, dou
             double drop = d.trace({v.x, v.y, o.z + .45}, {0, 0, -1}, 1.25, nullptr, int(i));
             if (drop < 1.25)
                 floor = std::max(floor, o.z + .45 - drop);
+            // The rope bridge has a raised abutment and gaps between
+            // planks. Check the next foothold before rejecting the step.
+            if (d.bridgeSteps) {
+                int hit = -1;
+                double lip = d.trace({v.x, v.y, o.z + .65}, {0, 0, -1}, .20, &hit, int(i));
+                if (hit >= 0 && (d.routes.objects[hit].type == 6275 ||
+                                 d.routes.objects[hit].type == 6274))
+                    floor = std::max(floor, o.z + .65 - lip);
+                if (o.z - floor > .25 || floor < t.water - .35) {
+                    for (double stride : {.25, .5}) {
+                        auto toe = Vertex{v.x, v.y, o.z + .45} + delta * (stride / length);
+                        hit = -1;
+                        double down = d.trace(toe, {0, 0, -1}, 1.25, &hit, int(i));
+                        if (hit >= 0 && d.routes.objects[hit].type == 6274) {
+                            floor = std::max(floor, toe.z - down);
+                            break;
+                        }
+                    }
+                }
+            }
             bool swimming = floor < t.water - .35;
             if (swimming && river)
                 floor = std::max(floor, t.water - 1.37);
             if ((swimming && !river) || o.z - floor > .8)
                 return false;
+            double base = floor > o.z + .45 ? floor : o.z;
             for (double h : {.6, 1.45})
-                if (d.trace({o.x, o.y, o.z + h}, delta * (1. / length), length + .2, nullptr,
+                if (d.trace({o.x, o.y, base + h}, delta * (1. / length), length + .2, nullptr,
                             int(i)) < length + .2)
                     return false;
             if (river && swimming != bool(d.swimmers.count(i))) {

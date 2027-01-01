@@ -14,10 +14,10 @@ The reference is the 32-bit game with Team Sabre installed. Compare the default 
 | Opening checkpoints exchanged between Linux x64 and Windows x64 under Wine | 28 of 28 | 100.0% |
 | BMS rules accepted | 2,780 of 3,197 | 87.0% |
 | WAC blocks enabled | 1,382 of 1,397 | 98.9% |
-| Campaign missions completed by the automated player | 4 of 27 | 14.8% |
+| Campaign missions completed by the automated player | 5 of 27 | 18.5% |
 | Full campaign missions verified against retail from start to finish | 0 of 27 | 0.0% |
 
-Weapons Range South is a training map. The 27 campaign missions include 16 in Black Hawk Down and 11 in Team Sabre. Automated players finished Radio Aidid, Last Stand, Mogadishu Mile and Drug Smuggling Harbor solo and with two, three and four native LAN players. No overall parity percentage is available.
+Weapons Range South is a training map. The 27 campaign missions include 16 in Black Hawk Down and 11 in Team Sabre. Automated players finished Radio Aidid, Last Stand, Mogadishu Mile and Drug Smuggling Harbor solo and with two, three and four native LAN players. Attempted Arrest also passes solo. No overall parity percentage is available.
 
 ## Campaigns
 
@@ -45,7 +45,7 @@ BMS coverage measures the share of nonempty event rules accepted at load time. A
 | TS01 | Drug Smuggling Harbor | 100.0% | 0 | 0 | Compare squad survival, landing and extraction timing with retail. |
 | TS02 | Jungle Airfield Takedown | 81.2% | 19 | 0 | Clear the camp on foot and destroy both radios without moving the player by script. |
 | TS03 | Jungle Raid | 83.0% | 9 | 2 | Check the river turn at tick 2383, the landing and both disabled voice lines. |
-| TS04 | Attempted Arrest | 100.0% | 0 | 0 | Follow the target vehicle, verify arrest conditions and test escape. |
+| TS04 | Attempted Arrest | 100.0% | 0 | 0 | Repeat the rescue with two to four players and compare the bridge crossing and pickup with retail. |
 | TS05 | Island Villa Assault | 73.5% | 13 | 2 | Check the landing order, release from the minigun and rear ramp exit. |
 | TS06 | Kharq Island Infiltration | 91.5% | 13 | 0 | Follow the squad into the water and board the RHIB without assistance. |
 | TS07 | Kharq Island Oil Terminal | 67.5% | 40 | 0 | Trace the first rejected orders and check the terminal approach. |
