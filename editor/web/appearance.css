@@ -1,0 +1,125 @@
+dialog.appearance{width:min(39em,95vw);min-width:0;max-height:94vh;overflow:auto}
+.appearance .palettes,.appearance .swatches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}
+.palettes button{height:auto;display:block;text-align:left;padding:6px 8px;overflow:hidden;text-overflow:ellipsis}
+.palettes button[aria-pressed=true]{outline:2px solid var(--focus);outline-offset:-2px;font-weight:bold}
+.palettes span{display:flex;overflow:hidden;border-radius:2px;height:1.4em;margin-bottom:5px}
+.palettes i{flex:3}
+.palettes i:first-child{flex:5}
+.palettes i:last-child{flex:2}
+.appearance .theme-options,.appearance .theme-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.appearance .theme-options{justify-content:space-between;border-bottom:1px solid var(--rule);margin-bottom:12px;padding:3px 0}
+.appearance .theme-options :is(input,select){width:auto;min-width:13px}
+.appearance .swatches label{margin:0;gap:4px}
+.appearance .swatches input{width:3em;padding:1px;cursor:pointer}
+.appearance .theme-actions button:last-child{margin-left:auto}
+.appearance .theme-message{color:var(--warning);margin-top:6px}
+.appearance .buttons button:first-child{margin-right:auto}
+@media(max-width:500px){.appearance .palettes,.appearance .swatches{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Shared surfaces for the viewport, tool windows and detached panels. */
+:root[data-skin=modern]{
+ --face:var(--skin-surface);--field:var(--skin-field);--ink:var(--skin-ink);
+ --paper:var(--field);--focus:var(--skin-accent);
+ --rule:color-mix(in srgb,var(--face),var(--ink) 14%);
+ --edge:color-mix(in srgb,var(--face),var(--ink) 23%);
+ --light:var(--rule);--line:var(--edge);--border:var(--edge);
+ --disabled:color-mix(in srgb,var(--face),var(--ink) 48%);
+ --muted:color-mix(in srgb,var(--face),var(--ink) 75%);
+ --section:color-mix(in srgb,var(--face),var(--ink) 6%);
+ --hover:color-mix(in srgb,var(--face),var(--ink) 11%);
+ --pressed:color-mix(in srgb,var(--face),var(--focus) 17%);
+ --accent:color-mix(in srgb,var(--focus),black 57%);
+ --accent-end:var(--accent);--hint:var(--face);
+ --raised:inset 0 0 0 1px var(--rule);--sunken:inset 0 0 0 1px var(--edge);
+ --title:var(--field);--menu-height:max(32px,2.35em);
+ accent-color:var(--focus);scrollbar-color:var(--edge) var(--field);scrollbar-width:thin
+}
+:root[data-skin=modern][data-density=compact]{--menu-height:max(25px,1.9em)}
+:root[data-skin=modern] body{
+ font-family:'Segoe UI',Inter,'Liberation Sans',Arial,sans-serif;
+ grid-template-rows:var(--menu-height) max(43px,3em) minmax(0,1fr) max(28px,2em)
+}
+:root[data-skin=modern][data-density=compact] body{
+ grid-template-rows:var(--menu-height) max(33px,2.45em) minmax(0,1fr) max(24px,1.85em)
+}
+:root[data-skin=modern] :is(button,input,select,textarea){border-radius:3px}
+:root[data-skin=modern] button{background:var(--section);text-shadow:none}
+:root[data-skin=modern] button:disabled{color:var(--disabled)}
+:root[data-skin=modern] button:enabled:hover{background:var(--hover)}
+:root[data-skin=modern] button:enabled:active{background:var(--pressed);box-shadow:inset 0 0 0 1px var(--focus)}
+:root[data-skin=modern] button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+:root[data-skin=modern] select:not([multiple]):is(:not([size]),[size="1"]){
+ appearance:auto;background:var(--field);padding:2px 4px;box-shadow:var(--raised)
+}
+:root[data-skin=modern] input[type=checkbox]{appearance:auto;box-shadow:none;background:none}
+:root[data-skin=modern] input[type=checkbox]::before{display:none}
+:root[data-skin=modern] input[type=range]{appearance:auto;background:none;box-shadow:none}
+:root[data-skin=modern] header{padding:0 6px;border-bottom:1px solid var(--rule)}
+:root[data-skin=modern] nav button{background:transparent;box-shadow:none}
+:root[data-skin=modern] nav>button{padding-inline:9px}
+:root[data-skin=modern] nav button:is(:enabled:hover,.active,:focus-visible){background:var(--pressed);color:var(--ink)}
+:root[data-skin=modern] nav .pop{padding:5px;background:var(--face);box-shadow:var(--raised),0 6px 20px #0005;border-radius:4px}
+:root[data-skin=modern] .pop button{height:2.1em;padding-inline:9px}
+:root[data-skin=modern] .pop hr{border:0;border-top:1px solid var(--rule)}
+:root[data-skin=modern] #mission b{color:var(--focus);font-variant-numeric:tabular-nums}
+:root[data-skin=modern] #findCommand{height:80%;background:var(--face);box-shadow:var(--raised);color:var(--muted)}
+:root[data-skin=modern] #findCommand kbd{color:var(--muted)}
+:root[data-skin=modern] #tools{border-bottom:1px solid var(--rule);margin-bottom:4px}
+:root[data-skin=modern] #tools i{border:0;border-left:1px solid var(--edge);height:1.5em}
+:root[data-skin=modern] #tools button{background:transparent;color:var(--ink);box-shadow:none;font-weight:500}
+:root[data-skin=modern] #tools button:disabled{color:var(--disabled)}
+:root[data-skin=modern] #tools button.active{background:var(--pressed);color:var(--focus);box-shadow:inset 0 -2px var(--focus)}
+:root[data-skin=modern] #tools button.active span{color:inherit}
+:root[data-skin=modern] #tools button svg{color:inherit;fill:none}
+:root[data-skin=modern] #pos{border-radius:3px;background:var(--field);box-shadow:none;color:var(--muted);font-weight:400}
+:root[data-skin=modern] :is(#viewport,#other){border:1px solid var(--rule)}
+:root[data-skin=modern] fieldset{border:1px solid var(--rule);border-radius:4px}
+:root[data-skin=modern] :is(legend,#properties h3){color:var(--muted);font-weight:600}
+:root[data-skin=modern] #browser{scrollbar-width:thin}
+:root[data-skin=modern][data-density=normal] #browser :is(#gridbox,#showbox){margin-bottom:8px;padding-block:5px 8px}
+:root[data-skin=modern][data-density=normal] #browser :is(#gridbox,#showbox) label{line-height:1.62}
+:root[data-skin=modern] #browser .tabs button{border-radius:0;box-shadow:none;background:none;color:var(--muted);top:0}
+:root[data-skin=modern] #browser .tabs button.active{color:var(--focus);box-shadow:inset 0 -2px var(--focus)}
+:root[data-skin=modern] :is(#inspector,#inventory){box-shadow:none;border-top:1px solid var(--rule);padding:6px 1px 0}
+:root[data-skin=modern] #detail{padding:4px 6px 9px;color:var(--muted)}
+:root[data-skin=modern] #detail strong{color:var(--ink);font-size:1.1em}
+:root[data-skin=modern] :is(#properties,#list){box-shadow:none;border:1px solid var(--rule);border-radius:3px;scrollbar-color:var(--edge) var(--field)}
+:root[data-skin=modern] #properties input{font:inherit;font-variant-numeric:tabular-nums}
+:root[data-skin=modern][data-density=normal] #properties :is(input,label){height:max(23px,1.8em);line-height:1.7}
+:root[data-skin=modern] #properties h3{padding:4px 6px}
+:root[data-skin=modern] #list .row{background:transparent}
+:root[data-skin=modern] #list .row:is(.active,:focus){color:var(--ink);background:var(--pressed)}
+:root[data-skin=modern] #list .row svg{color:var(--focus)}
+:root[data-skin=modern] footer span{box-shadow:none;color:var(--muted)}
+:root[data-skin=modern] footer span+span{border-left:1px solid var(--rule)}
+:root[data-skin=modern] :is(dialog,#scene-tools){border-radius:6px;box-shadow:var(--raised),0 10px 35px #0006}
+:root[data-skin=modern] :is(dialog h2,#scene-tools h2,#auxBar,#sculpt>strong:first-child,#coach h3){
+ background:var(--field);color:var(--ink);padding:4px 5px 4px 9px;border-radius:4px 4px 0 0
+}
+:root[data-skin=modern] #auxBar strong{color:var(--ink)}
+:root[data-skin=modern] button.caption-button{background:transparent;box-shadow:none;color:var(--muted)}
+:root[data-skin=modern] button.window-close:hover{background:#b63433;color:white}
+:root[data-skin=modern] .appearance .buttons button:last-child:enabled{background:var(--focus);color:var(--skin-onAccent);font-weight:600}
+.appearance .theme-options label:has(:disabled){color:var(--disabled)}
+.appearance .theme-options input[type=checkbox]{margin:0}
+.appearance .swatches{gap:12px}
+.appearance .swatches input{min-width:24px}
+.appearance input[type=color]::-webkit-color-swatch-wrapper{padding:1px}
+.appearance input[type=color]::-webkit-color-swatch{border:1px solid var(--edge);border-radius:2px}
+.appearance .buttons{flex-wrap:wrap}
+:root[data-skin=modern] .appearance{padding:16px}
+:root[data-skin=modern] .appearance>h2{margin:-13px -13px 14px}
+:root[data-skin=modern] .appearance :is(input:not([type=checkbox]),select,button:not(.caption-button)){min-height:2.15em}
+:root[data-skin=modern] .appearance .palettes{gap:8px}
+:root[data-skin=modern] .appearance .palettes button{padding:9px}
+:root[data-skin=modern] .appearance .palettes button[aria-pressed=true]{background:var(--pressed)}
+:root[data-skin=modern] .appearance .buttons{border-top:1px solid var(--rule);padding-top:12px}
+:root[data-skin=modern] .appearance .buttons button:last-child:enabled:hover{filter:brightness(1.08)}
+:root[data-skin=modern] #tools button.icon svg{fill:none;color:inherit}
+:root[data-skin=modern] #tools button.icon#select svg{fill:currentColor}
+:root[data-skin=modern] #tools button.icon:disabled{color:var(--muted)}
+:root[data-skin=modern] #tools #play svg{fill:var(--focus);color:var(--focus)}
+:root[data-skin=modern] #tools button.mode.active{background:var(--pressed)}
+:root[data-skin=modern] #browser .tabs button:hover{background:var(--hover)}
+:root[data-skin=modern] #properties label:focus-within{background:var(--pressed);color:var(--ink)}
+:root[data-skin=modern] #properties label input:focus{outline-offset:-2px}

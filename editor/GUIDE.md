@@ -10,6 +10,23 @@ Press **Ctrl+K** to find a command. Type a name or shortcut, use the up and down
 
 Press **Ctrl+F** in the viewport to search mission objects by model, type or serial number. Press Down to browse matches and Enter to select one. Escape returns to the search box. Double-click a result to center the camera.
 
+## Appearance
+
+Open **Tools > Appearance** or press **Ctrl+K** and search for Appearance. Choose Classic light or Classic dark for the original controls. Graphite, Maritime, Woodland and Limestone use the modern layout. Choose a text size and try **Compact controls** to fit more properties on screen. Cancel discards the preview.
+
+Start with a modern palette. Pick the panel surface, input field and accent colors, enter a name and click **Save and apply**. Select a saved theme to edit it. You can keep eight custom themes in your workspace. **Remove** takes effect when you click Apply. **Reset** restores Classic light at 12 px and keeps saved themes.
+
+Use **Export** to share a modern theme and **Import** to preview a JSON file. Theme files are limited to 4 KB. The editor picks a readable text color and checks contrast before saving.
+
+```json
+{
+  "name": "Harbor",
+  "surface": "#20303c",
+  "field": "#15222c",
+  "accent": "#86edcc"
+}
+```
+
 ## Create a two-player patrol
 
 1. Choose **File > New**. Select BH01 as the base and enter a title. You get an empty copy of the terrain with a starting point. Choose **File > Open** instead to retain the campaign objects and scripts.

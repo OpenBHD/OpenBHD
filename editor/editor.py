@@ -23,7 +23,7 @@ else:
     from project import Project, HERE, DIST, describe, stem, mission, safe_index, record
 
 EXTRA = ["find.js", "titlebar.js", "debug.js", "debug.css", "scene_edit.js", "scene_edit.css", "mods.js", "mods.css",
-         "classic.css", "studio.js", "studio.css", "animation_math.js", "animation.js", "animation.css", "asset_import.js", "asset_pbr.js", "learn.js", "learn.css",
+         "classic.css", "appearance.js", "appearance.css", "studio.js", "studio.css", "animation_math.js", "animation.js", "animation.css", "asset_import.js", "asset_pbr.js", "learn.js", "learn.css",
          "texture.js", "assets.js", "asset_mesh.js", "assets.css", "sound.js", "sound.css", "environment.js", "environment.css", "workspace.js", "workspace.css", "map.js",
          "benchmark.js", "benchmark.css", "terrain.css", "preferences.js", "cinematics.js", "cinematics.css", "terrain.js"]
 FILES = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),

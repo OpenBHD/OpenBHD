@@ -39,6 +39,81 @@ def run(root, output):
                 (output/(name+'.png')).write_bytes(base64.b64decode(request("GET", "/screenshot")))
 
             wait("document.body.dataset.ready==='yes'")
+            menu("Tools","Appearance")
+            button("Graphite")
+            wait("document.documentElement.dataset.skin==='modern'")
+            capture("Graphite")
+            button("Cancel")
+            wait("document.documentElement.dataset.skin==='classic'")
+            menu("Tools","Appearance")
+            button("Maritime")
+            js("""
+                const d=document.querySelector('.appearance')
+                const name=d.querySelector('input:not([type])')
+                name.value='Custom blue'
+                name.oninput()
+                const accent=d.querySelectorAll('input[type=color]')[2]
+                accent.value='#1e2a39'
+                accent.oninput()
+            """)
+            assert js("return document.querySelector('.appearance .buttons button:last-child').disabled")
+            js("""
+                const d=document.querySelector('.appearance')
+                const accent=d.querySelectorAll('input[type=color]')[2]
+                accent.value='#86edcc'
+                accent.oninput()
+                d.querySelector('input[type=checkbox]').click()
+            """)
+            button("Save and apply")
+            wait("!document.querySelector('dialog')")
+            request("POST","/refresh",{})
+            wait("document.body.dataset.ready==='yes' && document.documentElement.dataset.density==='compact'")
+            assert js("return document.documentElement.style.getPropertyValue('--skin-accent')==='#86edcc'")
+            capture("Custom")
+            menu("Window","Separate tools")
+            wait("!document.querySelector('#browser')")
+            js("import('/workspace.js').then(w=>window.toolsPanel=w.element('browser').ownerDocument)")
+            wait("window.toolsPanel?.documentElement.style.getPropertyValue('--skin-accent')==='#86edcc'")
+            menu("Tools","Appearance")
+            button("Woodland")
+            wait("window.toolsPanel.documentElement.style.getPropertyValue('--skin-accent')==='#b8d482'")
+            button("Cancel")
+            wait("window.toolsPanel.documentElement.style.getPropertyValue('--skin-accent')==='#86edcc'")
+            menu("Window","Separate tools")
+            wait("!!document.querySelector('#browser')")
+            menu("Tools","Appearance")
+            button("Remove")
+            button("Cancel")
+            wait("!document.querySelector('dialog')")
+            menu("Tools","Appearance")
+            button("Custom blue")
+            js("""
+              const create=URL.createObjectURL
+              URL.createObjectURL=blob=>{
+                blob.text().then(text=>window.exported=text)
+                URL.createObjectURL=create
+                return create(blob)
+              }
+              const click=HTMLAnchorElement.prototype.click
+              HTMLAnchorElement.prototype.click=function(){
+                HTMLAnchorElement.prototype.click=click
+                if(!this.download)throw Error('Expected theme download')
+              }
+            """)
+            button("Export...")
+            wait("!!window.exported")
+            js("""
+                const file=document.querySelector('.appearance input[type=file]')
+                const transfer=new DataTransfer()
+                transfer.items.add(new File([window.exported],'custom.json'))
+                file.files=transfer.files
+                file.onchange()
+            """)
+            wait("document.querySelector('.appearance input:not([type])').value==='Custom blue 2'")
+            button("Reset")
+            button("Apply")
+            wait("!document.querySelector('dialog') && document.documentElement.dataset.skin==='classic'")
+
             def shortcut(code):
                 js("document.body.dispatchEvent(new KeyboardEvent('keydown',{code:arguments[0],ctrlKey:true,bubbles:true}))", code)
 

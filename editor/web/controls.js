@@ -1,5 +1,5 @@
 import {findCommand, objectSearch} from './find.js'
-import {help, loadPreferences, remember, preference, preferences, keysFor, steps, snaps} from './preferences.js'
+import {appearanceSettings, help, loadPreferences, remember, preference, preferences, keysFor, steps, snaps} from './preferences.js'
 
 export async function tools({api,$,make,button,view,choose,file,change,focus,panel,layout}){
  await loadPreferences(api, view)
@@ -171,7 +171,7 @@ export async function tools({api,$,make,button,view,choose,file,change,focus,pan
  submenu('Tools',[['Select','select'],['Move','move'],['Rotate','rotate'],['Adjust height','height'],['Object library','library'],[],
   ['Terrain and water...',()=>panel('terrain')],['Markers...',()=>panel('markers')],[],
   ['Validate mission','check'],['Mission debugger...',()=>panel('debug')],['Test mission opening...',()=>panel('trace')],['Benchmark...',()=>panel('benchmark')],[],
-  ['Graphics and weather...',()=>panel('environment')],['Preferences and shortcuts...',customize]])
+  ['Graphics and weather...',()=>panel('environment')],['Appearance...',()=>appearanceSettings(make)],['Preferences and shortcuts...',customize]])
  submenu('Mission',[['General information...',()=>panel('settings')],['Events...','events'],['Areas...',()=>panel('zones')],['Script...','script'],['Cinematics and voices...',()=>panel('cinematics')]])
  submenu('Help',[['Getting started...',()=>panel('welcome')],['Tutorials...',()=>panel('lessons')],[],['Find command...','findCommand'],['Editor controls...',()=>help(make)]])
  document.addEventListener('pointerdown',e=>{if(!menu.contains(e.target))close()})

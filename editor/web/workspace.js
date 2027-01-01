@@ -27,7 +27,14 @@ function detach(el,title,width){
  const doc=win.document
  doc.title=title
  for(const sheet of document.querySelectorAll('link[rel=stylesheet]'))doc.head.append(sheet.cloneNode())
- const theme=()=>Object.assign(doc.documentElement.dataset,document.documentElement.dataset)
+ const theme=()=>{
+  const root=document.documentElement
+  Object.assign(doc.documentElement.dataset,root.dataset)
+  for(const key of ['surface','field','ink','accent','onAccent']){
+   const name='--skin-'+key
+   doc.documentElement.style.setProperty(name,root.style.getPropertyValue(name))
+  }
+ }
  const observer=new MutationObserver(theme)
  observer.observe(document.documentElement,{attributes:true});theme()
  doc.body.className='floating'

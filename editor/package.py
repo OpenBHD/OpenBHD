@@ -19,7 +19,7 @@ SHARED = (
     "editor/web/mods.css",
 
     "editor/studio.py", "editor/authoring.py", "editor/ANIMATION.md", "editor/GUIDE.md",
-    "editor/web/classic.css",
+    "editor/web/classic.css", "editor/web/appearance.js", "editor/web/appearance.css",
     "editor/web/studio.js",
     "editor/web/studio.css",
     "editor/web/animation.js",

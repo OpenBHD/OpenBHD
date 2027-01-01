@@ -1,3 +1,4 @@
+import {cleanLook,paint,appearance} from './appearance.js'
 import {showDialog} from './titlebar.js'
 // Settings belong to the editor, not a mission. Each new process uses a fresh
 // browser origin, so persist through the authenticated local editor session.
@@ -16,7 +17,7 @@ const commands = {
 const directions = {KeyW:'Forward', KeyS:'Back', KeyA:'Left', KeyD:'Right', KeyQ:'Descend', KeyE:'Climb'}
 const defaults = Object.fromEntries(Object.entries(commands).map(([k, v]) => [k, v[1]]))
 for (const code of Object.keys(directions)) defaults[code] = code
-const initial = {guide:{seen:false,again:false,chapter:0,step:0,done:[]},theme:'light', font:12, speed:1, look:1, bindings:defaults, environment:{}, workspace:{}, flags:{}, spacing:10, snap:1}
+const initial = {...cleanLook({}),guide:{seen:false,again:false,chapter:0,step:0,done:[]},font:12, speed:1, look:1, bindings:defaults, environment:{}, workspace:{}, flags:{}, spacing:10, snap:1}
 export const steps = [1,2,5,10,20,50,100,200,500]
 export const snaps = [.25,.5,1,2,5,10,20,50,100]
 const fonts = [11,12,13,14,16]
@@ -57,7 +58,7 @@ function clean(raw) {
   if(g&&valid(g.chapter))next.guide={seen:g.seen===true,again:g.again===true,chapter:g.chapter,
     step:Number.isInteger(g.step)&&g.step>=0&&g.step<4&&!(g.step===3&&[3,4].includes(g.chapter))?g.step:0,
     done:Array.isArray(g.done)?g.done.filter(valid).slice(0,7):[]}
-  if (raw.theme === 'dark') next.theme = 'dark'
+  Object.assign(next,cleanLook(raw))
   for (const [k, list] of Object.entries({font:fonts,speed:rates,look:rates,spacing:steps,snap:snaps}))
     if (list.includes(raw[k])) next[k] = raw[k]
   if (raw.bindings && typeof raw.bindings === 'object') {
@@ -75,9 +76,14 @@ function clean(raw) {
   return next
 }
 
-function applyAppearance({theme, font}) {
-  document.documentElement.dataset.theme = theme
-  document.documentElement.dataset.font = font
+export function appearanceSettings(make){
+  appearance(make,settings,fonts,async draft=>{
+    const next=clean({...settings,custom:draft.custom,lookIndex:draft.lookIndex,compact:draft.compact,font:draft.font})
+    writes=writes.catch(()=>{}).then(()=>persist(next))
+    await writes
+    settings=next
+    paint(settings)
+  })
 }
 
 export async function loadPreferences(api, view) {
@@ -87,7 +93,7 @@ export async function loadPreferences(api, view) {
   } catch {
     settings = clean(null)
   }
-  applyAppearance(settings)
+  paint(settings)
   Object.assign(view.flags, settings.flags)
   view.spacing = settings.spacing
 }
@@ -147,12 +153,16 @@ export function preferences(make, update) {
     list.value = draft[id]
     list.onchange = () => {
       draft[id] = id === 'theme' ? list.value : Number(list.value)
-      applyAppearance(draft)
+      if(id==='theme')draft.lookIndex=Number(list.value==='dark')
+      paint(draft)
     }
     label.append(list)
     controls.append(label)
   }
-  select('theme', 'Color mode', ['light','dark'], value => value === 'dark' ? 'Dark' : 'Classic light')
+  if(draft.lookIndex<2){
+    draft.theme=draft.lookIndex?'dark':'light'
+    select('theme', 'Color mode', ['light','dark'], value => value === 'dark' ? 'Classic dark' : 'Classic light')
+  }
   select('font', 'Text size', fonts, value => value + ' px')
   select('speed', 'Fly speed', rates, value => value * 100 + '%')
   select('look', 'Look sensitivity', rates, value => value * 100 + '%')
@@ -220,7 +230,7 @@ export function preferences(make, update) {
       controls.inert = keys.inert = buttons.inert = false
     }
   }, buttons)
-  d.onclose = () => { applyAppearance(settings); d.remove() }
+  d.onclose = () => { paint(settings); d.remove() }
   d.append(make('h2', 'Editor preferences'), controls, make('strong','Keyboard shortcuts'),
            make('p','Choose a shortcut and press a key. Backspace clears a command. Hold Shift to fly faster.'),
            keys, warning, buttons)
