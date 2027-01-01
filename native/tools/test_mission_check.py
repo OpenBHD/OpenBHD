@@ -98,6 +98,14 @@ def check(binary, folder, game):
     assert "line 2" in run(fixture(), b"; note\n\0", (1,))
     assert "line 2" in run(fixture(), b"; note\nif bogus() then\nendif", (1,))
     assert "incomplete continued" in run(fixture(), b"if past(4) and\n", (1,))
+    bad = b"if never and\n; note\n not missing(5) then\nnoop()\nendif"
+    report = run(fixture(), bad, (1,), ("--base", "BH01"))
+    assert "BH01 WAC line 3 block 1: invalid or unsupported condition (missing)" in report
+    assert "BH01 WAC line 4 block 1:" in report and "disabled WAC blocks 1" in report
+    assert "block 2" in run(fixture(), b"if never then\nelse if wrong then\nendif\nendif", (1,))
+    assert "block 0: missing endif" in run(fixture(), b"if unknown then", (1,))
+    assert "private" not in run(fixture(), b'"private text"()', (1,))
+    assert "limit" in run(fixture(), b"if never then\n" * 32, (1,))
     print("Generated input checks passed")
     if not game:
         return
@@ -118,6 +126,12 @@ def check(binary, folder, game):
         count += 1
         disabled += events
         blocks += wac
+    result = subprocess.run([binary, "--campaign-wac", game], text=True,
+                            capture_output=True, timeout=90)
+    assert result.returncode == int(blocks > 0), result.stderr
+    diagnostics = re.findall(r"^(\w{4}) WAC line \d+ block (\d+):", result.stdout, re.M)
+    assert len(set(diagnostics)) == blocks
+    assert f"{count} maps, {blocks} disabled WAC blocks" in result.stdout
     assert count == 28
     print(f"{count} maps, {disabled} disabled events, {blocks} disabled script blocks")
 

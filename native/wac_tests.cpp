@@ -213,6 +213,51 @@ static void dialogueTests() {
     assert(w.audio.empty());
 }
 
+static void jungleDialogue(const std::filesystem::path &root, const Mission &m) {
+    Player p(m.start);
+    EventRuntime e(m);
+    WacRuntime w(m, root);
+    // Supply just the two start signals. BMS event 11, their common
+    // prerequisite, still depends on an unsupported player condition.
+    e.implemented.at(13) = e.implemented.at(15) = true;
+    e.triggered.at(13) = e.triggered.at(15) = true;
+    const std::array<const char *, 6> names = {"TDltC103.wav", "Tplay335.wav", "TDltD010.wav",
+                                               "TDltA115.wav", "TDltB117.wav", "TDltD011.wav"};
+    const std::array<int, 6> times = {50, 53, 58, 120, 123, 125};
+    size_t i = 0;
+    double end = 0;
+    for (int tick = 0; tick <= 190; ++tick) {
+        w.step(tick ? 1 : 0, p, e);
+        for (const auto &a : w.audio) {
+            assert(i < names.size() && a.sound == names[i] && a.time == times[i]);
+            assert(a.bytes && a.duration > 0 && a.time >= end);
+            if (i == 0 || i == 4) {
+                assert(a.command == "ssnwave" && a.distance == 1000);
+                assert(a.target == (i == 0 ? 443 : 1722));
+                assert(*a.bytes == member(root / "EXP1.PFF", a.sound));
+            }
+            end = a.time + a.duration;
+            ++i;
+        }
+    }
+    assert(!w.unsupported && i == names.size());
+
+    Mission probe;
+    probe.script = "if never then\nssnwave(443, \"TDltC103.wav\")\nendif\n";
+    assert(WacRuntime(probe).unsupported == 1);
+    probe.code = "TS03";
+    probe.profile = SimulationProfile::Approach;
+    assert(WacRuntime(probe).unsupported == 1);
+    probe.profile = SimulationProfile::Current;
+    probe.script = "if never then\nssnwave(443, \"TDltB117.wav\")\nendif\n";
+    assert(WacRuntime(probe).unsupported == 1);
+    probe.script = "if never then\nssnwave(443, \"TDltC103.wav\", 70)\nendif\n";
+    EventRuntime events(probe);
+    WacRuntime explicitRange(probe);
+    explicitRange.step(0, p, events);
+    assert(explicitRange.audio.size() == 1 && explicitRange.audio.front().distance == 70);
+}
+
 static void retailDialogue(const std::filesystem::path &root, const Mission &m) {
     Player p(m.start);
     EventRuntime e(m);
@@ -1062,6 +1107,8 @@ static void retail(const std::filesystem::path &root) {
             radioFollowup(root, mission);
         if (code == "TS01")
             harborDialogue(root, mission);
+        if (code == "TS03")
+            jungleDialogue(root, mission);
         if (code == "TS04")
             retailDialogue(root, mission);
         Player player(mission.start);

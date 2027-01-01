@@ -19,11 +19,17 @@ make -C native -f check.mk out=../dist/tools ../dist/tools/mission_check ../dist
 dist/tools/mission_check Convoy.bms Convoy.wac
 ```
 
+## Check installed campaigns
+
+Run `mission_check --campaign-wac GAME_FOLDER` to scan the installed campaign scripts. Quote paths containing spaces. This mode reads the campaign archives and reports disabled blocks without running a mission. Status 1 means at least one block was disabled.
+
+The same compiler checks loose scripts and installed missions. Each diagnostic includes the mission ID, physical line, block number and rejected operation when available. A single block may have several bad statements. Count distinct mission and block pairs when comparing against the roadmap. Block zero is the script root. Structural errors disable the entire script.
+
 ## Read a report
 
 For a campaign edit, put `--base BH01` before the filenames to use that map's dialogue limits and carrier assignments. Without a base mission, retail dialogue references are unavailable. Use `--coop BH01` for a Campaign Co-op edit with four starts. TS02 uses one shared start.
 
-BMS event IDs and byte offsets start at zero. Each record shows eight signed words in file order. Follow a disabled prerequisite back to the first rejected event. WAC line numbers start at one. A continued condition points to its opening line. Fix syntax errors before reviewing dependent events.
+BMS event IDs and byte offsets start at zero. Each record shows eight signed words in file order. Follow a disabled prerequisite back to the first rejected event. WAC line numbers start at one. In a continued condition, the line points to the rejected predicate when known. Fix syntax errors before reviewing dependent events.
 
 Exit code 0 means no disabled events or script blocks. Code 1 means the native interpreter disabled at least one. Code 2 means the input could not be loaded. Limits are 16 MiB for BMS and 1 MiB for WAC.
 
