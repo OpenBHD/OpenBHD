@@ -280,7 +280,8 @@ void Scene::move(Player &p, const Terrain &t, double dt, double f, double s, dou
             if (length < 1e-8)
                 return false;
             double floor = t.height(v.x, v.y);
-            if (d.swimmers.count(i)) {
+            bool river = d.harborCrossing && o.group == 1 && squadRunner(o) && t.water > 0;
+            if (!river && d.swimmers.count(i)) {
                 v.z = std::max(floor, t.water - 1.37);
                 if (floor >= t.water - .35) {
                     d.swimmers.erase(i);
@@ -294,12 +295,23 @@ void Scene::move(Player &p, const Terrain &t, double dt, double f, double s, dou
             double drop = d.trace({v.x, v.y, o.z + .45}, {0, 0, -1}, 1.25, nullptr, int(i));
             if (drop < 1.25)
                 floor = std::max(floor, o.z + .45 - drop);
-            if (floor < t.water - .35 || o.z - floor > .8)
+            bool swimming = floor < t.water - .35;
+            if (swimming && river)
+                floor = std::max(floor, t.water - 1.37);
+            if ((swimming && !river) || o.z - floor > .8)
                 return false;
             for (double h : {.6, 1.45})
                 if (d.trace({o.x, o.y, o.z + h}, delta * (1. / length), length + .2, nullptr,
                             int(i)) < length + .2)
                     return false;
+            if (river && swimming != bool(d.swimmers.count(i))) {
+                if (swimming) {
+                    d.swimmers.insert(i);
+                    d.water.current.splash({v.x, v.y, t.water}, .3);
+                } else
+                    d.swimmers.erase(i);
+                d.people.swimming(i, swimming);
+            }
             v.z = floor;
             return true;
         });

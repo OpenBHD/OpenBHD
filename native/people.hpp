@@ -391,7 +391,8 @@ class People {
             person.object = actor.object;
             if (carrier >= 0 && !croc) {
                 person.standing = &animation(armed ? "dt1idlea.bad" : "cvidlea1.bad");
-                if (w.objects[carrier].type == 6284) {
+                if (w.objects[carrier].type == 6284 ||
+                    (m.code == "TS01" && m.profile == SimulationProfile::Current && squadRunner(o))) {
                     // The swimmer's simulation origin is 1.37 m below the surface.
                     // BN15 sits at 0.79..0.92 m during the stroke and 1.09..1.13 m
                     // at rest. Preserve the bob within each clip.

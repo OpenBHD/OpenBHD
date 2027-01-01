@@ -1,4 +1,5 @@
 #pragma once
+#include "replay_combat.hpp"
 #include "session.hpp"
 #include <cassert>
 #include <cmath>
@@ -47,6 +48,83 @@ inline void harborInsertion(const std::filesystem::path &root, const Mission &m,
     }
     assert(squad == 3 && aircraft == 2);
     std::cout << "TS01 " << hz << " Hz squad transfer tick " << transfer << std::endl;
+}
+
+// Replay the original insertion and firefight. The launch must leave with
+// three live passengers before the fallback kills anyone left on the pier.
+inline void harborCrossing(const std::filesystem::path &root, Mission m, const Terrain &t,
+                           bool isolateExit = false) {
+    // In the second run move the downstream attackers out of range so the
+    // exit order can be checked independently of the river firefight.
+    if (isolateExit)
+        for (auto &o : m.objects)
+            if (o.team == 2 && o.y > -540)
+                o.y += 1800;
+    Session game;
+    game.begin(root, m, t, false);
+    auto &p = game.player;
+    for (int n = 0; n < 1050; ++n) {
+        if (n == 660)
+            game.apply(t, game.input(Action::Board));
+        auto frame = game.input(Action::Frame, .1, n >= 660 && n < 697);
+        frame.heading = 36;
+        game.apply(t, frame);
+    }
+    constexpr double route[][2] = {
+        {-968.5, -805}, {-988, -772.5}, {-990.5, -744.5}, {-999, -722.5},
+        {-1011, -728}, {-1013.5, -728}, {-1029, -713.5}, {-1033.5, -713.5},
+        {-1027, -714.5}, {-1013.5, -728}, {-1010.5, -728}, {-1009.5, -726.5},
+        {-1006, -715.5}, {-1005.5, -689.5}, {-1005.5, -673}, {-1004, -670.5},
+        {-995.5, -653.5}, {-991.5, -649.5}, {-991, -648}, {-991, -646.5},
+        {-993.5, -643}, {-993.5, -629}, {-1000, -607}, {-1003.5, -597},
+        {-1005, -595.5}, {-1030, -584}, {-1041, -579}, {-1046, -579}};
+    auto step = [&](double yaw, bool run, bool approach) {
+        auto frame = approach ? game.input(Action::Frame, .1, 1)
+                              : combatFrame(game, m.actorStart, yaw, run, true);
+        if (approach) {
+            frame.heading = yaw;
+            frame.held = frame.sight = false;
+        }
+        if (!game.rifle.magazine || (!frame.held && game.rifle.magazine < 10))
+            game.apply(t, game.input(Action::Reload));
+        game.apply(t, frame);
+        assert(!game.ended() && p.alive);
+    };
+    for (size_t i = 0; i < std::size(route); ++i) {
+        auto [x, y] = route[i];
+        for (int tick = 0; !p.carrier && std::hypot(x - p.x, y - p.y) > .8; ++tick) {
+            if (tick > 260)
+                throw std::runtime_error("TS01 approach stalled at " + std::to_string(i));
+            step(std::atan2(x - p.x, y - p.y) * 57.2957795, true, i < 3);
+        }
+    }
+    assert(p.carrier == 67);
+    for (int i = 0; i < 300; ++i)
+        step(std::atan2(-p.x, -p.y) * 57.2957795, false, false);
+    const auto &events = game.scene.missionEvents();
+    assert(events.triggered[27] && events.completed[0]);
+    int riders = 0;
+    for (const auto &o : game.scene.positions()) {
+        if (o.id < 32 || o.id > 34)
+            continue;
+        assert(events.life.alive(o.id) && !events.triggered[49 + o.id - 32]);
+        assert(o.z > t.water + 1.7 && std::hypot(o.x - p.x, o.y - p.y) < 7.);
+        ++riders;
+    }
+    assert(riders == 3);
+    if (!isolateExit) {
+        std::cout << "TS01 squad boarded alive and cleared the pier\n";
+        return;
+    }
+    for (int i = 300; i < 1350; ++i)
+        step(std::atan2(-p.x, -p.y) * 57.2957795, false, false);
+    assert(events.triggered[28]);
+    for (const auto &o : game.scene.positions())
+        if (o.id >= 32 && o.id <= 34) {
+            assert(events.life.alive(o.id) && o.route == 19 && o.waypoint == 3);
+            assert(o.z > t.water && std::hypot(o.x + 892.48, o.y + 381.) < 2);
+        }
+    std::cout << "TS01 controlled squad exit reached shore\n";
 }
 
 // Controlled TS01 pickup. Keep the original boat, pilot and river routes,

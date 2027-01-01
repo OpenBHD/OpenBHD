@@ -79,6 +79,11 @@ inline bool Scene::Data::issue(Player &p, const Terrain &t,
         if (!routes.passengers.count(c.id) || !c.route || c.route >= 125 ||
             staged.count(c.index))
             continue;
+        if (harborCrossing && c.route == 19 && passengerBoat.count(c.index) &&
+            world.objects.at(passengerBoat.at(c.index).seat).type == 6252) {
+            // The stern exit runs after the complete foot order commits.
+            continue;
+        }
         int seat = people.passenger(world, c.index);
         if (seat < 0 || !events.life.alive(c.id))
             return false;

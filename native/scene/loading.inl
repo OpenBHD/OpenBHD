@@ -4,6 +4,7 @@ inline Scene::Data::Data(const std::filesystem::path &root, const Mission &m, co
       patrol(m), nav(root, m), combat(m),
       rockets(!m.launcherRules()), assets(root), actorStart(m.actorStart), routes(m),
       wheels(m.objects.size()), range(m.code == "BH00") {
+    harborCrossing = m.code == "TS01" && routes.harborBoat(6252);
     events.manageOrders();
     dialogue.load(root, m);
     wac.weather.sky = {101, 138, 165};

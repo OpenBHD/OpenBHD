@@ -69,6 +69,12 @@ struct Scene::Data {
         Vertex step(const Instance &hull, double dt) {
             phase = std::min(1., phase + dt);
             if (hull.type == 6252) {
+                // Walk from the level pier onto the raised stern.
+                if (!exiting && start.y > 1.8) {
+                    auto at = start + (finish - start) * phase;
+                    at.y += .18 * std::sin(phase * 3.141592653589793);
+                    return hull.point(at);
+                }
                 // Eboat2 has a two-metre rail above the water. Climb on
                 // the outside, cross the rail, then drop onto the aft deck.
                 double t = exiting ? 1. - phase : phase;
@@ -89,6 +95,7 @@ struct Scene::Data {
     Boarding climb{};
     bool climbing = false;
     std::set<size_t> swimmers;
+    bool harborCrossing = false;
 
     struct Line {
         size_t instance;
@@ -222,7 +229,7 @@ struct Scene::Data {
 
     Data(const std::filesystem::path &root, const Mission &m, const Terrain &terrain);
 
-    bool clearRail(Boarding path, const Terrain &t) const;
+    bool clearRail(Boarding path, const Terrain &t, int rider = -1) const;
     bool board(const Terrain &t, Vertex feet, Vertex direction, Boarding &path,
                const Object *marker = nullptr) const;
     static double deck(double z);

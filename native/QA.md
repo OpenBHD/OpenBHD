@@ -953,3 +953,11 @@ An unmodified solo run boarded at the pickup, completed objective one and follow
 Use the TS01 scene test with the combined 1.4.0.20 archives. The test detaches the player from the insertion helicopter, disables enemy sight and places a swimmer next to each drug boat. Both hulls previously returned unknown health and survived every charge. The native estimate now gives each 100 health and uses the existing explosive damage and obstruction checks. Retail blast thresholds and resistance to small arms remain unverified.
 
 After visiting area 16, plant one satchel at a time and detonate from a distance. Only the second destruction should trigger event 10. Repeat without visiting the village. Event 61 must report the objective failure and event 19 must end the mission after two seconds. In a third run protect the first hull with its mission attribute and detonate too far from the other. Both boats must retain full health.
+
+## TS01 squad crossing
+
+Run the scene suite with the combined 1.4.0.20 installation. The first crossing test uses the original spawn, squad, hostiles and mission script. It repeats the 10 Hz dismount, fights through the approach with the G3 and boards the pickup from the water. The three soldiers should swim west, turn back along the pier and walk onto separate positions on the raised stern. Before this change they stopped at the waterline and events 49 through 51 killed them.
+
+Thirty seconds after boarding, check objective one, event 27 and all three living passengers. The timeout may fire, but none of the three kill actions may run. This test ends during the river passage.
+
+The second run moves enemies north of the pickup approach out of range to isolate the landing. Keep the player aboard. Event 28 should send all three soldiers over the stern into the water. At the end of route 19 they should be on the bank near (-892, -381). This controlled run does not count toward campaign completion. The timing and placement of the deck crossing still need a retail comparison.

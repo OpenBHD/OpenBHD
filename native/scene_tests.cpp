@@ -919,6 +919,8 @@ int main(int argc, char **argv) {
             campTransfer(insertion, t, rider, [](auto &&...) {});
         }
         if (code == "TS01") {
+            qa::harborCrossing(root, m, t);
+            qa::harborCrossing(root, m, t, true);
             qa::harborPickup(root, m, t);
             qa::harborDemolition(root, m, t);
             for (int hz : {10, 20})

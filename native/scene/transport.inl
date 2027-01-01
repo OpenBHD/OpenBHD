@@ -1,10 +1,10 @@
 namespace bhd {
-inline bool Scene::Data::clearRail(Boarding path, const Terrain &t) const {
+inline bool Scene::Data::clearRail(Boarding path, const Terrain &t, int rider) const {
     const auto &hull = world.objects[path.seat];
     for (int n = 0; n <= 20; ++n) {
         auto foot = path.step(hull, n ? .05 : 0.);
         if (t.height(foot.x, foot.y) > foot.z + .05 ||
-            trace(foot + Vertex{0, 0, .08}, {0, 0, 1}, 1.65) < 1.65)
+            trace(foot + Vertex{0, 0, .08}, {0, 0, 1}, 1.65, nullptr, rider) < 1.65)
             return false;
     }
     return true;
@@ -242,6 +242,43 @@ inline void Scene::Data::passengers(double dt, const Terrain &t) {
         state.y = at.y;
         state.z = at.z;
     }
+    // The last leg of the pickup route runs from the pier onto the stern.
+    // Start the crossing while the soldier still has footing on the pier.
+    if (harborCrossing) {
+        for (size_t seat : dynamic) {
+            const auto &hull = world.objects[seat];
+            if (hull.type != 6252 || !hull.visible)
+                continue;
+            for (size_t i = actorStart; i < routes.objects.size(); ++i) {
+                const auto &o = routes.objects[i];
+                if (o.route != 18 || o.waypoint != 2 || o.group != 1 || !squadRunner(o) ||
+                    passengerBoat.count(i) || !events.life.alive(o.id))
+                    continue;
+                auto from = hull.local(Vertex{o.x, o.y, o.z} - hull.position);
+                if (std::abs(from.x) > 3.95 || from.y < 1.8 || from.y > 2.3 ||
+                    from.z < -12.5 || from.z > -9.)
+                    continue;
+                for (double x : {-1.2, 0., 1.2}) {
+                    Vertex goal{x, 2.4, -7.};
+                    if (std::any_of(passengerBoat.begin(), passengerBoat.end(), [&](auto &r) {
+                            return r.second.seat == seat && r.second.finish.x == x;
+                        }))
+                        continue;
+                    double drop = 1.;
+                    for (const auto &tri : *hull.mesh)
+                        drop = std::min(drop, intersect(goal, {0, -1, 0}, tri));
+                    if (drop < .15 || drop > .6)
+                        continue;
+                    goal.y -= drop;
+                    Boarding path{seat, from, goal};
+                    if (clearRail(path, t, int(i))) {
+                        passengerBoat.emplace(i, path);
+                        break;
+                    }
+                }
+            }
+        }
+    }
     for (auto it = swimmers.begin(); it != swimmers.end();) {
         auto i = *it;
         auto &o = routes.objects[i];
@@ -255,10 +292,35 @@ inline void Scene::Data::passengers(double dt, const Terrain &t) {
         people.swimming(i, false);
         it = swimmers.erase(it);
     }
-    for (auto &[i, path] : passengerBoat) {
+    for (auto it = passengerBoat.begin(); it != passengerBoat.end();) {
+        auto &[i, path] = *it;
         auto &state = routes.objects[i];
         auto &obj = world.objects[path.seat];
+        bool launch = harborCrossing && obj.type == 6252;
+        if (launch && !events.life.alive(state.id)) {
+            leave(state.id);
+            it = passengerBoat.erase(it);
+            continue;
+        }
+        if (launch && !path.exiting && path.phase == 1 &&
+            (state.route == 19 || state.route == 126)) {
+            Boarding exit{path.seat, {path.finish.x, -1.37, -10.5}, path.finish, 0, true};
+            if (clearRail(exit, t, int(i)))
+                path = exit;
+        }
         auto at = path.step(obj, dt);
+        if (path.exiting && path.phase == 1) {
+            leave(state.id);
+            state.x = at.x;
+            state.y = at.y;
+            state.z = std::max(t.height(at.x, at.y), t.water - 1.37);
+            swimmers.insert(i);
+            people.swimming(i, true);
+            water.current.splash({at.x, at.y, t.water}, .5);
+            it = passengerBoat.erase(it);
+            continue;
+        }
+        ++it;
         if (path.phase == 1)
             routes.passengers[state.id] = routes.objects[obj.object].id;
         state.x = at.x;
