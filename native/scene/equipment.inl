@@ -196,7 +196,8 @@ bool Scene::fire(const Terrain &t, const Player &p, double pitch) {
     }
     int index;
     Vertex normal{};
-    auto end = d.cast(t, o, ray, 800, -1, index, &normal);
+    bool head = false;
+    auto end = d.cast(t, o, ray, 800, -1, index, &normal, &head);
     if (d.competitive && d.shootPeer(o, ray, end, 34))
         return true;
     auto hit = o + ray * end;
@@ -209,6 +210,9 @@ bool Scene::fire(const Terrain &t, const Player &p, double pitch) {
                  : d.primary == "WPN_Barret" ? 100
                  : d.primary == "WPN_M21"    ? 55
                                              : 34;
+    // Separate actor damage from the provisional vehicle penetration rules.
+    if (d.retailDamage && !d.ride.armed() && index >= 0 && size_t(index) >= d.actorStart)
+        damage = rifleProfile(d.primary).actorDamage() * (head ? 3 : 1);
     if (index >= 0 && end < 800 && index != d.routes.carrier)
         d.events.contact(EventRuntime::Contact::Hit, 10000, d.routes.objects[index].id);
     if (end >= 800 || !d.strike(index, o + ray * end, normal, damage, 1, false, 0, true))

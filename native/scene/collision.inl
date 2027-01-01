@@ -62,7 +62,7 @@ inline void Scene::Data::indexWorld() {
 }
 
 inline double Scene::Data::trace(Vertex origin, Vertex ray, double limit, int *index, int exclude,
-                                 Vertex *normal, bool sceneryOnly) const {
+                                 Vertex *normal, bool sceneryOnly, bool *head) const {
     const auto *shooter = !sceneryOnly && exclude >= 0 && size_t(exclude) < routes.objects.size()
                               ? events.life.find(routes.objects[exclude].id)
                               : nullptr;
@@ -88,6 +88,7 @@ inline double Scene::Data::trace(Vertex origin, Vertex ray, double limit, int *i
                 tri.joint ? intersect(local, dir, obj.posed(tri)) : intersect(local, dir, tri);
             if (dist < limit) {
                 limit = dist;
+                if (head) *head = tri.head;
                 if (index)
                     *index = obj.object;
                 if (normal) {
@@ -114,9 +115,9 @@ inline double Scene::Data::trace(Vertex origin, Vertex ray, double limit, int *i
 
 // Ray is a unit vector. Distances are in world metres.
 inline double Scene::Data::cast(const Terrain &t, Vertex o, Vertex ray, double limit, int source,
-                                int &index, Vertex *normal) const {
+                                int &index, Vertex *normal, bool *head) const {
     index = -1;
-    double end = trace(o, ray, limit, &index, source, normal);
+    double end = trace(o, ray, limit, &index, source, normal, false, head);
     for (double z = .05; z < end; z += .2) {
         auto v = o + ray * z;
         if (v.z <= t.surface(v.x, v.y)) {
