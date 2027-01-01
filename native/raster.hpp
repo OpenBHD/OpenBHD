@@ -132,7 +132,7 @@ struct Raster {
                     if (clipHeight > eye.z && horizon - (y + .5) < (clipHeight - eye.z) * focal * z)
                         continue;
                     uint32_t color = tri.color;
-                    if (tri.texture) {
+                    if (tri.texture && (pixels || tri.cutout)) {
                         auto uv =
                             (ta * ((1 - i - j) * a.z) + tb * (i * b.z) + tc * (j * c.z)) * (1. / z);
                         color = surface ? surface->sample(uv.x, uv.y, tri.cutout, facet.mip)
@@ -146,7 +146,7 @@ struct Raster {
                         }
                     }
                     depth[n] = float(z);
-                    pixels[n] = lighting ? lighting->shade(color, 1. / z) : color;
+                    if (pixels) pixels[n] = lighting ? lighting->shade(color, 1. / z) : color;
                 }
             }
         }
@@ -162,6 +162,10 @@ struct Raster {
         double lo = (leftBound - w * .5) / focal, hi = (std::min(w, rightBound) - w * .5) / focal;
         if ((a.x < lo * a.z && b.x < lo * b.z && c.x < lo * c.z) ||
             (a.x > hi * a.z && b.x > hi * b.z && c.x > hi * c.z))
+            return;
+        double upper = -horizon / focal, lower = (h - horizon) / focal;
+        if ((a.y < upper * a.z && b.y < upper * b.z && c.y < upper * c.z) ||
+            (a.y > lower * a.z && b.y > lower * b.z && c.y > lower * c.z))
             return;
         Vertex clipped[4], uv[4], prev = c, last = tri.uv[2];
         auto normal = [&](int i) {

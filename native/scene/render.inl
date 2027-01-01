@@ -129,6 +129,9 @@ void Scene::draw(const Terrain &t, const Player &p, double pitch, double zoom, i
                        right = (last - pass.w * .5) / pass.focal;
                 double nl = std::hypot(1., left), nr = std::hypot(1., right);
 
+                const double upper = -pass.horizon / pass.focal;
+                const double lower = (pass.h - pass.horizon) / pass.focal;
+                const double nu = std::hypot(1., upper), nd = std::hypot(1., lower);
                 for (const auto &obj : d.world.objects) {
                     if (!obj.visible)
                         continue;
@@ -136,6 +139,7 @@ void Scene::draw(const Terrain &t, const Player &p, double pitch, double zoom, i
                     double radius = obj.visual ? obj.visualRadius : obj.radius;
                     if (c.z + radius < .035 || c.z - radius > 1250 ||
                         c.x - left * c.z < -radius * nl || c.x - right * c.z > radius * nr ||
+                        c.y - upper * c.z < -radius * nu || c.y - lower * c.z > radius * nd ||
                         obj.position.z + radius < pass.clipHeight ||
                         std::abs(c.x) > radius + (c.z + radius) * pass.w * .5 / pass.focal)
                         continue;

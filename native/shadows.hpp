@@ -11,7 +11,6 @@ class Shadows {
     static constexpr int side = 768, scale = 12;
     static constexpr double bias = 2048;
     std::vector<float> heights;
-    std::vector<uint32_t> scratch;
     double x = 0, y = 0, sx = 0, sy = 0, opacity = 0;
     Vertex project(Vertex p) const {
         return {(p.x + sx * p.z) * scale - x, (p.y + sy * p.z) * scale - y, bias + p.z};
@@ -44,22 +43,26 @@ class Shadows {
         x = std::floor((eye.x + sx * eye.z) * scale) - side / 2;
         y = std::floor((eye.y + sy * eye.z) * scale) - side / 2;
         heights.assign(side * side, 0);
-        scratch.resize(side * side);
-        Raster light{side, side, 1, 0, scratch.data(), heights.data(), {}, {}, {}};
-        for (const auto &obj : world.objects) {
-            if (!obj.visible)
-                continue;
-            auto center = project(obj.position);
-            double extent = (obj.visual ? obj.visualRadius : obj.radius) * scale * 1.6;
-            if (center.x < -extent || center.y < -extent || center.x > side + extent ||
-                center.y > side + extent)
-                continue;
-            for (const auto &tri : *(obj.visual ? obj.visual : obj.mesh)) {
-                auto vertex = [&](Vertex v) { return project(obj.point(v, tri)); };
-                light.fill(vertex(tri.a), vertex(tri.b), vertex(tri.c), tri, tri.uv[0], tri.uv[1],
-                           tri.uv[2]);
+        // Depth only. Disjoint strips preserve triangle order and alpha-tested holes.
+        RenderPool::instance().split(side, 96, [&](int first, int last) {
+            Raster light{side, side, 1, 0, nullptr, heights.data(), {}, {}, {}};
+            light.leftBound = first;
+            light.rightBound = last;
+            for (const auto &obj : world.objects) {
+                if (!obj.visible)
+                    continue;
+                auto center = project(obj.position);
+                double extent = (obj.visual ? obj.visualRadius : obj.radius) * scale * 1.6;
+                if (center.x < first - extent || center.y < -extent || center.x > last + extent ||
+                    center.y > side + extent)
+                    continue;
+                for (const auto &tri : *(obj.visual ? obj.visual : obj.mesh)) {
+                    auto vertex = [&](Vertex v) { return project(obj.point(v, tri)); };
+                    light.fill(vertex(tri.a), vertex(tri.b), vertex(tri.c), tri, tri.uv[0], tri.uv[1],
+                               tri.uv[2]);
+                }
             }
-        }
+        });
     }
     double shade(Vertex point, bool enhanced = false) const {
         if (opacity < .02)
