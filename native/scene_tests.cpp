@@ -8,6 +8,7 @@
 #include "mile_replay.hpp"
 #include "last_stand_replay.hpp"
 #include "radio_tests.hpp"
+#include "radio_replay.hpp"
 #include "ladder_tests.hpp"
 #include "platform_replay.hpp"
 #include "transport_replay.hpp"
@@ -906,6 +907,7 @@ int main(int argc, char **argv) {
         if (code == "BH00" || code == "BH08")
             powerCut(root, m, t);
         if (code == "BH08") {
+            qa::radio::replay(root, m, t);
             qa::radioDemolition(root, m, t);
             qa::stairwell(root, m, t);
             squadClearance(root, m, t);

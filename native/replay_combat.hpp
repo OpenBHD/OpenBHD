@@ -48,7 +48,7 @@ inline bool exposedBody(const World &world, size_t index, Vertex eye, Vertex &ai
 
 // Choose aim and movement together for the next 100 ms of gameplay.
 inline Control combatFrame(const Session &session, size_t actors, double heading, bool run,
-                           bool checkBody = false) {
+                           bool checkBody = false, double range = 160.) {
     const auto &s = session.scene;
     const auto &p = session.player;
     const auto &rifle = session.rifle;
@@ -67,7 +67,7 @@ inline Control combatFrame(const Session &session, size_t actors, double heading
         if (f.team != 2 || !s.missionEvents().life.alive(f.id))
             continue;
         double dist = std::hypot(f.x - p.x, f.y - p.y);
-        if (dist < (checkBody ? 160 : 90))
+        if (dist < (checkBody ? range : 90))
             candidates.emplace_back(dist - (f.type == 1698 ? 30 : 0), i);
     }
     std::sort(candidates.begin(), candidates.end());

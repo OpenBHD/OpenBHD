@@ -14,10 +14,10 @@ The reference is the 32-bit game with Team Sabre installed. Compare the default 
 | Opening checkpoints exchanged between Linux x64 and Windows x64 under Wine | 28 of 28 | 100.0% |
 | BMS rules accepted | 2,730 of 3,197 | 85.4% |
 | WAC blocks enabled | 1,379 of 1,397 | 98.7% |
-| Campaign missions completed by the automated player | 2 of 27 | 7.4% |
+| Campaign missions completed by the automated player | 3 of 27 | 11.1% |
 | Full campaign missions verified against retail from start to finish | 0 of 27 | 0.0% |
 
-Weapons Range South is a training map. The 27 campaign missions include 16 in Black Hawk Down and 11 in Team Sabre. Automated players finished Last Stand and Mogadishu Mile solo and with two, three and four native LAN players. No overall parity percentage is available.
+Weapons Range South is a training map. The 27 campaign missions include 16 in Black Hawk Down and 11 in Team Sabre. Automated players finished Radio Aidid, Last Stand and Mogadishu Mile solo. Last Stand and Mogadishu Mile also passed with two, three and four native LAN players. No overall parity percentage is available.
 
 ## Campaigns
 
@@ -31,7 +31,7 @@ BMS coverage measures the share of nonempty event rules accepted at load time. A
 | BH03 | River Raid | 59.2% | 60 | 1 | Trace each boat and passenger order through dismount and extraction. |
 | BH04 | Gasoline Alley | 93.8% | 9 | 0 | Compare the Humvee ambush, vehicle damage and squad regrouping. |
 | BH06 | Besieged | 87.2% | 15 | 0 | Survive the opening ride with normal enemy sight. Record civilian losses. |
-| BH08 | Radio Aidid | 100.0% | 0 | 0 | Follow the generator objective through the final win and loss branches. |
+| BH08 | Radio Aidid | 100.0% | 0 | 0 | Repeat the solo finish on LAN and compare the extraction with retail. |
 | BH10 | Russian Underground | 86.3% | 20 | 7 | Resolve the seven disabled script blocks and follow the door gun transfer. |
 | BH11 | Shattered Palace | 87.2% | 17 | 1 | Trace the first missing event dependency and confirm squad arrival times. |
 | BH13 | Diplomatic Immunity | 80.2% | 20 | 3 | Check the escort turn at tick 2538, the player death at 59 seconds and embassy pickups. |

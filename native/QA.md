@@ -617,7 +617,7 @@ Compare the original load screen at 1024 × 768 with the centered 4:3 native pag
 
 ### Radio Aidid endings
 
-The event test sets the four earlier milestones and puts the player in the extraction area. Check the one-second delay, helicopter dispatch, fifth objective and victory dialogue. A separate casualty test checks the two-second delay and failure dialogue. The flyby test moves the helicopter into the script area. All 177 rules load, but the route from mission start to extraction still needs a full playthrough. See [retail save comparisons](RETAIL_SAVES.md#event-timing) for the separate range experiment.
+The event test sets the four earlier milestones and puts the player in the extraction area. Check the one-second delay, helicopter dispatch, fifth objective and victory dialogue. A separate casualty test checks the two-second delay and failure dialogue. The flyby test moves the helicopter into the script area. All 177 rules load. The separate solo replay starts at the campaign spawn. See [retail save comparisons](RETAIL_SAVES.md#event-timing) for the separate range experiment.
 
 ### Bandit's Crossing river landing
 
@@ -962,3 +962,12 @@ Before the fix, the generator and radio equipment credited objectives two and th
 The test fires at the mast and then places a charge facing west from (488, -1716.46, 54.65). Planting alone must leave the mast alive. A close explosion destroys it, removes the mesh and fires event 123. Events 132 and 136 follow after the delay with the player back in area 21. A charge on the ground floor and a separate run with the protection flag set on the mast must both leave the objective open.
 
 All three cases passed on Linux x64 and Windows x64 under Wine. The mast uses the existing blast falloff and line of sight check. Its 100 health and resistance to rifle fire are provisional. The [mission walkthrough](https://portforward.com/games/walkthroughs/Delta-Force-Black-Hawk-Down/Mission-6-Radio-Aidid.htm) describes rooftop demolition. A retail damage comparison is still needed.
+
+
+## Radio Aidid solo completion
+
+Run `sh native/test.sh "$game"` with Black Hawk Down 1.4.0.20 and Team Sabre. The BH08 replay uses normal input from the original campaign start. It leaves enemy sight, damage, equipment, buildings, actors and scripts intact.
+
+The player enters area 21, cuts power, climbs three flights, disables a radio and takes the west ladder to the roof. After planting a charge, the player returns downstairs and detonates inside area 21. The replay checks that the tower fell, the delayed orders fired and both vehicles reached their waypoints. The route passes ammunition crate 3206 on the return trip. Without that stop the player ran dry and died before extraction.
+
+Linux x64 and Windows x64 under Wine both finished in 2,480 frames of 100 ms each. The player completed all five objectives with 10 health, 359 firing frames and 21 rounds loaded plus 185 in reserve. A full 32-bit retail comparison remains open.
