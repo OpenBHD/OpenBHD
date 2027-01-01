@@ -164,6 +164,10 @@ void Scene::draw(const Terrain &t, const Player &p, double pitch, double zoom, i
                         for (const auto &tri : d.bow)
                             pass.triangle(point(tri.a), point(tri.b), point(tri.c), tri);
                     }
+                    if (target.pending && target.clipHeight > target.eye.z &&
+                        !obj.animated() && !obj.curvature &&
+                        !d.water.coverage.visible(target, c, radius))
+                        continue;
                     pass.instance = &obj;
                     const auto &mesh =
                         obj.visual ? *obj.visual : obj.curvature
