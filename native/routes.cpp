@@ -35,7 +35,7 @@ const std::vector<size_t> *RouteRuntime::targets(bool group, int id) const {
 
 RouteRuntime::RouteRuntime(const Mission &mission)
     : objects(mission.objects), legacyReplay(mission.slotRules()),
-      harborRules(mission.profile == SimulationProfile::Current), activated(mission.events.size()) {
+      currentBoatRules(mission.profile == SimulationProfile::Current), activated(mission.events.size()) {
     for (const auto &a : mission.areas)
         if (!areas.emplace(a[0], a).second)
             areas[a[0]] = {};
@@ -446,6 +446,14 @@ void RouteRuntime::advance(size_t index, Driver &driver, double dt) {
         return;
     }
     const bool riverBoat = !legacyReplay && afloat && o.type == 1256;
+    const bool assaultBoat = currentBoatRules && afloat && o.type == 6214;
+    if (assaultBoat) {
+        // SSN 258 accelerates from rest and reaches about 13.5 m/s
+        // at the authored speed 30 on the TS03 river approach.
+        double before = driver.velocity;
+        driver.velocity += std::clamp(driver.patrol * .45 - before, -4.5 * dt, 4.5 * dt);
+        remaining = (before + driver.velocity) * .5 * dt;
+    }
     if (riverBoat) {
         // BH02 boat 746 covers 28.1 m in 715 ticks at patrol speed 10.
         // At speed 5 it covers 4.46 m in 226 ticks before coasting to rest.
@@ -530,7 +538,7 @@ void RouteRuntime::advance(size_t index, Driver &driver, double dt) {
         // Estimate a one metre margin inside the MED radius. Boat 746
         // already slowed near point 4 (radius 2), but the stop at point
         // 5 (radius 1) had not fired with 0.39 m left. Keep momentum.
-        if (riverBoat && target.waypointDistance > 0 && distance <= target.waypointDistance - 1.) {
+        if ((riverBoat || assaultBoat) && target.waypointDistance > 0 && distance <= target.waypointDistance - 1.) {
             driver.visited.insert(it->first);
             ++reached;
             o.waypoint = target.nextMarker >= 0 ? target.nextMarker : o.waypoint + 1;

@@ -668,6 +668,11 @@ EventRuntime::EventRuntime(const Mission &mission)
             if (it == targets.end()) {
                 // Resolve the destination first. A bad list, waypoint or
                 // follow target is still an invalid order.
+                // Jungle Raid dispatches the player boat and a vacant
+                // escort group together. Keep valid speed orders atomic.
+                if (mission.profile == SimulationProfile::Current && a[1] == 11 &&
+                    a[4] <= 255 && vacant(a[3], true))
+                    return true;
                 if (redirect && a[4] != 125)
                     return vacant(a[3], a[1] == 1);
                 return groupSpeed && supported(a);

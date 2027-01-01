@@ -1101,3 +1101,20 @@ At ticks 444 and 766 all five absent groups satisfied Dead and Not Alive. An unc
 For a separate check, extract the original TS03 mission and sidecars unchanged into a disposable installation. Start Jungle Raid in Instant Action. Save without moving or firing. Run `compare_events "$game" "$copy"/0tsbhd_03*.bmx`.
 
 At ticks 495, 1088 and 1636 both Linux x64 and Windows x64 under Wine matched 51 of 53 nonempty event states, previously 48. Events 31, 32 and 33 now fire on the opening update. Events 0 and 40 remain unsupported. At tick 1636 the native boat was 109.25 metres from its retail position.
+
+## Jungle Raid boat approach
+
+Event 0 sets the routes and speeds of the player boat and an absent escort group. The missing recipient used to block the entire batch, including the timer for event 40. The movement model now accelerates the assault boat from rest and uses the authored waypoint radius on turns. Acceleration and cruising speed are estimates.
+
+Use the stock Team Sabre 1.4.0.20 files for TS03 in a disposable installation. Leave the mounted gun idle. Save at several points along the river and run `compare_events --actor 258 "$game" "$copy"/0tsbhd_03*.bmx`.
+
+The first two runs provided seven samples between ticks 233 and 1877. At tick 1636 the horizontal error for boat 258 fell from 109.25 to 9.94 metres. A separate run after calibration gave the following results.
+
+| Retail tick | Previous error | Current error |
+| ---: | ---: | ---: |
+| 236 | 2.72 m | 3.32 m |
+| 1106 | 69.90 m | 4.50 m |
+| 2383 | 181.85 m | 18.63 m |
+| 2910 | 226.39 m | 11.01 m |
+
+The earliest sample regressed by 60 centimetres. The largest remaining error is on the turn into route 3. All 53 event latches matched at each of the eleven samples. Only the opening was tested. Linux x64 and Windows x64 under Wine agreed on the comparison reports. The route test also compares the first 30 seconds at 32, 64 and 125 updates per second.

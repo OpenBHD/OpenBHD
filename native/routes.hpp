@@ -24,7 +24,7 @@ class RouteRuntime {
         return offset;
     }
     static bool vehicle(const Object &object);
-    bool harborBoat(int type) const { return harborRules && (type == 6252 || type == 6283); }
+    bool harborBoat(int type) const { return currentBoatRules && (type == 6252 || type == 6283); }
     static bool aircraft(int type) {
         return type == 1232 || type == 1236 || type == 1243 || type == 1269 || type == 1272 ||
                type == 1287 || type == 1289 || type == 6284 || type == 4643;
@@ -67,7 +67,7 @@ class RouteRuntime {
     }
 
   private:
-    bool legacyReplay, harborRules;
+    bool legacyReplay, currentBoatRules;
     using Point = std::pair<int, int>;
     struct Driver {
         double patrol = 0, combat = 0, velocity = 0, coast = 0, approach = 1, roadScale = .88;

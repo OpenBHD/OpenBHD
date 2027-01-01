@@ -236,6 +236,58 @@ void markaDeparture(const Mission &mission) {
     assert(!routes.dispatched(20));
 }
 
+void jungleBoat(const Mission &m) {
+    EventRuntime events(m);
+    assert(events.implemented[0] && events.implemented[40]);
+    Player player(m.start);
+    RouteRuntime boat(m);
+    boat.water = m.waterLevel * .5;
+    assert(boat.carrier >= 0);
+    auto &o = boat.objects.at(boat.carrier);
+    assert(o.id == 258 && o.type == 6214);
+    EventRuntime::Movement move{boat.objects, {}};
+    move.issue = [&](const auto &commands) {
+        // The route and speed apply to the player boat. The absent
+        // escort must neither suppress this batch nor duplicate it.
+        assert(commands.size() == 2);
+        for (auto &cmd : commands) {
+            assert(cmd.id == 258);
+            boat.command(cmd);
+        }
+        return true;
+    };
+    events.step(0, player, &move);
+    assert(events.triggered[0] && events.latched(40) && !events.triggered[40]);
+    int previous = 0;
+    auto sample = [&](int tick, double x, double y) {
+        boat.step((tick - previous) / 62., player, events);
+        previous = tick;
+        assert(std::hypot(o.x - x, o.y - y) < 11.);
+        assert(o.z == boat.water && boat.speed(boat.carrier) == 30);
+    };
+    sample(233, 85.820, -1588.418);
+    sample(495, 61.816, -1546.238);
+    sample(1088, 53.675, -1412.222);
+    sample(1636, 75.221, -1301.125);
+    sample(1877, 100.733, -1246.606);
+
+    // Compare the same thirty seconds in one-second steps and at server rates.
+    auto track = [&](int hz) {
+        RouteRuntime r(m);
+        r.water = boat.water;
+        EventRuntime state(m);
+        for (int i = 0; i < 30 * hz; ++i)
+            r.step(1. / hz, player, state);
+        return r.objects.at(r.carrier);
+    };
+    const auto reference = track(1);
+    for (int hz : {32, 64, 125}) {
+        const auto other = track(hz);
+        assert(other.waypoint == reference.waypoint && other.route == reference.route);
+        assert(std::hypot(other.x - reference.x, other.y - reference.y) < 1.e-6);
+    }
+}
+
 void riverLanding(const Mission &mission) {
     RouteRuntime r(mission);
     r.water = mission.waterLevel * .5;
@@ -295,6 +347,8 @@ void retail(const std::filesystem::path &root) {
             assert(r.carrier >= 0);
             auto &o = r.objects[r.carrier];
             assert(o.route == (code == "TS03" ? 2 : 1));
+            if (code == "TS03")
+                jungleBoat(mission);
             if (code == "TS02") {
                 auto next = [&](int route, int point) {
                     for (const auto &v : mission.objects)
