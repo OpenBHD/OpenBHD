@@ -936,3 +936,13 @@ In Last Stand, marker 9998 places the third player across a wall in building 320
 For compact automatic spawns on foot, the engine checks the path from the leader at three heights. If scenery blocks the path, the player shares the original start. This changed only the third Last Stand marker among the installed on-foot formations. Vehicle insertions and explicit `--map` starts keep their positions. The mission files stay unchanged.
 
 Use matching builds and load the mission the same way on every peer. The mission fingerprint distinguishes automatic Campaign Co-op starts from an explicit map, even when the files are identical.
+
+## Radio Aidid rooftop demolition
+
+Run `sh native/test.sh "$game"` with Black Hawk Down 1.4.0.20 and Team Sabre installed. The BH08 fixture in `radio_tests.hpp` moves the player between floors. It leaves enemy sight enabled and uses the mission's own targets and event chain. It does not count as a playthrough.
+
+Before the fix, the generator and radio equipment credited objectives two and three. Event 120 detected a charge near the mast. Detonation left SSN 618 alive because type 1615 had no structural health. Objective four remained open.
+
+The test fires at the mast and then places a charge facing west from (488, -1716.46, 54.65). Planting alone must leave the mast alive. A close explosion destroys it, removes the mesh and fires event 123. Events 132 and 136 follow after the delay with the player back in area 21. A charge on the ground floor and a separate run with the protection flag set on the mast must both leave the objective open.
+
+All three cases passed on Linux x64 and Windows x64 under Wine. The mast uses the existing blast falloff and line of sight check. Its 100 health and resistance to rifle fire are provisional. The [mission walkthrough](https://portforward.com/games/walkthroughs/Delta-Force-Black-Hawk-Down/Mission-6-Radio-Aidid.htm) describes rooftop demolition. A retail damage comparison is still needed.
