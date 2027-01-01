@@ -83,7 +83,7 @@ Verification prints one row per map. It reads archives and terrain data. It does
 
 ## Linux build and tests
 
-From the repository root on Linux with GCC, GNU Make, MinGW-w64, Python 3 and Pillow installed, run
+From the repository root on Linux with GCC, GNU Make, MinGW-w64 and Python 3 installed, run
 
 ```sh
 game="/path/to/Delta Force Black Hawk Down"
