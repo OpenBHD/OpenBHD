@@ -5,6 +5,7 @@
 #include "raster.hpp"
 #include "scene.hpp"
 #include "mile_replay.hpp"
+#include "ladder_tests.hpp"
 #include "platform_replay.hpp"
 #include "transport_replay.hpp"
 #include "weapon.hpp"
@@ -903,6 +904,7 @@ int main(int argc, char **argv) {
             powerCut(root, m, t);
         if (code == "BH08") {
             squadClearance(root, m, t);
+            qa::roofAccess(root, m, t);
             proneRoll(root, m, t);
             rollAgainstWall(root, m, t);
         }

@@ -13,6 +13,7 @@ void Scene::participant(size_t slot) {
         swap(d.boardingCabin, a.boardingCabin);
         swap(d.climbing, a.climbing);
         swap(d.climb, a.climb);
+        swap(d.grip, a.grip);
         swap(d.jump, a.jump);
         swap(d.immersion, a.immersion);
         swap(d.velocity, a.velocity);

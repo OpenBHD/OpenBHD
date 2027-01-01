@@ -134,7 +134,7 @@ bool Scene::select(const Player &p, Slot choice) {
 }
 
 bool Scene::useEquipment(const Terrain &t, const Player &p, double pitch) {
-    if (!data || !p.alive || p.carrier || data->ride.armed() ||
+    if (!data || !p.alive || data->grip.active() || p.carrier || data->ride.armed() ||
         data->events.result != EventRuntime::Result::Running ||
         (t.water > 0 && p.z + p.eyeHeight() <= t.water))
         return false;
@@ -167,7 +167,7 @@ bool Scene::useEquipment(const Terrain &t, const Player &p, double pitch) {
 }
 
 bool Scene::fire(const Terrain &t, const Player &p, double pitch) {
-    if (!data || !p.alive || data->events.result != EventRuntime::Result::Running ||
+    if (!data || !p.alive || data->grip.active() || data->events.result != EventRuntime::Result::Running ||
         (t.water > 0 && !p.carrier && p.z + p.eyeHeight() <= t.water))
         return false;
     auto &d = *data;

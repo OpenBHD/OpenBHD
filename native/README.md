@@ -37,6 +37,8 @@ The weapons range opens in first person with the CAR15 and original training tar
 | Home and Space | Center on your position or fit all objects |
 | Escape | Open the pause menu or resume. LAN play continues while the menu is open. |
 
+In Radio Aidid, stand facing a ladder and hold W to climb. Release W to stop or hold S to go back. To descend, face the roof opening from the ladder side and walk forward.
+
 In TS02, return to the same open door after destroying the radios. Stand near the spot where you stepped out and press E to board.
 
 In TS05, wait for the landing zone order and press S to leave the minigun. Turn toward the tail and walk down the ramp. In TS06, follow the squad through the rear door. Swim into the side of the boat at the surface to climb aboard.
