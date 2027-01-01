@@ -9,7 +9,7 @@ The reference is the 32-bit game with Team Sabre installed. Compare the default 
 | Maps loaded | 28 of 28 | 100.0% |
 | Editor BMS and WAC round trips | 28 of 28 | 100.0% |
 | Native LAN opening tests, 90 ticks with two, three and four players | 84 of 84 | 100.0% |
-| Native co-op automated completions by roster size | 21 of 81 | 25.9% |
+| Native co-op automated completions by roster size | 24 of 81 | 29.6% |
 | Campaign Co-op start markers read | 109 of 109 | 100.0% |
 | Opening checkpoints exchanged between Linux x64 and Windows x64 under Wine | 28 of 28 | 100.0% |
 | BMS rules accepted | 2,855 of 3,197 | 89.3% |
@@ -17,7 +17,7 @@ The reference is the 32-bit game with Team Sabre installed. Compare the default 
 | Campaign missions completed by the automated player | 8 of 27 | 29.6% |
 | Full campaign missions verified against retail from start to finish | 0 of 27 | 0.0% |
 
-Weapons Range South is a training map. The 27 campaign missions include 16 in Black Hawk Down and 11 in Team Sabre. Automated players finished Radio Aidid, Valiant Soldiers, Last Stand, Mogadishu Mile, Drug Smuggling Harbor, Attempted Arrest and Kharq Island Infiltration solo and with two, three and four native LAN players. Gasoline Alley also passed solo. No overall parity percentage is available.
+Weapons Range South is a training map. The 27 campaign missions include 16 in Black Hawk Down and 11 in Team Sabre. Automated players finished Gasoline Alley, Radio Aidid, Valiant Soldiers, Last Stand, Mogadishu Mile, Drug Smuggling Harbor, Attempted Arrest and Kharq Island Infiltration solo and with two, three and four native LAN players. No overall parity percentage is available.
 
 ## Campaigns
 
@@ -29,7 +29,7 @@ BMS coverage measures the share of nonempty event rules accepted at load time. A
 | BH01 | Marka Breakdown | 92.0% | 13 | 0 | Check event 115, the first casualty and event 35 in the ambush. |
 | BH02 | Bandit's Crossing | 93.8% | 11 | 0 | Check group 59 after its last marker and the truck turn after tick 5592. |
 | BH03 | River Raid | 73.5% | 39 | 1 | Trace each boat and passenger order through dismount and extraction. |
-| BH04 | Gasoline Alley | 100.0% | 0 | 0 | Check extraction with each LAN roster and compare retail boarding timing. |
+| BH04 | Gasoline Alley | 100.0% | 0 | 0 | Compare the convoy damage, rear boarding and unlock timing with retail. |
 | BH06 | Besieged | 87.2% | 15 | 0 | Survive the opening ride with normal enemy sight. Record civilian losses. |
 | BH08 | Radio Aidid | 100.0% | 0 | 0 | Compare ladder speed, tower damage and extraction timing with retail. |
 | BH10 | Russian Underground | 86.3% | 20 | 7 | Resolve the seven disabled script blocks and follow the door gun transfer. |

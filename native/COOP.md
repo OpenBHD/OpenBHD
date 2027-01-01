@@ -105,6 +105,12 @@ The host operates the boat gun and plants charges. The other players cover the l
 
 The four-player replay switches from 20 Hz to 10 Hz for the last 11 seconds of the approach. At a steady 20 Hz, the AI squad died before landing in the runs tested. All three teams use 10 Hz inland. These are automated Linux loopback tests with matching OpenBHD builds.
 
+### Gasoline Alley
+
+Install Campaign Co-op and run `sh native/coop_test.sh "$game" BH04 --jobs 3`. The three lines starting with `alley` report each player's health, truck, position in centimetres and ammunition. The runner compares these values and the triggered events across peers.
+
+The host fires the Humvee gun and handles the explosives. Passengers cover the approach with rifles. All players board the same truck through the rear step. The replay waits in cover until 331.5 seconds on the mission clock. A fixed wait after arrival put the four-player team ahead of the convoy.
+
 ## Dedicated host
 
 The [dedicated server](https://github.com/OpenBHD/OpenBHD-Server) runs the simulation without occupying a player slot. Start the server before connecting any players. Every player uses the same `--join` command described above. Build the client and server from matching engine sources. Clients that predate the dedicated lobby option cannot take the lead slot.

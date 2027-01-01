@@ -1,5 +1,6 @@
 #include "coop.hpp"
 #include "coop_arrest.hpp"
+#include "coop_alley.hpp"
 #include "coop_valiant.hpp"
 #include "coop_kharq.hpp"
 #include <iostream>
@@ -240,7 +241,8 @@ int main(int argc, char **argv) try {
     bool rescue = args.back() == "--rescue";
     bool valiant = args.back() == "--valiant";
     bool kharq = args.back() == "--kharq";
-    if (fixture || closing || ambush || landing || rescue || valiant || kharq) args.pop_back();
+    bool alley = args.back() == "--alley";
+    if (fixture || closing || ambush || landing || rescue || valiant || kharq || alley) args.pop_back();
     if (host && enabled) args.emplace_back("--revive");
     Match game(root, host, args, true);
     std::cout << "loading " << game.local << std::endl;
@@ -259,6 +261,11 @@ int main(int argc, char **argv) try {
         game.map.events[46].delay = 0;
     }
     game.begin(root, terrain);
+    if (alley) {
+        require(game.generatedStarts && game.map.code == "BH04", "Install Campaign Co-op BH04");
+        qa::alleyFinish(game, terrain, root);
+        return 0;
+    }
     if (kharq) {
         require(game.generatedStarts && game.map.code == "TS06", "Install Campaign Co-op TS06");
         qa::kharq::insertion(game, terrain, root);

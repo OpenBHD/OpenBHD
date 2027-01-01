@@ -28,7 +28,7 @@ def run(case):
         for _ in range(count - 1):
             launch("join", "127.0.0.1")
         rows = []
-        timeout = {"--kharq": 900, "--rescue": 420, "--valiant": 420}.get(fixture, 90)
+        timeout = {"--alley": 900, "--kharq": 900, "--rescue": 420, "--valiant": 420}.get(fixture, 90)
         for process in processes:
             output = process.communicate(timeout=timeout)[0]
             if process.returncode:
@@ -39,17 +39,17 @@ def run(case):
             prefix = f"closing {count} 50 2"
         if fixture == "--ambush":
             prefix = f"ambush {count} "
-        if fixture == "--kharq":
-            prefix = f"kharq {count} win "
+        if fixture in ("--kharq", "--alley"):
+            prefix = f"{fixture[2:]} {count} win "
         if fixture == "--landing":
             prefix = f"landing {count} "
         if fixture in ("--rescue", "--valiant"):
             prefix = f"{fixture[2:]} {count} "
         if len(set(rows)) != 1 or not rows[0].startswith(prefix):
             raise RuntimeError(str(rows))
-        if fixture == "--kharq":
+        if fixture in ("--kharq", "--alley"):
             if " events " not in rows[0]:
-                raise RuntimeError("Incomplete Kharq report")
+                raise RuntimeError("Incomplete campaign report")
             return True, rows[0]
         if fixture in ("--rescue", "--valiant"):
             if " pickup " not in rows[0] or " events " not in rows[0]:
@@ -82,6 +82,9 @@ def main():
                  for mode in ("--closing", "--closing-legacy") for count in range(2, 5))
     if "BH17" in codes and (args.game / "CampaignCoop/LAN/ccbh17.bms").is_file():
         cases.extend((args.program.resolve(), args.game.resolve(), "BH17", count, "--valiant")
+                     for count in range(2, 5))
+    if "BH04" in codes and (args.game / "CampaignCoop/LAN/ccbh04.bms").is_file():
+        cases.extend((args.program.resolve(), args.game.resolve(), "BH04", count, "--alley")
                      for count in range(2, 5))
     if "TS06" in codes and (args.game / "CampaignCoop/LAN/ccts06.bms").is_file():
         cases.extend((args.program.resolve(), args.game.resolve(), "TS06", count, "--kharq")

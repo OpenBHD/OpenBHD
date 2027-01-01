@@ -1471,3 +1471,9 @@ Linux x64 and Windows x64 under Wine passed this controlled test. The 850 ms cli
 Run the BH04 scene test with the unmodified combined 1.4.0.20 game files. Leaving the garage after event 109 resulted in death near the doorway. The finishing route plants a charge beside 4214 on foot, waits three frames, exits west under the low door and takes cover south of the pickup before the reinforcements arrive. Wait for events 108 and 109, detonate the charge and board the rear of truck 4564.
 
 Linux x64 and Windows x64 under Wine both credited the convoy at tick 1138, dismounted at 1141 and finished after another 2270 steps at 10 Hz following the exit animation. Both reached events 113 and 114, all six credits and a blue win with 10 health. The replay uses normal controls throughout. No retail finish or LAN completion is counted here.
+
+## Gasoline Alley native LAN finish
+
+The BH04 matrix passed 14 sessions on Linux x64, including three complete Campaign Co-op matches on loopback TCP. The first four-player route stuck at the corner near (-415, 437). The wider exit needs a turn at (-417, 435.4). A passenger who stopped to shoot fell behind at tick 1409. Suppressing that pause when trailing the lead by 1.5 metres kept the group together.
+
+The host earned convoy credit at tick 1138. All nine processes reported a blue win at tick 3420 with six objectives and truck 4564. Final health was 28 and 64 for two players, 46, 82 and 100 for three, and 46, 100, 100 and 82 for four. The automation can overlap players on foot. The truck seats were distinct. These tests cover matching native builds only.

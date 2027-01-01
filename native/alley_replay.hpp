@@ -8,6 +8,40 @@
 namespace bhd::qa {
 // Predict one frame of vehicle translation and turn. Session moves the
 // Humvee before it resolves the shot. Only past transforms are available.
+template <class Frame>
+inline void alleyAim(Frame &c, const Mission &m, const Session &s, const Carriage &gun,
+                     const Instance &hull, size_t index, Vertex &last, double &yaw) {
+    const auto &objects = s.scene.positions();
+    const auto &world = *s.scene.world();
+    const auto &e = s.scene.missionEvents();
+    const auto &p = s.player;
+    constexpr double degrees = 57.2957795;
+    const auto travel = hull.position - last;
+    const double turn = std::remainder(objects[index].heading - yaw, 360.);
+    last = hull.position;
+    yaw = objects[index].heading;
+    double best = 170;
+    for (size_t j = m.actorStart; j < objects.size(); ++j) {
+        const auto &o = objects[j];
+        if (o.team != 2 || !e.life.alive(o.id))
+            continue;
+        double distance = std::hypot(p.x - o.x, p.y - o.y);
+        if (distance > best)
+            continue;
+        auto view = p;
+        view.heading = std::atan2(o.x - p.x, o.y - p.y) * degrees;
+        auto eye = gun.eye(hull, view);
+        Vertex target{o.x, o.y, o.z + 1.2};
+        if (!exposedBody(world, j, eye, target, o.z))
+            continue;
+        auto ray = unitNormal(target - eye - travel);
+        best = distance;
+        c.heading = std::atan2(ray.x, ray.y) * degrees - turn;
+        c.pitch = std::asin(ray.z) * degrees - s.rifle.kick * std::exp(-.8);
+        c.held = true;
+    }
+}
+
 inline void alleyConvoy(const std::filesystem::path &root, const Mission &m, const Terrain &t,
                         Session &s) {
     s.begin(root, m, t, false);
@@ -26,7 +60,6 @@ inline void alleyConvoy(const std::filesystem::path &root, const Mission &m, con
     Vertex last = hull.position;
     double yaw = objects[index].heading;
     int credit = 0;
-    constexpr double degrees = 57.2957795;
     for (int tick = 1; tick <= 1250; ++tick) {
         if (e.completed[0] && s.apply(t, s.input(Action::Board))) {
             for (int i = 0; i < 10; ++i)
@@ -41,35 +74,45 @@ inline void alleyConvoy(const std::filesystem::path &root, const Mission &m, con
         assert(!s.ended() && p.usingGun);
         auto c = s.input(Action::Frame, .1);
         c.held = false;
-        const auto travel = hull.position - last;
-        const double turn = std::remainder(objects[index].heading - yaw, 360.);
-        last = hull.position;
-        yaw = objects[index].heading;
-        double best = 170;
-        for (size_t j = m.actorStart; j < objects.size(); ++j) {
-            const auto &o = objects[j];
-            if (o.team != 2 || !e.life.alive(o.id))
-                continue;
-            double distance = std::hypot(p.x - o.x, p.y - o.y);
-            if (distance > best)
-                continue;
-            auto view = p;
-            view.heading = std::atan2(o.x - p.x, o.y - p.y) * degrees;
-            auto eye = gun.eye(hull, view);
-            Vertex target{o.x, o.y, o.z + 1.2};
-            if (!exposedBody(world, j, eye, target, o.z))
-                continue;
-            auto ray = unitNormal(target - eye - travel);
-            best = distance;
-            c.heading = std::atan2(ray.x, ray.y) * degrees - turn;
-            c.pitch = std::asin(ray.z) * degrees - s.rifle.kick * std::exp(-.8);
-            c.held = true;
-        }
+        alleyAim(c, m, s, gun, hull, index, last, yaw);
         s.apply(t, c);
         if (!credit && e.completed[0])
             credit = tick;
     }
     throw std::runtime_error("BH04 convoy did not release the player");
+}
+
+template <class Move, class Crouch, class Check>
+inline void alleyApproach(Move go, Crouch crouch, Check checkApproach, bool wideExit) {
+    go(-407, 431, 1, 60);
+    if (wideExit)
+        go(-417, 435.4, .55, 40);
+    go(-425, 448, 1, 100);
+    go(-433.33, 443.5, .55, 46);
+    go(-438, 443.83, .55, 26);
+    go(-442.83, 452, .55, 46);
+    go(-449, 478, .9, 130);
+    go(-460, 493, 1, 65);
+    go(-462.17, 495, .55, 28);
+    go(-463.33, 508.17, .8, 80);
+    go(-472, 518, 1, 70);
+    go(-501, 521, .7, 100);
+    // Cross the western approach to credit the second objective.
+    go(-501.17, 505.8, .7, 80);
+    checkApproach();
+    go(-496, 497, .65, 55);
+    go(-495, 492.7, .5, 38);
+    crouch();
+    go(-491, 492.8, .5, 45);
+    crouch();
+    go(-480.5, 495.5, .5, 62);
+    go(-479.67, 496.17, .47, 18);
+    go(-479.33, 498.33, .47, 25);
+    go(-476.5, 503.67, .55, 66);
+    go(-479.5, 498, .55, 37);
+    go(-479.8, 495.4, .55, 30);
+    go(-484, 494.7, .65, 40);
+    go(-487, 492, .55, 29);
 }
 
 // Continue directly from the convoy replay without moving any actors.
@@ -106,33 +149,8 @@ inline void alleyGarage(const Mission &m, const Terrain &t, Session &run) {
             advance(x, y);
         assert(!run.ended());
     };
-    go(-407, 431, 1, 60);
-    go(-425, 448, 1, 100);
-    go(-433.33, 443.5, .55, 46);
-    go(-438, 443.83, .55, 26);
-    go(-442.83, 452, .55, 46);
-    go(-449, 478, .9, 130);
-    go(-460, 493, 1, 65);
-    go(-462.17, 495, .55, 28);
-    go(-463.33, 508.17, .8, 80);
-    go(-472, 518, 1, 70);
-    go(-501, 521, .7, 100);
-    // Cross the western approach to credit the second objective.
-    go(-501.17, 505.8, .7, 80);
-    assert(events.completed[1]);
-    go(-496, 497, .65, 55);
-    go(-495, 492.7, .5, 38);
-    assert(run.apply(t, run.input(Action::Crouch)));
-    go(-491, 492.8, .5, 45);
-    assert(run.apply(t, run.input(Action::Crouch)));
-    go(-480.5, 495.5, .5, 62);
-    go(-479.67, 496.17, .47, 18);
-    go(-479.33, 498.33, .47, 25);
-    go(-476.5, 503.67, .55, 66);
-    go(-479.5, 498, .55, 37);
-    go(-479.8, 495.4, .55, 30);
-    go(-484, 494.7, .65, 40);
-    go(-487, 492, .55, 29);
+    alleyApproach(go, [&] { assert(run.apply(t, run.input(Action::Crouch))); },
+                  [&] { assert(events.completed[1]); }, false);
     assert(events.completed[2] && events.triggered[64]);
     for (int id : {1062, 1063, 808, 810, 4346, 4360, 4362})
         assert(!events.life.alive(id));
