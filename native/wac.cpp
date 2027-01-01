@@ -394,7 +394,7 @@ struct WacRuntime::Program {
                 markers[{o.route, o.waypoint}] = SIZE_MAX;
             if (i >= actorStart && o.type != 1550 && !actorModel(o.type).empty())
                 subjects.emplace(o.id, Subject{i, false, initialCarrier(mission, o)});
-            else if (RouteRuntime::vehicle(o))
+            else if (RouteRuntime::vehicle(o, mission.patrolBoatRules()))
                 subjects.emplace(o.id, Subject{i, true, -1});
         }
         return stack.size() == 1;

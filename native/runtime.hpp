@@ -67,6 +67,10 @@ struct Mission {
     bool satchels = false;
     SimulationProfile profile = SimulationProfile::Current;
     std::array<bool, 125> emptyOneWay{};
+    bool legacyPatrolBoats = false;
+    bool patrolBoatRules() const {
+        return profile == SimulationProfile::Current && !legacyPatrolBoats;
+    }
     bool legacyVehiclePaths = false;
     bool batchedStartup = false;
     // BMS v17 advances startup countdowns in four batches. Include blank

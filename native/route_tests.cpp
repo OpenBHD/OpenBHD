@@ -446,6 +446,71 @@ void riverLanding(const Mission &mission) {
     sample(5592, 540.754, -307.095, 0);
 }
 
+void patrolBoats(Mission m) {
+    EventRuntime events(m);
+    RouteRuntime routes(m);
+    Player p(m.start);
+    routes.water = m.waterLevel * .5;
+    assert(routes.water > 0);
+    auto index = [&](int id) {
+        for (size_t i = 0; i < routes.objects.size(); ++i)
+            if (routes.objects[i].id == id)
+                return i;
+        return routes.objects.size();
+    };
+    auto lead = index(314);
+    assert(routes.controls(lead));
+    auto variant = routes.objects.at(lead);
+    variant.model = "WMG_VF";
+    assert(RouteRuntime::vehicle(variant, true));
+    variant.type = 6214;
+    assert(!RouteRuntime::vehicle(variant, true));
+    EventRuntime::Movement movement{routes.objects, {}};
+    movement.issue = [&](const auto &commands) {
+        for (const auto &cmd : commands)
+            if (cmd.vehicle)
+                routes.command(cmd);
+        return true;
+    };
+    auto enter = [&](int id) {
+        for (const auto &a : m.areas)
+            if (a[0] == id) {
+                p.x = (double(a[1]) + a[2]) / 131072;
+                p.y = (double(a[3]) + a[4]) / 131072;
+                events.step(0, p, &movement);
+                return;
+            }
+        assert(false);
+    };
+    auto check = [&](int id, int list, int point, int speed) {
+        auto i = index(id);
+        const auto &o = routes.objects.at(i);
+        assert(o.route == list && o.waypoint == point && routes.speed(i) == speed);
+    };
+    enter(40);
+    assert(events.triggered[14]);
+    check(314, 4, 0, 75);
+    check(326, 5, 0, 75);
+    check(612, 6, 5, 75);
+    routes.step(.5, p, events);
+    const auto stopped = routes.objects.at(lead);
+    assert(stopped.z == routes.water && !events.triggered[21]);
+    assert(std::hypot(stopped.x - m.objects[lead].x, stopped.y - m.objects[lead].y) > 1);
+    assert(events.life.kill(314));
+    events.step(0, p, &movement);
+    assert(events.triggered[21]);
+    check(1808, 4, 4, 75);
+    enter(20);
+    assert(events.triggered[23]);
+    check(1695, 6, 3, 75);
+    check(1813, 6, 4, 45);
+    check(1818, 6, 3, 75);
+    routes.step(1, p, events);
+    assert(routes.objects[lead].x == stopped.x && routes.objects[lead].y == stopped.y);
+    m.legacyPatrolBoats = true;
+    assert(!RouteRuntime(m).controls(lead) && !EventRuntime(m).implemented[14]);
+}
+
 void retail(const std::filesystem::path &root) {
     size_t carriers = 0, departed = 0;
     bool sabre = false;
@@ -475,6 +540,8 @@ void retail(const std::filesystem::path &root) {
             assert(r.reached >= 15);
         } else if (code == "BH02") {
             riverLanding(mission);
+        } else if (code == "TS06") {
+            patrolBoats(mission);
         } else if (code == "TS01" || code == "TS02" || code == "TS03") {
             assert(r.carrier >= 0);
             auto &o = r.objects[r.carrier];

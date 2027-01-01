@@ -63,7 +63,7 @@ inline Scene::Data::Data(const std::filesystem::path &root, const Mission &m, co
             if ((truck.team && o.team != truck.team) || !events.life.alive(o.id) ||
                 actorModel(o.type).empty() || routes.passengers.count(o.id) ||
                 !emplacements.onTurret(v, {o.x, o.y, o.z},
-                                       truck.group > 0 && RouteRuntime::vehicle(truck)))
+                                       truck.group > 0 && routes.controls(v.object)))
                 continue;
             if (gunner != SIZE_MAX) {
                 gunner = SIZE_MAX;

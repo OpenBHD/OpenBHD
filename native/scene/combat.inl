@@ -43,7 +43,7 @@ inline bool Scene::Data::strike(int index, Vertex point, Vertex normal, int poin
         }
     }
     effects.hit(elapsed, point, normal,
-                index >= 0 && RouteRuntime::vehicle(routes.objects[index]));
+                index >= 0 && routes.controls(index));
     return false;
 }
 

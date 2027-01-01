@@ -111,7 +111,7 @@ bool EventRuntime::accepts(const Record &t, const Mission &mission) const {
                 return false;
             // Every vehicle has a persistent arrival history. A missing
             // infantry walker (for example a passenger) cannot prove NOT.
-            if (t[2] == 7 && t[0] && !RouteRuntime::vehicle(mission.objects[who.first]))
+            if (t[2] == 7 && t[0] && !RouteRuntime::vehicle(mission.objects[who.first], mission.patrolBoatRules()))
                 return false;
         }
         if (t[2] == 10)
@@ -474,7 +474,7 @@ EventRuntime::EventRuntime(const Mission &mission)
                     return false;
                 for (auto [index, id] : it->second) {
                     const auto &o = mission.objects[index];
-                    if (!life.known(id) || !RouteRuntime::vehicle(o) ||
+                    if (!life.known(id) || !RouteRuntime::vehicle(o, mission.patrolBoatRules()) ||
                         !RouteRuntime::aircraft(o.type))
                         return false;
                     Command cmd{index, id, true};
@@ -611,13 +611,13 @@ EventRuntime::EventRuntime(const Mission &mission)
                     // route and explicit speeds on the two technicals.
                     // The route starts the engine without a flight command.
                     if (o.type == 1239 && a[1] == 3 && a[4] == 5 && life.known(id) &&
-                        RouteRuntime::vehicle(o) &&
+                        RouteRuntime::vehicle(o, mission.patrolBoatRules()) &&
                         std::any_of(event.actions.begin(), event.actions.end(),
                                     [&](const Record &r) {
                                         return r[1] == 1 && r[3] == a[3] && r[4] > 0 && r[4] < 125;
                                     }))
                         continue;
-                    if (!life.known(id) || !RouteRuntime::vehicle(o) ||
+                    if (!life.known(id) || !RouteRuntime::vehicle(o, mission.patrolBoatRules()) ||
                         !RouteRuntime::transport(o.type))
                         return false;
                     Command cmd{index, id, true};
@@ -654,7 +654,7 @@ EventRuntime::EventRuntime(const Mission &mission)
                     const auto &o = mission.objects[index];
                     if (!life.known(id) || o.type == 6088 || initialCarrier(mission, o) >= 0)
                         return false;
-                    Command warp{index, id, RouteRuntime::vehicle(o)};
+                    Command warp{index, id, RouteRuntime::vehicle(o, mission.patrolBoatRules())};
                     warp.teleport = target->second;
                     rule.commands.push_back(warp);
                 }
@@ -748,7 +748,7 @@ EventRuntime::EventRuntime(const Mission &mission)
                 if (!life.known(id))
                     return false;
                 const auto &o = mission.objects[index];
-                bool vehicle = RouteRuntime::vehicle(o);
+                bool vehicle = RouteRuntime::vehicle(o, mission.patrolBoatRules());
                 if (vehicleOnly && mission.emptyOneWay[a[4]] && !dispatchJeep(o.type))
                     return false;
                 if ((footOnly && vehicle) || (vehicleOnly && !vehicle))

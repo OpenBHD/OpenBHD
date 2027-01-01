@@ -44,7 +44,7 @@ class Patrol {
     std::vector<bool> dispatched;
     size_t count;
     double elapsed = 0;
-    bool currentRules, squadRules, escortRules;
+    bool currentRules, squadRules, escortRules, patrolBoats;
     size_t rosterRevision = 0;
 
     const std::vector<size_t> *targets(bool group, int id) const {
@@ -170,7 +170,7 @@ class Patrol {
         for (auto i : *members) {
             const auto &o = objects[i];
             if (o.group != group || o.route <= 0 || o.route >= 125 || !life.alive(o.id) ||
-                (!walkers.count(i) && !RouteRuntime::vehicle(o)))
+                (!walkers.count(i) && !RouteRuntime::vehicle(o, patrolBoats)))
                 continue;
             auto first = markers.lower_bound({o.route, 0});
             if (first == markers.end() || first->first.first != o.route || first->second >= count)
@@ -423,7 +423,7 @@ class Patrol {
     explicit Patrol(const Mission &m)
         : dispatched(m.events.size()), count(m.objects.size()),
           currentRules(m.patrolRules()), squadRules(m.squadRules()),
-          escortRules(m.profile == SimulationProfile::Current) {
+          escortRules(m.profile == SimulationProfile::Current), patrolBoats(m.patrolBoatRules()) {
         for (const auto &a : m.areas)
             if (!areas.emplace(a[0], a).second)
                 areas[a[0]] = {};

@@ -14,13 +14,14 @@ const std::map<std::string, int> carriers = {
     {"TS05", 2},    {"TS06", 1700}, {"TS09", 60},   {"TS10", 7},   {"TS11", 263}};
 } // namespace
 
-bool RouteRuntime::vehicle(const Object &object) {
+bool RouteRuntime::vehicle(const Object &object, bool patrolBoats) {
     // The BMS actor tag ends at +117. The next field can contain "null".
     auto tag = object.model.substr(0, 8);
     for (auto &c : tag)
         if (c >= 'A' && c <= 'Z')
             c += 'a' - 'A';
-    return (object.type == 6284 && tag == "h_apache") || tag == "g_jeep" || tag == "w_zode" ||
+    return (patrolBoats && object.type == 6330 && (tag == "wmg_f" || tag == "wmg_vf")) ||
+           (object.type == 6284 && tag == "h_apache") || tag == "g_jeep" || tag == "w_zode" ||
            tag == "wu" || tag == "wu_f" || tag == "gu" || tag == "gu_s" || tag == "g_buggy" ||
            tag.rfind("h_bhawk", 0) == 0 || tag.rfind("h_ah6", 0) == 0;
 }
@@ -35,7 +36,8 @@ const std::vector<size_t> *RouteRuntime::targets(bool group, int id) const {
 
 RouteRuntime::RouteRuntime(const Mission &mission)
     : objects(mission.objects), legacyReplay(mission.slotRules()),
-      currentRules(mission.profile == SimulationProfile::Current), activated(mission.events.size()) {
+      currentRules(mission.profile == SimulationProfile::Current), armedBoats(mission.patrolBoatRules()),
+      activated(mission.events.size()) {
     if (mission.vehiclePathRules())
         emptyOneWay = mission.emptyOneWay;
     for (const auto &a : mission.areas)
@@ -52,7 +54,7 @@ RouteRuntime::RouteRuntime(const Mission &mission)
             auto [it, unique] = points.emplace(Point{o.route, point}, i);
             if (!unique)
                 it->second = objects.size();
-        } else if (vehicle(o)) {
+        } else if (vehicle(o, armedBoats)) {
             singles[o.id].push_back(i);
             if (o.group > 0)
                 groups[o.group].push_back(i);
@@ -319,7 +321,8 @@ void RouteRuntime::advance(size_t index, Driver &driver, double dt) {
             driver.patrol = 0;
         return;
     }
-    bool afloat = water > 0 && (o.type == 6214 || o.type == 6324 || o.type == 1256 || harborBoat(o.type));
+    bool afloat = water > 0 && (o.type == 6214 || o.type == 6324 || o.type == 1256 ||
+                                harborBoat(o.type) || patrolBoat(o.type));
     if (afloat)
         o.z = water;
     double remaining = driver.patrol * dt / 3.6;
@@ -642,7 +645,8 @@ bool RouteRuntime::step(double dt, const Player &player, const EventRuntime &eve
     constexpr double tick = 1. / 60.;
     if (water > 0)
         for (auto &[i, driver] : drivers)
-            if (objects[i].type == 1256 || objects[i].type == 6214 || harborBoat(objects[i].type))
+            if (objects[i].type == 1256 || objects[i].type == 6214 ||
+                harborBoat(objects[i].type) || patrolBoat(objects[i].type))
                 objects[i].z = water;
     remainder += dt;
     dispatch(player, events);

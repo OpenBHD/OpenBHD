@@ -44,7 +44,7 @@ void previousMovement(const fs::path &root, const Mission &map, const Terrain &t
     std::cout << map.code << " earlier movement resumed and saved twice" << std::endl;
 }
 
-void previousVehiclePaths(const fs::path &root, const Terrain &flat) {
+void previousVehiclePaths(const fs::path &root, const Terrain &flat, bool boat) {
     Mission map;
     map.code = "BH01";
     map.primary = "WPN_CAR15AUTO";
@@ -56,9 +56,18 @@ void previousVehiclePaths(const fs::path &root, const Terrain &flat) {
     for (int i = 0; i < 3; ++i)
         map.objects[i + 1].vehiclePoint = i;
     map.events = {{{}, {{0, 1, 0, 12, 5, 0, -1, 0}}}};
+    if (boat) {
+        map.code = "TS06";
+        map.objects[0].type = 6330;
+        map.objects[0].model = "wmg_f";
+        map.events[0].actions = {{0, 19, 0, 19, 5, 0, -1, 0}, {0, 21, 30, 19, 75, -1, -1, 0}};
+    }
     for (bool legacy : {false, true}) {
         auto rules = map;
-        rules.legacyVehiclePaths = legacy;
+        if (boat)
+            rules.legacyPatrolBoats = legacy;
+        else
+            rules.legacyVehiclePaths = legacy;
         Session session;
         session.begin(root, rules, flat, false);
         cp::Journal journal;
@@ -95,7 +104,7 @@ void previousLauncher(const fs::path &root) {
     flat.originY = -1;
     flat.sectors = {1};
     flat.depths.resize(1024 * 1024);
-    previousVehiclePaths(root, flat);
+    previousVehiclePaths(root, flat, false);
     // Exercise both generations of the roster rules on the same map.
     Mission squad = m;
     squad.events = {{{}, {{0, 17, 0, 4, 1, -1, -1, 0}}}};
@@ -234,6 +243,8 @@ int main(int argc, char **argv) {
             previousMovement(root, m, terrain, SimulationProfile::Recipients);
         if (code == "BH17" && !exchange)
             previousMovement(root, m, terrain, SimulationProfile::Launcher);
+        if (code == "TS06" && !exchange)
+            previousVehiclePaths(root, terrain, true);
         if (code == "TS01" && !exchange) {
             previousMovement(root, m, terrain, SimulationProfile::Squad);
             previousMovement(root, m, terrain, SimulationProfile::Slots);

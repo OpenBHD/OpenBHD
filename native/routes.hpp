@@ -23,7 +23,8 @@ class RouteRuntime {
             axis *= std::clamp(1. - remainder * 60., 0., 1.);
         return offset;
     }
-    static bool vehicle(const Object &object);
+    static bool vehicle(const Object &object, bool patrolBoats);
+    bool patrolBoat(int type) const { return armedBoats && type == 6330; }
     bool harborBoat(int type) const { return currentRules && (type == 6252 || type == 6283); }
     static bool aircraft(int type) {
         return type == 1232 || type == 1236 || type == 1243 || type == 1269 || type == 1272 ||
@@ -82,7 +83,7 @@ class RouteRuntime {
     }
 
   private:
-    bool legacyReplay, currentRules;
+    bool legacyReplay, currentRules, armedBoats;
     std::array<bool, 125> emptyOneWay{};
     using Point = std::pair<int, int>;
     struct Driver {

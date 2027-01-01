@@ -51,7 +51,7 @@ inline void Scene::Data::indexWorld() {
         RoofLadder::collect(ladders, i, obj);
         double r = obj.radius + 2;
         if (size_t(obj.object) >= actorStart ||
-            RouteRuntime::vehicle(routes.objects[obj.object]) || r > 70) {
+            routes.controls(obj.object) || r > 70) {
             dynamic.push_back(i);
             continue;
         }

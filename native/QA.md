@@ -1275,3 +1275,9 @@ The scene test keeps events 5, 51 and 52, starts the flight immediately, disable
 The MED 2.06b action labels identify three pairs of priority and exclusive orders. Actions 42 and 43 target one actor from another, 44 and 45 target a group from one actor, and 46 and 47 target one actor from a group. The combat tests cover replacement, target loss and selection between surviving players. The lifecycle test reproduces the seven deaths and two second delay in BH04 event 64, then checks all three orders and the objective state.
 
 Linux and Windows x64 under Wine produced matching event, combat and lifecycle reports. The compiler accepts 2,806 of 3,197 campaign events. This measures accepted rules, not mission completions. TS06 event 52 still targets a player start by its object ID. Treating that ID as a live player needs a retail trace.
+
+## Kharq Island patrol boats
+
+Run the route and checkpoint tests with Team Sabre installed. In TS06 the route test enters area 40, checks the three patrol routes and speeds, then destroys boat 314. Boat 1808 must leave for waypoint 4 on list 4 while the destroyed hull stops. Area 20 dispatches three more boats at 75, 45 and 75 km/h. The test checks the commanded speeds and the lead hull's water height. Retail turn timing and crew behavior still need comparison.
+
+The checkpoint fixture saves and restores both generations of the patrol boat rules twice. A restore must match the recorded state before it can replace the session. Linux and Windows x64 under Wine produced identical route, event and lifecycle reports across the installed missions.
