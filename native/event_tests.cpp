@@ -906,6 +906,36 @@ static void campClearance() {
     blocked({truck, squad, vacant});
 }
 
+static void alleyOrders() {
+    Mission m;
+    m.actorStart = 2;
+    m.objects = {{6005, 50, 0, 0, 0, 0, "", 0, 2, 1},
+                 {6005, 51, 0, 0, 0, 0, "", 0, 2, 3},
+                 {1696, 52, 0, 0, 0, 0, "", 51}};
+    const Record mark{0, 35, 0, 1, 1, -1, -1, 0};
+    m.events = {{{}, {{0, 1, 0, 51, 52, 0, -1, 0}}},
+                {{{0, 3, 0, 0, -1, -1, -1, 0}}, {mark}}};
+    for (Record t : {Record{0, 1, 11, 1, 61, -1, -1, 0}, Record{0, 1, 7, 51, 2, 2, -1, 0}}) {
+        m.events.push_back({{t}, {mark}});
+        t[0] = 1;
+        m.events.push_back({{t}, {mark}});
+    }
+    EventRuntime e(m);
+    e.step(1, Player(m.start));
+    assert(!e.unsupported && e.fired == 4 && e.triggered[0] && e.triggered[1]);
+    assert(!e.triggered[2] && e.triggered[3] && !e.triggered[4] && e.triggered[5]);
+    auto bad = m;
+    bad.objects[1].waypoint = 4;
+    bad.objects.push_back({1696, 53, 0, 0, 0, 0, "", 61});
+    bad.events[0].actions[0][4] = 2;
+    assert(EventRuntime(bad).unsupported == 6);
+    bad = m;
+    bad.objects.push_back({6005, 54, 0, 0, 0, 0, "", 0, 2, 3});
+    assert(EventRuntime(bad).unsupported == 2);
+    m.profile = SimulationProfile::Squad;
+    assert(EventRuntime(m).unsupported == 6);
+}
+
 static void absentTriggers() {
     Mission m;
     const Record mark{0, 35, 0, 1, 1, -1, -1, 0};
@@ -1039,6 +1069,7 @@ static void rescueLosses(const Mission &source) {
 
 int main(int argc, char **argv) {
     eventGuards();
+    alleyOrders();
     absentTriggers();
     emptyGroups();
     campClearance();

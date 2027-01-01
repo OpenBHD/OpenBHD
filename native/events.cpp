@@ -163,6 +163,10 @@ bool EventRuntime::matches(const Record &t, const Player &player, const Movement
     // visitor cannot have visited a point or targeted the player group.
     if (t[1] == 2 && (t[2] == 7 || t[2] == 2) && t[3] != 10000 && !life.known(t[3]))
         return bool(t[0]);
+    // A group cannot acquire an absent item or visit a gap between
+    // numbered markers. These tests are independent of movement history.
+    if (t[1] == 1 && (t[2] == 11 || (t[2] == 7 && !waypoints.count({t[4], t[5]}))))
+        return bool(t[0]);
     if (t[1] == 2 && t[2] == 11)
         return (collectedGroup == t[4]) != bool(t[0]);
     if (t[1] == 2 && t[2] == 6)
@@ -419,6 +423,25 @@ EventRuntime::EventRuntime(const Mission &mission)
             // The range probe distinguishes a definite false predicate
             // from an invalid rule. Preserve NOT and the original OR chain.
             if (mission.profile == SimulationProfile::Current && (test[0] == 0 || test[0] == 1)) {
+                if (test == Record{test[0], 1, 11, 1, test[4], -1, -1, 0} &&
+                    !targets.count({1, test[4]}) && vacant(test[4], true))
+                    continue;
+                // Gasoline Alley list 2 skips point 2. Only a gap bounded
+                // by unique markers on a known group's path is verified.
+                if (test == Record{test[0], 1, 7, test[3], test[4], test[5], -1, 0} &&
+                    test[3] > 1 && test[3] < 128 && test[4] > 0 && test[4] < 125 &&
+                    test[5] > 0 && test[5] < 255 && !waypoints.count({test[4], test[5]})) {
+                    auto group = subjects.find({1, test[3]});
+                    auto unique = [&](int point) {
+                        auto marker = waypoints.find({test[4], point});
+                        return marker != waypoints.end() && marker->second == 1;
+                    };
+                    if (group != subjects.end() && !group->second.empty() &&
+                        unique(test[5] - 1) && unique(test[5] + 1) &&
+                        std::all_of(group->second.begin(), group->second.end(),
+                                    [&](auto who) { return life.known(who.second); }))
+                        continue;
+                }
                 bool visit = test == Record{test[0], 2, 7, test[3], test[4], test[5], -1, 0} &&
                              test[4] > 0 && test[4] < 125 && test[5] >= 0 && test[5] <= 255;
                 bool target = test == Record{test[0], 2, 2, test[3], 1, -1, -1, 0};
@@ -723,10 +746,14 @@ EventRuntime::EventRuntime(const Mission &mission)
                     // Retail still latches the BH18 alert and dispatch pair
                     // when the entire path is absent. Leave existing movement
                     // alone. A gap or duplicate in a real path remains invalid.
-                    if (it == waypoints.end() && !a[5] && a[1] == 1 && actionIndex == 1 &&
-                        event.actions.size() == 2 &&
-                        event.actions.front() == Record{0, 3, 5, a[3], -1, -1, -1, 0} &&
-                        life.supports(event.actions.front())) {
+                    // BH04 issues the same order on its own. The range
+                    // probe confirms that the dependent event still fires.
+                    bool alert = actionIndex == 1 && event.actions.size() == 2 &&
+                                 event.actions.front() == Record{0, 3, 5, a[3], -1, -1, -1, 0} &&
+                                 life.supports(event.actions.front());
+                    bool single = mission.profile == SimulationProfile::Current &&
+                                  event.actions.size() == 1 && a[3] > 1 && a[3] < 128;
+                    if (it == waypoints.end() && !a[5] && a[1] == 1 && (alert || single)) {
                         auto first = waypoints.lower_bound({a[4], 0});
                         auto group = targets.find({1, a[3]});
                         return (first == waypoints.end() || first->first.first != a[4]) &&

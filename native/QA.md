@@ -1411,3 +1411,15 @@ Run `sh native/coop_test.sh "$game" TS06 --jobs 1` with Campaign Co-op installed
 The tests use player inputs over loopback TCP. Each roster agreed on the final positions, ammunition, health and triggered events. All three objectives were credited. Event 131 checks the enemy groups and event 129. It does not require every player to regroup. In the three-player run the leader stopped near (268, -178) while both guests advanced. Guests can still overlap on land.
 
 The four-player team lost its AI squad on the steady 20 Hz approach. The passing run uses 10 Hz from approach tick 3300 until dismount at 3520, measured on the original 20 Hz clock. See [the co-op test notes](COOP.md#kharq-island-infiltration) for the other rates. Retail accuracy and play under network delay remain unverified.
+
+## Gasoline Alley route gaps
+
+Run `python3 -B native/probe_alley_orders.py "$game" "$probe"` with a new output directory. Copy the four generated files into a disposable 1.4.0.20 installation. Start Weapons Range South in Instant Action, save twice and run the comparison.
+
+```sh
+compare_events --map "$probe/spbhd_00.bms" "$game" "$copy"/0spbhd_00?.bmx
+```
+
+At ticks 425 and 875, the empty route order and its dependent event both fired. Pickup group 61 was absent. Route 2 had points 1 and 3 but no point 2. Both positive tests stayed false and both negated tests fired. The native player position differed by 0.868 m. The range probe checks event state only. It does not show how a moving soldier reacts to the empty route.
+
+These cases cover BH04 events 67, 98 and 129. The exclusive target and fire order at event 131 still blocks the two terminal rules.
