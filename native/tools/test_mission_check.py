@@ -26,6 +26,30 @@ def fixture(missing=False):
     return data + bytes(4)
 
 
+def vehicle_path(indices=(3, 1, 2), flags=1, ids=(11, 12, 13), point=0):
+    data = bytearray(616 + 5 * 176 + 20096)
+    data[:4] = b"BMS\x11"
+    struct.pack_into("<5I", data, 164, 1, 0, 4, 0, 1)
+    struct.pack_into("<H", data, 616, 1276)
+    struct.pack_into("<H", data, 624, 19)
+    data[616 + 72] = 3
+    data[616 + 109:616 + 115] = b"G_Jeep"
+    struct.pack_into("<H", data, 616 + 176, 6001)
+    for i, ssn in enumerate(ids, 2):
+        pos = 616 + 176 * i
+        struct.pack_into("<H", data, pos, 6005)
+        struct.pack_into("<H", data, pos + 8, ssn)
+        data[pos + 73] = 5
+    pos = 616 + 5 * 176 + 5 * 136
+    struct.pack_into("<2I", data, pos, flags, len(indices))
+    for i, index in enumerate(indices):
+        struct.pack_into("<I", data, pos + 8 + i * 4, index)
+    data.extend(struct.pack("<3I", 1, 0, 1))
+    data.extend(bytes(22) + bytes([1, 0]))
+    data.extend(struct.pack("<8i", 0, 1, 0, 3, 5, point, -1, 0))
+    return data + bytes(4)
+
+
 def check(binary, folder, game):
     def run(data, script=None, status=(0,), options=()):
         path = folder / "Test map.bms"
@@ -46,6 +70,11 @@ def check(binary, folder, game):
         return text
 
     run(fixture())
+    run(vehicle_path())
+    for broken in (vehicle_path((1, 1, 3)), vehicle_path((1, 2)), vehicle_path((0, 2, 3)),
+                   vehicle_path((1, 2, 0xffffffff)), vehicle_path(flags=0),
+                   vehicle_path(ids=(11, 11, 13)), vehicle_path(point=1), vehicle_path(point=-1)):
+        assert "BMS event 0" in run(broken, status=(1,))
     shared = fixture()
     shared[139] = 1
     run(shared, options=("--coop", "TS02"))

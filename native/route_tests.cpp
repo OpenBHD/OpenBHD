@@ -1,4 +1,5 @@
 #include "routes.hpp"
+#include "patrol.hpp"
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -50,6 +51,57 @@ void testOrders() {
     RouteRuntime duplicate(m);
     duplicate.step(4, p, events);
     assert(!duplicate.moving && duplicate.objects[0].y == 0);
+}
+
+void vehicleLists() {
+    // Same geometry and command, with the BMS table stored in reverse object order.
+    for (int type : {1276, 1239}) {
+        for (bool numbered : {false, true}) {
+            Mission m;
+            m.objects = {{type, 19, 0, 0, 0, 0, "G_Jeep", 3},
+                         {6005, 10, 32, 15, 0, 0, "", 0, 5},
+                         {6005, 11, 15, 70, 0, 0, "", 0, 5},
+                         {6005, 12, 0, 40, 0, 0, "", 0, 5}};
+            for (int j = 0; j < 3; ++j) {
+                auto &point = m.objects[3 - j];
+                if (numbered)
+                    point.waypoint = j;
+                else
+                    point.vehiclePoint = j;
+            }
+            m.events = {{{}, {{0, 1, 0, 3, 5, 0, -1, 0}}}};
+            EventRuntime events(m);
+            assert(events.implemented[0]);
+            events.manageOrders();
+            RouteRuntime routes(m);
+            Patrol patrol(m);
+            Player player(m.start);
+            EventRuntime::Movement motion{routes.objects, [](size_t, int, int) { return false; }};
+            motion.issue = [&](const auto &batch) { return patrol.issue(routes, batch); };
+            events.step(0, player, &motion);
+            assert(events.triggered[0] && routes.objects[0].route == 5);
+            routes.step(256. / 62, player, events);
+            auto &jeep = routes.objects[0];
+            assert(jeep.x == 0 && jeep.y > 26 && jeep.y < 31);
+            routes.step((712. - 256) / 62, player, events);
+            assert(jeep.waypoint == 2 && jeep.y > 56 && jeep.x > 24);
+            routes.step(8, player, events);
+            assert(routes.reached == 3 && std::hypot(jeep.x - 32, jeep.y - 11) < 2);
+            auto end = jeep.y;
+            routes.step(1, player, events);
+            assert(end == jeep.y);
+            RouteRuntime stopped(m);
+            assert(patrol.issue(stopped, {{0, 19, true, 5, 0, 0, 0}}));
+            stopped.step(6, player, events);
+            assert(!stopped.moving && stopped.objects[0].y == 0);
+            if (!numbered) {
+                assert(!patrol.issue(stopped, {{0, 19, true, 5, 1}}));
+                m.legacyVehiclePaths = true;
+                assert(!EventRuntime(m).implemented[0]);
+                assert(!RouteRuntime(m).unnumberedStart(5));
+            }
+        }
+    }
 }
 
 void circuit() {
@@ -347,8 +399,13 @@ void retail(const std::filesystem::path &root) {
             assert(r.carrier >= 0);
             auto &o = r.objects[r.carrier];
             assert(o.route == (code == "TS03" ? 2 : 1));
-            if (code == "TS03")
+            if (code == "TS03") {
                 jungleBoat(mission);
+                for (int route : {52, 55, 65})
+                    assert(r.unnumberedStart(route));
+                for (int index : {13, 21, 22})
+                    assert(events.implemented.at(index));
+            }
             if (code == "TS02") {
                 auto next = [&](int route, int point) {
                     for (const auto &v : mission.objects)
@@ -412,6 +469,7 @@ void retail(const std::filesystem::path &root) {
 } // namespace
 int main(int argc, char **argv) {
     testOrders();
+    vehicleLists();
     highRateCarrier();
     circuit();
     verticalLeg();

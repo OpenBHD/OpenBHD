@@ -25,6 +25,7 @@ struct Object {
     bool alive = true;
     int nextMarker = -1; // validated MED list successor, including the return leg
     std::string effectName{}; // MED target effect on type 6088
+    int8_t vehiclePoint = -1; // table position for an unnumbered vehicle path
     bool repeatedTail = false; // second marker with the same final number in a verified foot path
 };
 
@@ -63,6 +64,10 @@ struct Mission {
     int saveLimit = 0;
     bool satchels = false;
     SimulationProfile profile = SimulationProfile::Current;
+    bool legacyVehiclePaths = false;
+    bool vehiclePathRules() const {
+        return profile == SimulationProfile::Current && !legacyVehiclePaths;
+    }
     bool squadRules() const {
         return profile == SimulationProfile::Current || profile == SimulationProfile::Squad;
     }

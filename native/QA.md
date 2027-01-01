@@ -1141,3 +1141,29 @@ compare_events --map "$probe/spbhd_00.bms" --forward 257 691 "$game" \
 Replace 257 and 691 with the first moving tick and the first stopped tick for a new capture. The replay uses 62 ticks per second. At ticks 257 and 837, Linux x64 and Windows x64 under Wine each matched all 29 event states. Position errors were 0.868 m and 3.565 m.
 
 The first pickup was at a lateral offset of 0.75 m. The player passed the item at 1 m and kept the first pickup through the remaining items and the finish zone. The native radius of 0.875 m falls between these observations. Vertical tolerance, squad sharing and retention after death still need retail checks. Controlled objective tests in River Raid and Jungle Raid cover individual triggers only.
+
+### Jungle Raid reinforcement routes
+
+The jeeps in groups 52, 60 and 11 receive paths 52, 55 and 65. Each path contains ten distinct markers numbered zero. To reproduce the route check, use an empty output directory and a disposable Team Sabre 1.4.0.20 installation.
+
+```sh
+python3 -B native/probe_vehicle_paths.py "$game" numbered --write "$probe"
+cp "$probe"/spbhd_00.* "$copy/"
+```
+
+Start Weapons Range South in Instant Action. Save on the first straight, through each turn and after both vehicles stop. Repeat in a clean copy for each variant. Compare each set of saves against its own generated map.
+
+```sh
+compare_events --map "$probe/spbhd_00.bms" --actor 9999 --actor 9995 \
+  "$game" "$copy"/0spbhd_00?.bmx
+```
+
+| Variant | Retail ticks | Largest horizontal error | Final error for each jeep |
+| --- | --- | ---: | --- |
+| numbered | 193, 390, 649, 1033 | 5.46 m | 0.40 m and 0.81 m |
+| reverse | 329, 589, 910, 1476 | 4.45 m | 2.35 m and 2.55 m |
+| default | 256, 453, 712, 1034 | 4.55 m | 0.39 m and 0.80 m |
+
+The numbered run compares a list of three zeros with a conventional list at velocity 20. The reverse run changes the first lane's table order while leaving its marker positions and IDs intact. Both lanes use velocity 30. The first jeep turns east before driving north. In the default run both lists contain only zeros and neither vehicle gets a speed order. The second vehicle is type 1239.
+
+Linux x64 and Windows x64 under Wine produced identical reports. These samples informed the steering and braking estimates. They measure isolated vehicles on flat ground. Recheck convoy spacing in Mogadishu Mile before applying those estimates to groups with several vehicles.

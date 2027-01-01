@@ -291,6 +291,7 @@ EventRuntime::EventRuntime(const Mission &mission)
     std::map<int, size_t> portals;
     std::set<int> objectIds;
     std::set<std::pair<int, int>> repeatedTails;
+    std::array<int, 125> vehicleMarkers{};
     for (size_t i = 0; i < mission.objects.size(); i++) {
         const auto &o = mission.objects[i];
         objectIds.insert(o.id);
@@ -298,6 +299,9 @@ EventRuntime::EventRuntime(const Mission &mission)
             portals[o.waypoint] = SIZE_MAX;
         if (o.type == 6005 && o.route > 0 && o.route < 125 && o.waypoint >= 0)
             ++waypoints[{o.route, o.waypoint}];
+        if (mission.vehiclePathRules() && o.vehiclePoint >= 0 &&
+            o.type == 6005 && o.route > 0 && o.route < 125 && !o.waypoint)
+            ++vehicleMarkers[o.route];
         if (o.repeatedTail)
             repeatedTails.emplace(o.route, o.waypoint);
         if (o.id <= 0 || o.id == 10000 || (o.type >= 6000 && o.type <= 6010))
@@ -651,7 +655,7 @@ EventRuntime::EventRuntime(const Mission &mission)
                 return true;
             }
             const bool redirect = a[1] == 1 || a[1] == 19;
-            bool footOnly = false;
+            bool footOnly = false, vehicleOnly = false;
             const bool velocity = a[1] == 11 || a[1] == 23;
             size_t destination = SIZE_MAX;
             if (redirect && a[4] == 125) {
@@ -692,8 +696,13 @@ EventRuntime::EventRuntime(const Mission &mission)
                                                       initialCarrier(mission, o) < 0;
                                            });
                     }
-                    if (it == waypoints.end() || it->second != 1)
+                    if (it == waypoints.end())
                         return false;
+                    if (it->second != 1) {
+                        if (a[5] || vehicleMarkers[a[4]] < 3 || vehicleMarkers[a[4]] != it->second)
+                            return false;
+                        vehicleOnly = true;
+                    }
                 } else {
                     auto it = waypoints.lower_bound({a[4], 0});
                     if (it == waypoints.end() || it->first.first != a[4])
@@ -730,7 +739,7 @@ EventRuntime::EventRuntime(const Mission &mission)
                     return false;
                 const auto &o = mission.objects[index];
                 bool vehicle = RouteRuntime::vehicle(o);
-                if (footOnly && vehicle)
+                if ((footOnly && vehicle) || (vehicleOnly && !vehicle))
                     return false;
                 if (!vehicle) {
                     // A numbered foot route may require a safe dismount.

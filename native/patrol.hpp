@@ -323,6 +323,8 @@ class Patrol {
                     return false;
                 continue;
             }
+            if (c.vehicle && c.point == 0 && routes.unnumberedStart(c.route))
+                continue;
             if (privateSlots.count({c.route, c.point}))
                 return false;
             if (c.point == -1) {

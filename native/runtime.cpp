@@ -284,6 +284,28 @@ Mission parse(const Bytes &d, const std::string &code, MapMode mode) {
             if (n < 2 || n > 32 || n != totals[route])
                 continue;
             std::array<Object *, 32> list{};
+            // TS03 uses one-way lists with every marker numbered zero.
+            // Verify a complete permutation before assigning vehicle positions.
+            // Keep the raw numbers for foot orders and waypoint conditions.
+            if (n >= 3 && u32(d, row) == 1) {
+                size_t k = 0;
+                for (; k < n; ++k) {
+                    size_t index = shift + u32(d, row + 8 + 4 * k);
+                    if (index >= count)
+                        break;
+                    auto &o = m.objects[base + index];
+                    if (o.type != 6005 || o.route != route || o.waypoint != 0 ||
+                        std::any_of(list.begin(), list.begin() + k,
+                                    [&](const Object *prior) { return prior->id == o.id; }))
+                        break;
+                    list[k] = &o;
+                }
+                if (k == n) {
+                    for (k = 0; k < n; ++k)
+                        list[k]->vehiclePoint = static_cast<int8_t>(k);
+                    continue;
+                }
+            }
             size_t j = 0;
             for (; j < n; ++j) {
                 size_t index = shift + u32(d, row + 8 + 4 * j);
