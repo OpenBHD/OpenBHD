@@ -39,6 +39,31 @@ def run(root, output):
                 (output/(name+'.png')).write_bytes(base64.b64decode(request("GET", "/screenshot")))
 
             wait("document.body.dataset.ready==='yes'")
+            def shortcut(code):
+                js("document.body.dispatchEvent(new KeyboardEvent('keydown',{code:arguments[0],ctrlKey:true,bubbles:true}))", code)
+
+            shortcut("KeyK")
+            wait("document.activeElement.matches('.find-command input')")
+            def search(text):
+                js("const q=document.querySelector('.find-command input'); q.value=arguments[0]; q.oninput()", text)
+
+            search("paste")
+            assert js("return document.querySelector('.find-command .buttons button').disabled")
+            search("no such command")
+            assert js("return document.querySelector('.find-command select').length===0")
+            search("view")
+            capture("Commands")
+            search("show grid")
+            js("window.wasGrid=document.getElementById('grid').checked;document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))")
+            wait("!document.querySelector('.find-command') && document.getElementById('grid').checked!==wasGrid")
+            menu("View","Show grid")
+            shortcut("KeyF")
+            wait("document.activeElement.id==='search'")
+            js("const q=document.activeElement;q.value='hum';q.oninput();q.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}))")
+            wait("document.activeElement.matches('#list .row:first-child')")
+            js("document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))")
+            wait("document.activeElement.id==='search'")
+            js("document.getElementById('infoTab').click()")
             menu("Tools","Preferences")
             js("const b=document.getElementById('pref-theme');b.value='dark';b.onchange()")
             button("Apply")

@@ -351,7 +351,7 @@ export async function sceneEdit({view,get,change,api,select,make,snap}){
  panel.duplicateSelection=()=>command('duplicate')
  listen(document,'click',e=>{
   const button=e.target.closest('button')
-  if(button&&['copy','paste','pasteCenter','duplicate'].includes(button.dataset.command||button.id))return
+  if(button&&['copy','paste','pasteCenter','duplicate','findCommand'].includes(button.dataset.command||button.id))return
   if(!body.hidden&&e.target.closest('#tools button,.tabs button,#actions button,nav .pop button')&&!pending)close()
  })
  hint();treeList();options()

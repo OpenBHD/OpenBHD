@@ -6,6 +6,10 @@ On first launch, select a lesson and click **Start lesson**. Follow the highligh
 
 Drag a title bar to move a window. In larger tools, double-click the title bar to maximize or restore it. Minimize Scene tools to work in the viewport without losing the selection. Double-click the collapsed title bar to bring the panel back.
 
+Press **Ctrl+K** to find a command. Type a name or shortcut, use the up and down keys to choose a match, then press Enter. For example, search for **weather** to open Graphics and weather. **Tools > Preferences and shortcuts** lets you change the keys.
+
+Press **Ctrl+F** in the viewport to search mission objects by model, type or serial number. Press Down to browse matches and Enter to select one. Escape returns to the search box. Double-click a result to center the camera.
+
 ## Create a two-player patrol
 
 1. Choose **File > New**. Select BH01 as the base and enter a title. You get an empty copy of the terrain with a starting point. Choose **File > Open** instead to retain the campaign objects and scripts.

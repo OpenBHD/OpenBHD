@@ -171,3 +171,24 @@ dialog.controls-help{max-height:90vh;overflow:auto}
 .controls-help dl{display:grid;grid-template-columns:auto 1fr;gap:5px 20px}
 .controls-help dt{font-weight:bold}
 .controls-help dd{margin:0}
+.find-command{width:min(34em,95vw)}
+.find-command>input,.find-command>select{width:100%}
+.find-command>select{height:min(18em,48vh);margin-top:6px;padding:2px}
+.find-command option{padding:2px 5px;white-space:pre}
+.find-command option:checked{background:var(--accent);color:white}
+.find-command .buttons{margin-top:7px;justify-content:space-between}
+#actions button:enabled:hover,.tabs button:not(.active):hover,#tools button:enabled:not(.active):hover{background:var(--hover)}
+#list .row:not(.active):not(:focus):hover{background:var(--hover)}
+.find-command optgroup{color:var(--ink);font-style:normal;padding:2px 4px}
+.find-command option{padding-left:1.4em}
+#tools .mode span{display:none;color:var(--ink)}
+@container (min-width:126em){
+ #tools button.mode{width:auto;padding-inline:7px}
+ #tools .mode span{display:inline}
+}
+header{container-type:inline-size}
+#findCommand{margin-left:12px;height:calc(var(--menu-height) - 2px);gap:14px;padding-inline:7px}
+#findCommand kbd{font:inherit;color:var(--disabled)}
+@container (max-width:74em){
+ #findCommand{display:none}
+}

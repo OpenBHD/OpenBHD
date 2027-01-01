@@ -49,7 +49,7 @@ SHARED = (
     "editor/editor.py", "editor/project.py", "editor/diagnostics.py", "editor/mission.py", "editor/mcp_server.py",
     "editor/README.md", "editor/MCP.md", "dist/native/BHD64.exe",
     "editor/web/index.html", "editor/web/style.css", "editor/web/app.js",
-    "editor/web/titlebar.js", "editor/web/controls.js", "editor/web/view.js", "editor/web/surface.js", "editor/web/records.css", "editor/web/records.js",
+    "editor/web/find.js", "editor/web/titlebar.js", "editor/web/controls.js", "editor/web/view.js", "editor/web/surface.js", "editor/web/records.css", "editor/web/records.js",
 )
 START = """Install Python 3.10 or later. Keep this folder together.
 

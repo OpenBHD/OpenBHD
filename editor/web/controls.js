@@ -1,3 +1,4 @@
+import {findCommand, objectSearch} from './find.js'
 import {help, loadPreferences, remember, preference, preferences, keysFor, steps, snaps} from './preferences.js'
 
 export async function tools({api,$,make,button,view,choose,file,change,focus,panel,layout}){
@@ -11,6 +12,9 @@ export async function tools({api,$,make,button,view,choose,file,change,focus,pan
    const key=keysFor(b.id)
    b.title=b.dataset.label+(key?' ('+key+')':'')
   }
+  const findKey=keysFor('findCommand')
+  find.title='Find command'+(findKey?' ('+findKey+')':'')
+  find.querySelector('kbd').textContent=findKey
   const fly=['KeyW','KeyA','KeyS','KeyD'].map(keysFor).join(' ')
   const height=['KeyQ','KeyE'].map(keysFor).join(' ')
   $('status').textContent='RMB Look    '+fly+' Fly    '+height+' Height'+(keysFor('focus')?'    '+keysFor('focus')+' Focus':'')
@@ -22,8 +26,16 @@ export async function tools({api,$,make,button,view,choose,file,change,focus,pan
   tool(k,label,()=>['undo','redo'].includes(k)?change(k):file(k))
  }
  bar.append(make('i'))
- for(const key of ['select','move','rotate','height'])
-  tool(key,key[0].toUpperCase()+key.slice(1),()=>choose(key))
+ const modes=['select','move','rotate','height']
+ for(const key of modes){
+  const label=key[0].toUpperCase()+key.slice(1)
+  const b=button(key,label,()=>{
+   choose(key)
+   for(const mode of modes)$(mode).setAttribute('aria-pressed',String(mode===key))
+  },bar)
+  b.classList.add('icon','mode')
+  b.setAttribute('aria-pressed',String(key==='select'))
+ }
  $('select').classList.add('active')
  const pos=make('span','X: 0.000    Y: 0.000    Z: 0.000 m')
  pos.id='pos'
@@ -32,9 +44,11 @@ export async function tools({api,$,make,button,view,choose,file,change,focus,pan
  button('focus','3D View',()=>focus('focus'),bar)
  const wire=button('wire','3D Wireframe',()=>{
   view.flags.wire=!view.flags.wire
+  wire.setAttribute('aria-pressed',String(view.flags.wire))
   wire.classList.toggle('active',view.flags.wire);view.draw();saveView()
  },bar)
  bar.append(make('i'))
+ wire.setAttribute('aria-pressed',String(!!view.flags.wire))
  wire.classList.toggle('active',!!view.flags.wire)
  for(const [k,label] of Object.entries({events:'Events',script:'Script',check:'Validate'}))button(k,label,()=>panel(k),bar)
  const slot=make('select')
@@ -56,15 +70,21 @@ export async function tools({api,$,make,button,view,choose,file,change,focus,pan
  toggle(row,'grid','View')
  const size=make('span',view.spacing+' m')
  row.append(size)
+ function updateGrid(){
+  size.textContent=view.spacing+' m'
+  $('less').disabled=view.spacing===steps[0]
+  $('more').disabled=view.spacing===steps[steps.length-1]
+ }
  function spacing(delta){
   const values=steps
   view.spacing=values[Math.max(0,Math.min(values.length-1,values.indexOf(view.spacing)+delta))]
-  size.textContent=view.spacing+' m'
+  updateGrid()
   if(!$('grid').checked)$('grid').click()
   else{view.draw();saveView()}
  }
  button('less','−',()=>spacing(-1),row).setAttribute('aria-label','Decrease grid size')
  button('more','+',()=>spacing(1),row).setAttribute('aria-label','Increase grid size')
+ updateGrid()
  const second=line(),enabled=toggle(second,'snapping','Snap')
  const snap=make('select');snap.id='snap';snap.title='Snap distance'
  for(const n of snaps)snap.add(new Option(n+' m',n))
@@ -75,11 +95,16 @@ export async function tools({api,$,make,button,view,choose,file,change,focus,pan
  decks.title='Use the highest visible surface below the camera at the target coordinates'
  for(const [id,title] of Object.entries({vehicles:'Vehicles',units:'People',objects:'Objects',foliage:'Foliage',markers:'Markers',routes:'Waypoints',areas:'Areas',starts:'Starts',red:'Team Red',blue:'Team Blue',green:'Team Green',compass:'Compass'}))
   toggle($('showbox'),id,title)
- refreshKeys()
  const customize=()=>preferences(make,refreshKeys)
  const menu=$('menu')
  let active,owner
- const headings=[]
+ const headings=[],commands=[]
+ const find=button('findCommand','Find command',()=>findCommand(make,$,commands),document.body)
+ const objects=button('findObject','Find object',objectSearch($),document.body)
+ objects.hidden=true
+ find.append(make('kbd'))
+ menu.after(find)
+ refreshKeys()
  menu.setAttribute('aria-label','Editor menu')
  function close(restore=false){
   active?.remove()
@@ -94,6 +119,9 @@ export async function tools({api,$,make,button,view,choose,file,change,focus,pan
  function links(){return Array.from(active.querySelectorAll('button:enabled'))}
  function submenu(label,actions){
   const item=make('button')
+  for(const [text,action] of actions){
+   if(text&&action!=='findCommand')commands.push({group:label,label:text,action})
+  }
   const hotkey=label[0]
   item.append(make('u',hotkey),label.slice(1))
   item.setAttribute('aria-haspopup','menu')
@@ -119,7 +147,10 @@ export async function tools({api,$,make,button,view,choose,file,change,focus,pan
     b.setAttribute('role','menuitem')
     const key=typeof fn==='string'?keysFor(fn):''
     if(key)b.append(make('kbd',key))
-    if(typeof fn==='string')b.disabled=$(fn).disabled
+    if(typeof fn==='string'){
+     b.dataset.command=fn
+     b.disabled=$(fn).disabled
+    }
    }
    menu.append(active)
    active.style.left=Math.max(0,Math.min(item.offsetLeft,innerWidth-active.offsetWidth))+'px'
@@ -128,7 +159,7 @@ export async function tools({api,$,make,button,view,choose,file,change,focus,pan
   item.onmouseenter=()=>{if(active&&item!==owner)item.click()}
  }
  submenu('File',[['New...','new'],['Open...','open'],['Save project...','save'],[],['Playtest','play'],['Co-op...','lan']])
- submenu('Edit',[['Undo','undo'],['Redo','redo'],[],['Duplicate','duplicate'],['Delete','remove'],['Place on ground','drop']])
+ submenu('Edit',[['Undo','undo'],['Redo','redo'],[],['Copy','copy'],['Paste','paste'],['Paste at view center','pasteCenter'],['Duplicate','duplicate'],['Delete','remove'],['Place on ground','drop'],[],['Find object...','findObject'],['Find command...','findCommand']])
  submenu('View',[['Top view','plan'],['Focus selection','focus'],['Wireframe','wire'],['Show grid','grid'],['Toggle side panel',()=>document.querySelector('main').classList.toggle('full')]])
  submenu('Window',[['Mission map',()=>layout('map')],['Dual cameras',()=>layout('dual')],['Single view',()=>layout('single')],['Split direction',()=>layout('orientation')],[],
   ['Toggle minimap',()=>layout('mini')],['Move minimap',()=>layout('corner')],[],
@@ -142,7 +173,7 @@ export async function tools({api,$,make,button,view,choose,file,change,focus,pan
   ['Validate mission','check'],['Mission debugger...',()=>panel('debug')],['Test mission opening...',()=>panel('trace')],['Benchmark...',()=>panel('benchmark')],[],
   ['Graphics and weather...',()=>panel('environment')],['Preferences and shortcuts...',customize]])
  submenu('Mission',[['General information...',()=>panel('settings')],['Events...','events'],['Areas...',()=>panel('zones')],['Script...','script'],['Cinematics and voices...',()=>panel('cinematics')]])
- submenu('Help',[['Getting started...',()=>panel('welcome')],['Tutorials...',()=>panel('lessons')],[],['Editor controls...',()=>help(make)]])
+ submenu('Help',[['Getting started...',()=>panel('welcome')],['Tutorials...',()=>panel('lessons')],[],['Find command...','findCommand'],['Editor controls...',()=>help(make)]])
  document.addEventListener('pointerdown',e=>{if(!menu.contains(e.target))close()})
  document.addEventListener('keydown',e=>{
   if(document.querySelector('dialog[open]'))return
