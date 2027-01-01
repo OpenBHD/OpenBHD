@@ -44,7 +44,11 @@ class Combat {
             const auto &o = m.objects[i];
             // In addition to ordinary convoy targets, MED can explicitly
             // name aircraft (BH11 and BH16) and technicals (BH04, TS05).
-            if (o.group > 0 &&
+            // TS09 event 47 addresses the Black Hawk by SSN. Earlier
+            // simulation profiles did not include it in the candidate list.
+            if (o.type == 1272 && m.profile == SimulationProfile::Current)
+                vehicles.push_back(i);
+            else if (o.group > 0 &&
                 (armedHumvee(o.type) || o.type == 1216 || o.type == 1226 || o.type == 1236 ||
                  o.type == 1243 || o.type == 1239 || o.type == 2135))
                 vehicles.push_back(i);
@@ -166,12 +170,13 @@ class Combat {
             for (size_t j : vehicles) {
                 const auto &other = objects[j];
                 bool convoy = armedHumvee(other.type) || other.type == 1216 || other.type == 1226;
-                bool ordered = group && other.group == group;
+                bool ordered = (group && other.group == group) ||
+                               (requested > 0 && requested == other.id);
                 if (other.team != 3 - o.team || (!convoy && !ordered) ||
-                    (p.carrier == other.id && !ordered && requested != other.id) || !active(j))
+                    (p.carrier == other.id && !ordered) || !active(j))
                     continue;
                 // Helicopter origins sit at the rotor, above the cabin.
-                bool aircraft = other.type == 1236 || other.type == 1243;
+                bool aircraft = other.type == 1236 || other.type == 1243 || other.type == 1272;
                 candidate(int(j), {other.x, other.y, other.z + (aircraft ? -1.5 : 1.25)});
             }
             for (size_t j = begin; j < units.size(); ++j) {

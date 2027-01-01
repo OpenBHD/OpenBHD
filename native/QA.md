@@ -1064,3 +1064,9 @@ Linux x64 and Windows x64 under Wine both finished in 2,480 frames of 100 ms eac
 The BH13 script describes entering an area with `location`. The installed map defines area 2 but has no area 6. Entering area 2 sets V1. The missing area leaves the second test unresolved, so it cannot set V2 or authorize the later kill order. All five blocks parse. That count does not establish that all five can fire.
 
 The WAC suite checks the installed script at the centre of area 2. A separate fixture visits area 6 too early, then enters 2, 6 and 2 in sequence. It checks boundary points, malformed arguments and both branches of a negated missing location. Linux x64 and Windows x64 under Wine produced matching WAC reports for all 28 maps.
+
+## Coastal Pipeline vehicle targeting
+
+Run the combat test with the 1.4.0.20 game directory. It reads TS09 event 47 and applies the original orders for infantry 39 and 25 using controlled positions and visibility. Before the fix both kept targeting the nearer player on the first update after the order. They now select Black Hawk 60, fall back when it is hidden, friendly or out of range, and drop the order when cleared. The test does not simulate vehicle shooter 58.
+
+BH01 event 15 already selected Humvee 5 through the convoy rules. The same checks cover it as a regression. Both fixtures passed on Linux x64 and Windows x64 under Wine. The cabin aim point is an estimate. These checks establish target selection and do not measure retail hit rates.

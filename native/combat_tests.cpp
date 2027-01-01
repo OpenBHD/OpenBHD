@@ -208,7 +208,67 @@ static void launcherCadence(SimulationProfile profile) {
     }
     assert(shots == 3 && p.health == 100);
 }
-int main() {
+// Keep the installed SSN orders and teams. Use controlled sight lines and
+// positions so the player is closer than the requested carrier.
+static void vehicleOrder(const Mission &m, size_t event, int ssn, int carrier) {
+    auto index = [&](int id) {
+        auto it = std::find_if(m.objects.begin(), m.objects.end(), [id](auto &o) { return o.id == id; });
+        assert(it != m.objects.end());
+        return size_t(it - m.objects.begin());
+    };
+    const auto &actions = m.events.at(event).actions;
+    Record command{0, 21, 44, ssn, carrier, -1, -1, 0};
+    assert(std::find(actions.begin(), actions.end(), command) != actions.end());
+    auto shooter = index(ssn), vehicle = index(carrier);
+    assert(shooter >= m.actorStart && vehicle < m.actorStart);
+    auto objects = m.objects;
+    auto &o = objects[shooter];
+    auto &v = objects[vehicle];
+    assert(o.team == 2 && v.team == 1);
+    o.x = o.y = o.z = o.heading = 0;
+    o.attackDistance = 50;
+    v.x = 0;
+    v.y = 30;
+    v.z = 5;
+    Combat combat(m);
+    combat.arm(shooter);
+    Lifecycle life(m);
+    Player p(m.start);
+    p.carrier = carrier;
+    bool blocked = false;
+    auto tick = [&] {
+        combat.step(2, p, {0, 10, 1.68}, objects,
+                    [&](int i) { return life.alive(objects[i].id); },
+                    [&](int, int i, Vertex, Vertex) { return !blocked || i != int(vehicle); },
+                    [](int, Vertex, Vertex, double, bool) { return false; }, &life);
+        return combat.target(shooter);
+    };
+    int player = int(objects.size());
+    assert(tick() == player);
+    assert(life.apply(command));
+    assert(tick() == int(vehicle));
+    blocked = true;
+    assert(tick() == player);
+    blocked = false;
+    v.y = 60;
+    assert(tick() == player);
+    v.y = 30;
+    v.team = o.team;
+    assert(tick() == player);
+    v.team = 1;
+    assert(tick() == int(vehicle));
+    assert(life.apply({0, 21, 44, ssn, 0, -1, -1, 0}));
+    assert(tick() == player);
+}
+
+int main(int argc, char **argv) {
+    if (argc == 2) {
+        vehicleOrder(load(argv[1], "BH01"), 15, 140, 5);
+        auto pipeline = load(argv[1], "TS09");
+        // SSN 58 is a vehicle. This fixture covers the two infantry orders.
+        for (int shooter : {39, 25})
+            vehicleOrder(pipeline, 47, shooter, 60);
+    }
     launcherCadence(SimulationProfile::Current);
     launcherCadence(SimulationProfile::Acquisition);
     groupTargeting();
