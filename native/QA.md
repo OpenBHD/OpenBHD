@@ -699,7 +699,7 @@ Between commands, put the generated files in the disposable game root. Start Wea
 
 For the 38 metre pair use `--offset 127` to move the northern pair away from the player. The northern soldier settles about 0.64 metres closer to the Humvee than his placement suggests. The observations bracket automatic acquisition between about 40.4 and 41 metres. The simulation uses 40.5 for this pairing. Explicit targeting, scripted attack distances, retention of an existing target and other vehicle types need separate checks. Neither pair set the hit flag.
 
-Run `python3 -B native/test_humvee.py "$game" dist/editor/trace` for the native visibility and targeting checks. The simulator now enables combat when a hostile actor appears in an edited BH00. The stock map starts with five friendly actors. These tests check automatic acquisition by type 1698 against type 1226 (`fhum2`). The LAV is a different vehicle, type 1216 (`flav`).
+Build the trace tool with `mkdir -p dist/tools && make -C native -f check.mk out=../dist/tools ../dist/tools/trace`. Run `python3 -B native/test_humvee.py "$game" dist/tools/trace` for the native visibility and targeting checks. The simulator now enables combat when a hostile actor appears in an edited BH00. The stock map starts with five friendly actors. These tests check automatic acquisition by type 1698 against type 1226 (`fhum2`). The LAV is a different vehicle, type 1216 (`flav`).
 
 Two differences remain in the controlled test. At a placement of 41 metres north, the native soldier stays at the placed position and misses the contact the original soldier makes after settling. When a rocket intersects a Humvee, the native game can set the hit flag even though neither original hit flag was set. The tests print those flags separately. Check actual impacts before changing the meaning of a hit.
 
@@ -710,7 +710,7 @@ Use a disposable 1.4.0.20 installation with the same setup as the vehicle test. 
 ```sh
 python3 -B native/probe_contacts.py "$game" --case boundary --write "$work/boundary"
 python3 -B native/probe_contacts.py "$save" --case boundary
-python3 -B native/probe_contacts.py "$game" --trace dist/editor/trace
+python3 -B native/probe_contacts.py "$game" --trace dist/tools/trace
 ```
 
 Between the first two commands, copy the generated files into the disposable game root. Start Weapons Range South, leave the player still and save after four and nine seconds. Repeat with each case in a new folder. The control used a later second save at about 16 seconds.

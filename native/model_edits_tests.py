@@ -8,7 +8,7 @@ import tempfile
 import zlib
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from editor import diagnostics, mission, mod_convert
+from native import diagnostics, mission, mod_convert
 
 
 def stripes():

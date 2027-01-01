@@ -75,16 +75,16 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP/export"
           for target in Linux Windows; do
-            zip="BHD-Editor-$target-x64.zip"
+            zip="OpenBHD-$target-x64.zip"
             unzip -tq "$zip"
             files=(BHD64.exe SDL3.dll SDL3-LICENSE.txt)
-            if [[ "$target" == Linux ]]; then files+=(BHD64 finishes.bin); fi
+            if [[ "$target" == Linux ]]; then files=(BHD64 finishes.bin); fi
             for file in "${files[@]}"; do
-              unzip -Z1 "$zip" | grep -Fx "BHD-Editor/dist/native/$file"
+              unzip -Z1 "$zip" | grep -Fx "OpenBHD/dist/native/$file"
             done
           done
           mkdir "$RUNNER_TEMP/release"
-          cp BHD-Editor-*-x64.zip "$RUNNER_TEMP/release/"
+          cp OpenBHD-*-x64.zip "$RUNNER_TEMP/release/"
           cd "$RUNNER_TEMP/release"
           sha256sum *.zip > SHA256SUMS
           sha256sum -c SHA256SUMS

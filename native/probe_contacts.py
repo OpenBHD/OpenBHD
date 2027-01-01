@@ -94,7 +94,7 @@ def main():
     parser.add_argument("source", type=Path, help="Game directory or original save")
     parser.add_argument("--case", choices=CASES)
     action = parser.add_mutually_exclusive_group()
-    action.add_argument("--trace", type=Path, help="Editor trace executable")
+    action.add_argument("--trace", type=Path, help="Native trace executable")
     action.add_argument("--write", type=Path, help="New probe directory")
     args = parser.parse_args()
     if not args.trace and not args.case:

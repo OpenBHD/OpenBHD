@@ -1,6 +1,6 @@
 // Observe the normal scene in an isolated, fixed-step session. No profile or saves.
-#include "../native/playtest.hpp"
-#include "../native/session.hpp"
+#include "playtest.hpp"
+#include "session.hpp"
 #include <algorithm>
 #include <iostream>
 #include <iomanip>

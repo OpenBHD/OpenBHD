@@ -1,4 +1,4 @@
-// BHDMOD01 is generated from project assets by editor/mod_convert.py.
+// BHDMOD01 is generated from project assets by native/mod_convert.py.
 // Only the camera and shadow passes consume replacements.
 namespace {
 struct ModelReader {

@@ -1,4 +1,4 @@
-"""Test the editor simulator on a new map using the Weapons Range terrain."""
+"""Test the native simulator on a new map using the Weapons Range terrain."""
 from pathlib import Path
 import subprocess
 import sys

@@ -19,13 +19,11 @@ RUN sh native/fetch_sdl_mingw.sh /build/sdl
 RUN MINGW_CXX=x86_64-w64-mingw32-g++-posix SDL3_MINGW=/build/sdl/x86_64-w64-mingw32 BHD_VULKAN=1 sh native/build.sh
 
 FROM client AS win-build
-RUN CXX=x86_64-w64-mingw32-g++-posix sh editor/build.sh \
-    && python3 -B editor/package.py release --platform windows
+RUN python3 -B native/package_client.py release --platform windows
 
 FROM tools AS linux-build
-RUN BHD_VULKAN=1 sh native/build_linux.sh && sh editor/build.sh
-COPY --from=client --chown=1000:1000 /build/dist/native/BHD64.exe /build/dist/native/SDL3.dll /build/dist/native/SDL3-LICENSE.txt /build/dist/native/
-RUN python3 -B editor/package.py release --platform linux
+RUN BHD_VULKAN=1 sh native/build_linux.sh
+RUN python3 -B native/package_client.py release --platform linux
 
 FROM scratch AS linux
 COPY --from=linux-build /build/release/ /

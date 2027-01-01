@@ -15,7 +15,6 @@ args = parser.parse_args()
 allowed = {
     ".github/branding/avatar.jpg": b"\xff\xd8",
     ".github/branding/preview.jpg": b"\xff\xd8",
-    "screenshots/editor.webp": b"RIFF",
     "screenshots/campaigns.webp": b"RIFF",
     "weapons/finishes.png": b"\x89PNG",
 }

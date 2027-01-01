@@ -1,18 +1,5 @@
 **
 !LICENSE
-!editor/
-editor/**
-!editor/*.py
-!editor/*.cpp
-!editor/*.hpp
-!editor/*.inl
-!editor/*.md
-!editor/web/
-editor/web/**
-!editor/web/*.html
-!editor/web/*.css
-!editor/web/*.js
-!editor/build.sh
 !native/
 native/**
 !native/*.hpp
@@ -32,6 +19,7 @@ native/tools/**
 !native/*.rc
 !native/*.rsp
 !native/pff.py
+!native/package_client.py
 !native/COOP.md
 !network/
 network/**

@@ -1,10 +1,10 @@
-## Client and mission editor
+## OpenBHD client
 
-Both archives include the native game, 3D mission editor, scene previews and scripting tools. Choose the package for your operating system. The Linux archive also contains the Windows client for Wine.
+Choose the archive for your operating system. The [mission editor](https://github.com/OpenBHD/OpenBHD-Editor) is a separate download.
 
 ### Getting started
 
-Extract the whole folder. Start `dist/native/BHD64` on Linux or `dist/native/BHD64.exe` on Windows and select your installed game. For mission editing, use `sh editor.sh` or `Editor.cmd` with Python 3.10 or newer.
+Extract the whole folder. Start `dist/native/BHD64` on Linux or `dist/native/BHD64.exe` on Windows and select your installed game.
 
 ### Compatibility
 

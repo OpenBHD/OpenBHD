@@ -1,9 +1,0 @@
-dialog.environment{margin:auto 12px auto auto;min-width:0;width:min(29em,95vw);max-height:96vh;overflow:auto}
-.environment h2{margin-bottom:8px}
-.environment p{margin:6px 0 10px}
-.environment label{display:grid;grid-template-columns:7em minmax(0,1fr) 3.5em;gap:3px;margin:4px 0}
-.environment input[type=range]{width:100%;margin:0;padding:0;box-shadow:none;accent-color:var(--accent-end)}
-.environment select,.environment input[type=color]{width:100%;grid-column:2/4}
-.environment output{text-align:right;font-variant-numeric:tabular-nums}
-.environment .buttons{margin-top:8px}
-.environment .buttons button:first-child{margin-right:auto}

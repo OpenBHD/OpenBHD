@@ -20,6 +20,9 @@ $(out)/mission_check: tools/mission_check.cpp $(objects)
 $(out)/trace_launcher: tools/trace_launcher.cpp $(out)/scene.o $(objects)
 	$(CXX) $(CXXFLAGS) $(deps) $(filter %.cpp %.o,$^) -o $@
 
+$(out)/trace: trace.cpp $(out)/scene.o $(objects)
+	$(CXX) $(CXXFLAGS) $(deps) $(filter %.cpp %.o,$^) -o $@
+
 $(out)/trace_save: trace_save.cpp $(out)/scene.o $(objects)
 	$(CXX) $(CXXFLAGS) $(deps) $(filter %.cpp %.o,$^) -o $@
 

@@ -5,7 +5,7 @@ import struct
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from editor import mission
+from native import mission
 from pff import files
 
 

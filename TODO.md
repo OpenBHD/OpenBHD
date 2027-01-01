@@ -98,22 +98,7 @@ BMS coverage measures the share of nonempty event rules accepted at load time. A
 - [x] Read the installed Campaign Co-op mission files and verify the start markers, terrain heights and script data.
 - [ ] Implement in-game discovery, joining, state synchronization and disconnect handling. Verify movement, hits, deaths, spectator view, revives and objectives with two, three and four players. Test latency, packet loss and rejoining.
 
-## Mission editor
-
-- [x] Open and save copies of installed campaign missions without changing untouched BMS or WAC bytes.
-- [x] Edit placed objects, player starts, areas, event records and scripts. Preview the installed terrain and models in 3D.
-- [x] Playtest a loose mission in the x64 client. Support live browser inspection, validation and viewport capture over opt-in MCP.
-- [x] Add terrain brushes, water level, waypoint placement, voice cues and camera tracks for native projects.
-- [x] Add a mission overview, second camera, separate windows, preview lighting and native performance measurements.
-- [x] Inspect static preview geometry, paint texture tiles and edit PCM dialogue.
-- [x] Import static GLB, embedded glTF, OBJ, STL and ASCII PLY models. Author PBR materials and rigid preview tracks. Verify browser and MCP round trips.
-- [x] Select and transform groups, place saved compounds and draw repeated static objects along a path.
-- [x] Inspect actor state, event predicates and objective progress at native simulation breakpoints.
-- [x] Resolve versioned visual overrides and play a packaged mission using static GLB and PNG replacements.
-- [ ] Support new collision shapes and animated rigs. Check vehicle seats and attachment points on replacement models.
-- [ ] Compare preview weather and lighting against each installed environment in the client.
-- [ ] Validate object references after deletions. Add names and field descriptions for each verified event opcode.
-- [ ] Verify edited missions in a separate retail installation. Compare actor placement, vehicle seats, script firing times and objective transitions.
+The editor round-trip count records the original tool’s file checks. Track the native port in [OpenBHD Editor](https://github.com/OpenBHD/OpenBHD-Editor).
 
 ## Mod support after baseline verification
 

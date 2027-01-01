@@ -10,7 +10,6 @@ Use the [build instructions](README.md#build-on-windows). On Linux the following
 python3 -B .github/scripts/audit.py
 sh native/test.sh
 sh network/test.sh
-python3 -B editor/test_mcp.py
 ```
 
 For campaign changes, run `sh native/test.sh "$game"` with the path to your installation. On Windows run `py -3 native\check.py dist\native\BHD64.exe "C:\Games\Delta Force Black Hawk Down"`. Include your compiler, OS, mission ID, inputs and the first observable difference. Identify Wine and any changes to mission state. A forced trigger tests only that trigger.
@@ -25,7 +24,7 @@ Report vulnerabilities [privately](SECURITY.md).
 
 ## Releases
 
-A maintainer can push a version tag such as `v0.1.0` on a tested commit from `master`. Check the commit before creating the tag. Tags cannot be moved or deleted. The release workflow builds both editor packages with the Windows client, generates SHA-256 checksums and publishes through GitHub Actions. The Linux package includes the native Linux executable and the Windows client for Wine. Corrections require a new version.
+A maintainer can push a version tag such as `v0.1.0` on a tested commit from `master`. Check the commit before creating the tag. Tags cannot be moved or deleted. The release workflow builds separate Linux and Windows clients, generates SHA-256 checksums and publishes through GitHub Actions. Corrections require a new version.
 
 ## Choosing a task
 

@@ -6,7 +6,7 @@
 [![Nightly](https://github.com/OpenBHD/OpenBHD/actions/workflows/nightly.yml/badge.svg?branch=master)](https://github.com/OpenBHD/OpenBHD/actions/workflows/nightly.yml)
 [![License](https://img.shields.io/badge/license-MIT-536143)](LICENSE)
 
-OpenBHD is an independent 64-bit C++17 engine and 3D mission editor for *Delta Force: Black Hawk Down* and *Team Sabre*. It reads the maps, models, audio and scripts from your installed game. **You need your own copy of the game.** Install Team Sabre to play its missions.
+OpenBHD is an independent 64-bit C++17 engine for *Delta Force: Black Hawk Down* and *Team Sabre*. It reads the maps, models, audio and scripts from your installed game. **You need your own copy of the game.** Install Team Sabre to play its missions.
 
 [![Four mission views from the 64-bit client](screenshots/campaigns.webp)](screenshots/campaigns.webp)
 
@@ -25,13 +25,13 @@ The Windows and Linux clients share a Vulkan renderer. Software rendering is ava
 - **Campaigns**. Load 27 missions and the training range. Use the title and pause menus, save slots and checkpoint previews. Only one mission has an automated completion so far.
 - **Display and audio**. Choose Vulkan, software display or OpenGL presentation with CPU rendering. Sound settings include spatial playback and headphones.
 - **LAN play**. Start a fixed roster of two to four in co-op or up to 32 in competitive modes. The dedicated host supports bots for practice.
-- **Mission editor**. Inspect terrain, objects and scripts in 3D. Trace events in the debugger, profile a scene and playtest changes. The optional MCP server starts disabled.
 - **Crash review**. Inspect a short fault summary before sharing it. [Privacy and disable switches](CRASHES.md)
 
 ## Companion projects
 
 | Project | Purpose |
 | --- | --- |
+| [Mission editor](https://github.com/OpenBHD/OpenOpenBHD) | Edit missions in a separate desktop application. |
 | [Launcher](https://github.com/OpenBHD/OpenBHD-Launcher) | Start the client, editor or dedicated server from one window. |
 | [Dedicated server](https://github.com/OpenBHD/OpenBHD-Server) | Host up to 32 players in competitive modes or 2 to 4 in co-op. Includes a desktop console, optional RCON and Docker Compose. |
 | [Vulkan renderer](https://github.com/OpenBHD/OpenBHD-Renderer) | Render OpenBHD on Windows and Linux. Includes a separate bridge for the original game. |
@@ -47,7 +47,7 @@ Keep these checkouts next to the OpenBHD folder for launcher discovery. Only the
 Verify the extracted package with the GitHub CLI. Substitute the Windows filename when appropriate.
 
 ```sh
-gh attestation verify BHD-Editor-Linux-x64.zip --repo OpenBHD/OpenBHD
+gh attestation verify OpenBHD-Linux-x64.zip --repo OpenBHD/OpenBHD
 ```
 
 The nightly job checks `master` daily. Changes to the build container or nightly workflow trigger an immediate check. A commit that already built successfully is skipped. Failed builds retry on the next check. Artifacts expire after 14 days.
@@ -91,28 +91,6 @@ Replace the example path with your game folder. Omit `BH13` to open the main men
 Both clients keep the scene on the GPU through lighting, reflections, particles, night vision and weapon optics. The CPU prepares visible geometry, terrain samples, wave data and HUD artwork. The native client runs without the Windows bridge.
 
 Set `BHD_MESHES=cpu` to compare software geometry with the same Vulkan display. On older GPUs, set `BHD_VIDEO=opengl` for OpenGL 2.1 presentation and filtering with CPU scene rendering. Use `BHD_VIDEO=software` for software display. For a software build, skip the renderer checkout and run `BHD_VULKAN=0 sh native/build_linux.sh`. Set `BHD_MUTE=1` to silence game audio.
-
-## Mission editor
-
-[![Terrain painting and the mission debugger in the editor](screenshots/editor.webp)](screenshots/editor.webp)
-
-Build the client first. Run the following commands from the repository root, replacing the example path with your game folder.
-
-**Windows**
-
-```bat
-editor\build.cmd
-py -3 editor\editor.py "C:\Games\Delta Force Black Hawk Down"
-```
-
-**Linux**
-
-```sh
-sh editor/build.sh
-python3 -B editor/editor.py "$HOME/Games/Delta Force Black Hawk Down"
-```
-
-Open a mission in the browser and save changes to a separate project. Start with the [walkthrough](editor/GUIDE.md), [mission debugger](editor/DEBUG.md) or [mod manager](editor/MODS.md). The optional [MCP server](editor/MCP.md) is disabled by default.
 
 ## Development
 

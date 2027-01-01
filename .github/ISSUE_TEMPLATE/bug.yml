@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a crash, editor problem or difference from the original game.
+description: Report a crash or difference from the original game.
 body:
   - type: input
     id: build
