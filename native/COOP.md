@@ -66,7 +66,7 @@ The opening test passed 84 of 84 sessions with Campaign Co-op installed. Each of
 Run the full BH19 escort with separate Linux processes on loopback TCP. Each player uses the route and sight decisions from `mile_replay.hpp`, adapted to ordinary network movement, aim, trigger and reload controls. The test uses 100 ms simulation ticks, default rules and no revives.
 
 ```sh
-python3 -B native/coop_mile.py "$game" --jobs 3
+python3 -B native/coop_mile.py "$game" --mission BH19 --jobs 3
 ```
 
 The installed Campaign Co-op mission `ccbh19.bms` and its WAC ran without changes. All nine processes reported victory, three completed objectives, five surviving vehicles and the same 47 triggered events. The test compares final player health, ammunition, convoy health and event IDs between peers in each session.

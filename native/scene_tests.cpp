@@ -4,7 +4,12 @@
 #include "hud.hpp"
 #include "raster.hpp"
 #include "scene.hpp"
+#include "stair_tests.hpp"
 #include "mile_replay.hpp"
+#include "last_stand_replay.hpp"
+#include "radio_tests.hpp"
+#include "radio_replay.hpp"
+#include "ladder_tests.hpp"
 #include "platform_replay.hpp"
 #include "transport_replay.hpp"
 #include "harbor_finish.hpp"
@@ -904,7 +909,11 @@ int main(int argc, char **argv) {
         if (code == "BH00" || code == "BH08")
             powerCut(root, m, t);
         if (code == "BH08") {
+            qa::radio::replay(root, m, t);
+            qa::radioDemolition(root, m, t);
+            qa::stairwell(root, m, t);
             squadClearance(root, m, t);
+            qa::roofAccess(root, m, t);
             proneRoll(root, m, t);
             rollAgainstWall(root, m, t);
         }
@@ -951,6 +960,7 @@ int main(int argc, char **argv) {
             platformDemolition(platform, test, t, at, gun, [](auto &&...) {});
         }
         if (code == "BH18") {
+            qa::lastStand(root, m, t);
             mortarOpening(root, m, t);
             demolition(root, m, t);
         }

@@ -41,6 +41,7 @@ void Scene::move(Player &p, const Terrain &t, double dt, double f, double s, dou
     if (lead)
         d.reports.clear();
     p.waterSound = WaterSound::Silent;
+    if (!p.alive) d.grip = {};
     if (!p.alive || d.events.result != EventRuntime::Result::Running) {
         if (!lead) return;
         // Freeze the world while delayed death triggers and closing lines finish.
@@ -69,7 +70,10 @@ void Scene::move(Player &p, const Terrain &t, double dt, double f, double s, dou
         p.y = position.y;
         p.z = position.z;
     }
-    if (d.climbing) {
+    if (d.useLadder(p, dt, f, turn)) {
+        if (rifle) rifle->release();
+        d.stride = 0;
+    } else if (d.climbing) {
         p.step(dt, 0, 0, turn);
         auto &hull = d.world.objects[d.climb.seat];
         auto at = d.climb.step(hull, dt);
@@ -184,9 +188,14 @@ void Scene::move(Player &p, const Terrain &t, double dt, double f, double s, dou
                 return;
             Vertex ray{a / step, b / step, 0};
             double head = std::max(p.eyeHeight(), Player::height(p.posture));
-            for (double height : {std::min(.48, head * .5), head * (1.1 / 1.68), head})
-                if (d.trace({p.x, p.y, p.z + height}, ray, step + .3) < step + .3)
+            for (double height : {std::min(.48, head * .5), head * (1.1 / 1.68), head}) {
+                int obstacle = -1;
+                if (d.trace({p.x, p.y, p.z + height}, ray, step + .3, &obstacle) >= step + .3)
+                    continue;
+                if (height != .48 || !d.stairStep(p, ray, step, head, obstacle))
                     return;
+                break;
+            }
             p.x += a;
             p.y += b;
         };
@@ -232,7 +241,7 @@ void Scene::move(Player &p, const Terrain &t, double dt, double f, double s, dou
             d.routes.carrier = -1;
         }
     }
-    if (p.carrier || d.climbing || (t.water > 0 && p.z < t.water && !d.immersion.grounded)) {
+    if (p.carrier || d.climbing || d.grip.active() || (t.water > 0 && p.z < t.water && !d.immersion.grounded)) {
         d.roll = 0;
         d.turnFraction = d.lean = 0;
         p.setPosture(Posture::Standing);
@@ -384,6 +393,7 @@ void Scene::move(Player &p, const Terrain &t, double dt, double f, double s, dou
             o.team = unit->team;
         }
     d.kick = std::max(0., d.kick - dt);
+    if (!p.alive) d.grip = {};
     if (!p.alive)
         status = "Killed in action    F5  Restart";
     else if (d.events.result != EventRuntime::Result::Running)

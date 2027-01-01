@@ -96,7 +96,8 @@ class Harbor {
 } // namespace
 
 int main(int argc, char **argv) try {
-    if (argc != 5 || (std::string(argv[2]) != "host" && std::string(argv[2]) != "join"))
+    if ((argc != 5 && (argc != 6 || std::string(argv[5]) != "TS01")) ||
+        (std::string(argv[2]) != "host" && std::string(argv[2]) != "join"))
         return 2;
     bool host = std::string(argv[2]) == "host";
     std::filesystem::path root = argv[1];

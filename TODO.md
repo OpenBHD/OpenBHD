@@ -9,15 +9,15 @@ The reference is the 32-bit game with Team Sabre installed. Compare the default 
 | Maps loaded | 28 of 28 | 100.0% |
 | Editor BMS and WAC round trips | 28 of 28 | 100.0% |
 | Native LAN opening tests, 90 ticks with two, three and four players | 84 of 84 | 100.0% |
-| Native co-op automated completions by roster size | 6 of 81 | 7.4% |
+| Native co-op automated completions by roster size | 12 of 81 | 14.8% |
 | Campaign Co-op start markers read | 109 of 109 | 100.0% |
 | Opening checkpoints exchanged between Linux x64 and Windows x64 under Wine | 28 of 28 | 100.0% |
 | BMS rules accepted | 2,737 of 3,197 | 85.6% |
 | WAC blocks enabled | 1,379 of 1,397 | 98.7% |
-| Campaign missions completed by the automated player | 2 of 27 | 7.4% |
+| Campaign missions completed by the automated player | 4 of 27 | 14.8% |
 | Full campaign missions verified against retail from start to finish | 0 of 27 | 0.0% |
 
-Weapons Range South is a training map. The 27 campaign missions include 16 in Black Hawk Down and 11 in Team Sabre. The automated player finished Mogadishu Mile and Drug Smuggling Harbor solo and with two, three and four native LAN players. No overall parity percentage is available.
+Weapons Range South is a training map. The 27 campaign missions include 16 in Black Hawk Down and 11 in Team Sabre. Automated players finished Radio Aidid, Last Stand, Mogadishu Mile and Drug Smuggling Harbor solo and with two, three and four native LAN players. No overall parity percentage is available.
 
 ## Campaigns
 
@@ -31,7 +31,7 @@ BMS coverage measures the share of nonempty event rules accepted at load time. A
 | BH03 | River Raid | 59.2% | 60 | 1 | Trace each boat and passenger order through dismount and extraction. |
 | BH04 | Gasoline Alley | 93.8% | 9 | 0 | Compare the Humvee ambush, vehicle damage and squad regrouping. |
 | BH06 | Besieged | 87.2% | 15 | 0 | Survive the opening ride with normal enemy sight. Record civilian losses. |
-| BH08 | Radio Aidid | 100.0% | 0 | 0 | Follow the generator objective through the final win and loss branches. |
+| BH08 | Radio Aidid | 100.0% | 0 | 0 | Compare ladder speed, tower damage and extraction timing with retail. |
 | BH10 | Russian Underground | 86.3% | 20 | 7 | Resolve the seven disabled script blocks and follow the door gun transfer. |
 | BH11 | Shattered Palace | 87.2% | 17 | 1 | Trace the first missing event dependency and confirm squad arrival times. |
 | BH13 | Diplomatic Immunity | 80.2% | 20 | 3 | Check the escort turn at tick 2538, the player death at 59 seconds and embassy pickups. |
@@ -39,7 +39,7 @@ BMS coverage measures the share of nonempty event rules accepted at load time. A
 | BH15 | Irene | 80.4% | 19 | 0 | Compare the airfield orders and flashbang timing at the breach. |
 | BH16 | Lost Convoy | 87.8% | 16 | 1 | Record a complete convoy route with a disabled vehicle. |
 | BH17 | Valiant Soldiers | 89.8% | 13 | 0 | Play through the four rescues with combat and compare the extraction at event 114. |
-| BH18 | Last Stand | 99.4% | 1 | 0 | Destroy both mortars and extract with normal combat and no repositioning. |
+| BH18 | Last Stand | 99.4% | 1 | 0 | Compare the convoy arrival and delayed fifth objective with a full retail run. |
 | BH19 | Mogadishu Mile | 100.0% | 0 | 0 | Repeat the automated finish manually. Compare squad survival and scoring. |
 | BH20 | Aidid Takedown | 88.6% | 8 | 1 | Verify the truck exit, alley approach and final extraction orders. |
 | TS01 | Drug Smuggling Harbor | 100.0% | 0 | 0 | Compare squad survival, landing and extraction timing with retail. |

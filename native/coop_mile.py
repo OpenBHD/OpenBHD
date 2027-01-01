@@ -1,4 +1,4 @@
-"""Build and exercise BH19 or TS01 with separate native participants on loopback TCP."""
+"""Build and exercise BH08, BH18, BH19 and TS01 with separate native participants on loopback TCP."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import os
@@ -21,14 +21,14 @@ def build(out, harbor=False):
     return exe
 
 
-def run(exe, game, players):
+def run(exe, game, players, code="BH19"):
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = str(probe.getsockname()[1])
     processes = []
     try:
         for i in range(players):
-            p = subprocess.Popen([exe, game, "host" if not i else "join", str(players), port],
+            p = subprocess.Popen([exe, game, "host" if not i else "join", str(players), port, code],
                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             processes.append(p)
             if not i:
@@ -37,7 +37,8 @@ def run(exe, game, players):
                     raise RuntimeError(f"Host failed: {first.strip()}")
         outputs = [p.communicate(timeout=600)[0].splitlines() for p in processes]
         final = [lines[-1] if lines else "(empty)" for lines in outputs]
-        if len(set(final)) != 1 or any(p.returncode for p in processes):
+        if (len(set(final)) != 1 or any(p.returncode for p in processes) or
+                not final[0].startswith(f"{code} {players} players ") or " events " not in final[0]):
             for lines in outputs:
                 print("\n".join(lines[-3:]), flush=True)
             return False
@@ -54,20 +55,24 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game", type=Path)
     parser.add_argument("--jobs", type=int, choices=(1, 2, 3), default=1)
-    parser.add_argument("--harbor", action="store_true", help="Run the TS01 river mission")
+    choices = parser.add_mutually_exclusive_group()
+    choices.add_argument("--mission", choices=("BH08", "BH18", "BH19", "TS01"))
+    choices.add_argument("--harbor", dest="mission", action="store_const", const="TS01")
     args = parser.parse_args()
     game = args.game.resolve()
     os.chdir(Path(__file__).resolve().parent)
-    code = "TS01" if args.harbor else "BH19"
-    source = game / "CampaignCoop/LAN" / ("cc" + code.lower() + ".bms")
-    if args.harbor and not source.is_file():
-        parser.error("Install Campaign Co-op before testing TS01")
-    print(code, "source", source if source.exists() else game / "localres.pff", flush=True)
-    with tempfile.TemporaryDirectory(prefix="openbhd-lan-") as folder:
-        exe = build(Path(folder), args.harbor)
+    missions = (args.mission,) if args.mission else ("BH08", "BH18", "BH19", "TS01")
+    cases = [(n, code) for code in missions for n in (2, 3, 4)]
+    for code in missions:
+        source = game / f"CampaignCoop/LAN/cc{code.lower()}.bms"
+        if code == "TS01" and not source.is_file():
+            parser.error("Install Campaign Co-op before testing TS01")
+        print(code, "source", source if source.exists() else game / "localres.pff", flush=True)
+    with tempfile.TemporaryDirectory() as folder:
+        binaries = {flag: build(Path(folder), flag) for flag in {code == "TS01" for code in missions}}
         with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-            results = list(pool.map(lambda n: run(exe, game, n), (2, 3, 4)))
-        print(f"{sum(results)} of 3 full co-op missions passed")
+            results = list(pool.map(lambda case: run(binaries[case[1] == "TS01"], game, *case), cases))
+        print(f"{sum(results)} of {len(results)} full co-op sessions passed")
         return int(not all(results))
 
 

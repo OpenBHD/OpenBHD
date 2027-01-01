@@ -178,6 +178,14 @@ The capture follows the impact points with an observer camera. Each mortar sampl
 
 The BH19 script test supplies variable 1 for each of the four passes. It checks all twenty target positions and times, including simultaneous explosions. This does not test the helicopter orders that set the variable during play. The BH17 test supplies variable 98 for the first barrage. The BH14 test places the player in overlapping areas and checks both strike orders.
 
+## Radio station ladders
+
+Run `sh native/test.sh "$game"` against Black Hawk Down 1.4.0.20 with Team Sabre. Before this change the player could walk up to the west ladder at (493.64, -1710.72, 49.45) but forward input never reached the roof at 54.65.
+
+The BH08 fixture places players at both ladder feet with enemy vision disabled. Check ascent, stopping, backing down and descent at 100 ms per frame. Repeat with the building rotated 90 degrees at 16 ms per frame. A second participant holds position on a ladder, then continues independently. Another check covers one opening in a private mesh and verifies that only the unobstructed ladder remains usable.
+
+This tests the two built-in ladders on the radio building. The climb speed of two metres per second is provisional. The fixture does not count as a campaign finish.
+
 ## Little Bird and generator checks
 
 ```sh
@@ -187,6 +195,14 @@ sh native/capture.sh "$game" /tmp/bhd-gun-runs --classic --detail BH08 BH19
 The BH19 scene test briefly places the player in areas 75, 76 and 77 and returns to the start after each trigger. It runs for 300 seconds. The helicopter follows routes 105, 106 and 107, fires from both PRIM sockets at the commanded angle and lands. All four passes set the WAC variable through waypoint events. The test checks all twenty strike positions. It does not exercise a forced landing under fire. A separate run using forward movement from spawn activated the convoy but the player died at 36.5 seconds. Flight speed, turn rate, gun cadence, sound selection and structure damage remain estimates.
 
 The BH19 detail capture uses an observer camera and triggers the first pass. The BH08 capture enters area 21 and positions the player near the generator. Shooting the generator completes objective two and shows objective three. BH00 also switches off its default lamps and removes target 4882. The BH08 Windows run under Wine checked night vision at launch, after pressing N and after restarting. These runs do not establish campaign completion.
+
+## Radio Aidid stairs
+
+Run `sh native/test.sh "$game"` with Black Hawk Down 1.4.0.20 and Team Sabre. The BH08 collision fixture starts the player at (488.87, -1713.76, 35.055) and disables enemy vision. It tests movement alone.
+
+Before the fix, walking west stopped at X 487.87 with 100 ms frames. The leg collision ray reached the next riser before the floor check could lift the player onto the first step. The same approach stopped at X 487.62 with 50 ms frames and X 487.41 with 16 ms frames.
+
+On Linux x64 and Windows x64 under Wine, the player now climbs the three flights to heights 39.855, 44.655 and 49.446, then walks back to 35.055 at all three frame times. A second fixture places the generator over the first tread to test low clearance. The player must stop before stepping up. The separate shuttered building test checks wall collision.
 
 ## Humvee convoy
 
@@ -498,7 +514,7 @@ One BH18 rule remains unsupported. Event 57 has no area 36 for its dialogue. The
 
 BH01, BH03, BH18 and BH20 send some alert or cleanup orders to empty groups. Those orders have no recipients. Other actions in the same events now run. Of 28 one-minute traces, only BH03 changed from 7cf4963. Event 3 now queues its four radio clips.
 
-In a separate native probe with enemy sight enabled, the stationary player died in the courtyard 0.7 seconds after detonation. No full BH18 playthrough is claimed. The pickup marker reads 17 metres in the native capture and 10 metres in the retail capture because the player positions differ. Windows and Linux x64 matched on 108 of 109 frames. TS05 differed at one pixel by up to two levels.
+In a separate native probe with enemy sight enabled, the stationary player died in the courtyard 0.7 seconds after detonation. That probe did not cover the full mission. The pickup marker reads 17 metres in the native capture and 10 metres in the retail capture because the player positions differ. Windows and Linux x64 matched on 108 of 109 frames. TS05 differed at one pixel by up to two levels.
 
 ## Mission results
 
@@ -601,7 +617,7 @@ Compare the original load screen at 1024 × 768 with the centered 4:3 native pag
 
 ### Radio Aidid endings
 
-The event test sets the four earlier milestones and puts the player in the extraction area. Check the one-second delay, helicopter dispatch, fifth objective and victory dialogue. A separate casualty test checks the two-second delay and failure dialogue. The flyby test moves the helicopter into the script area. All 177 rules load, but the route from mission start to extraction still needs a full playthrough. See [retail save comparisons](RETAIL_SAVES.md#event-timing) for the separate range experiment.
+The event test sets the four earlier milestones and puts the player in the extraction area. Check the one-second delay, helicopter dispatch, fifth objective and victory dialogue. A separate casualty test checks the two-second delay and failure dialogue. The flyby test moves the helicopter into the script area. All 177 rules load. The separate solo replay starts at the campaign spawn. See [retail save comparisons](RETAIL_SAVES.md#event-timing) for the separate range experiment.
 
 ### Bandit's Crossing river landing
 
@@ -833,6 +849,12 @@ In TS01 check the right rear passenger against the Black Hawk floor. The seated 
 
 These checks cover initial placement. They do not establish retail camera alignment or a complete mission run.
 
+### Delayed objective credits
+
+Run `sh native/coop_test.sh "$game" BH00` for a quick check. The three closing tests replace the range events with two timers that reproduce the Last Stand delay. Each peer checks victory at one second and objective five at four seconds. Movement and firing inputs must have no effect after victory. The clock runs once per shared frame regardless of player count.
+
+Before the fix all three rosters missed the objective. Linux x64 and Windows x64 under Wine passed with two, three and four players after the change. These are timing tests. They do not count as campaign completions.
+
 ### Competitive multiplayer
 
 After `sh native/coop_test.sh`, build a persistent copy of its test peer by linking `coop_tests.cpp` with the scene, runtime, events, routes, landscape, world and WAC objects. Run the following from the repository root.
@@ -981,3 +1003,58 @@ Linux x64 and Windows x64 under Wine finished on tick 7234 with 10 health. The t
 Run the navigator suite with the combined 1.4.0.20 installation and Campaign Co-op installed. Before the fix, TS01 had no initial LAN waypoint. The navigator read a solo table against 1,496 co-op objects. The LAN file also lists its first route 124 marker at index 23 while the marker itself is at 26. All 124 route entries resolve with the same three-place adjustment. TS02 has one shared start and all 164 references already resolve.
 
 The test compares the opening marker of each installed co-op map to the campaign. It then places a test player on each TS01 marker through India and verifies the visits even while the helicopter script hides the display. This is a controlled navigation check. The malformed table cases cover wrong routes, invalid indices, repeated markers, oversized lists and truncation.
+
+## Last Stand solo completion
+
+Run `sh native/test.sh "$game"` with Black Hawk Down 1.4.0.20 and Team Sabre installed. The BH18 replay starts in the damaged building with the campaign loadout. It uses 100 ms frames and ordinary player controls. Enemies, damage, collision and mission rules stay active. The separate demolition fixture still changes the setup and does not count toward completion.
+
+The route follows the east street after the first objective removes the obstruction. The player resupplies at crate 4428, crosses the northern road, clears the mortar crew and plants a satchel. The test checks both tubes, the convoy, the pickup volume and all five objectives. At the pickup point the player goes prone and waits. Event 33 posts the fifth objective three seconds after event 37 grants victory.
+
+On Linux x64 and Windows x64 under Wine the focused replay finished at tick 2,688 with 10 health, 492 firing frames and one round left. This checks the simulation. A full retail comparison is still open.
+
+## Full LAN mission tests
+
+Run `python3 native/coop_mile.py "$game" --jobs 3` with Campaign Co-op installed. Use `--mission BH08`, `--mission BH18`, `--mission BH19` or `--mission TS01` for a single mission. Omit `--jobs 3` to run one squad at a time. The runner prints the mission source before building. The results below use the installed Campaign Co-op files on Linux x64.
+
+Each player runs in a separate process over loopback TCP. The test compares the final tick, objective results, event IDs, health, ammunition and positions across peers.
+
+In Radio Aidid, every player must fire, reach the roof in area 26 and return alive to area 30. The lead player handles the charge. All clients must confirm the generator and mast are destroyed and both vehicles arrived.
+
+Last Stand requires both mortars destroyed, all five objectives and every survivor inside area 8. Every player must leave the start and fire. Mogadishu Mile checks all three objectives and the five convoy vehicles.
+
+The three-player Radio Aidid squad takes a short detour past the roadblock on the way into the station. In two-player Last Stand the guest leaves 1.5 seconds before the host. Both changes affect replay input only.
+
+| Players | Radio Aidid | Last Stand with final credit | Mogadishu Mile | Drug Smuggling Harbor |
+| ---: | ---: | ---: | ---: | ---: |
+| 2 | 2,448 ticks | 2,699 ticks | 4,199 ticks | 7,340 ticks |
+| 3 | 2,420 ticks | 2,666 ticks | 4,194 ticks | 7,336 ticks |
+| 4 | 2,419 ticks | 2,615 ticks | 4,198 ticks | 7,337 ticks |
+
+The final reports matched between Linux x64 and Windows x64 under Wine in all twelve sessions. One player died in the three-player Last Stand run and one in the two-player escort. Each mission still requires every peer to report the same outcome. These runs do not test a retail client or a remote network.
+
+### Blocked starts
+
+In Last Stand, marker 9998 places the third player across a wall in building 3202. The short LAN test checks the wall and the chosen start. An earlier run awarded victory even though this player never left the room.
+
+For compact automatic spawns on foot, the engine checks the path from the leader at three heights. If scenery blocks the path, the player shares the original start. This changed only the third Last Stand marker among the installed on-foot formations. Vehicle insertions and explicit `--map` starts keep their positions. The mission files stay unchanged.
+
+Use matching builds and load the mission the same way on every peer. The mission fingerprint distinguishes automatic Campaign Co-op starts from an explicit map, even when the files are identical.
+
+## Radio Aidid rooftop demolition
+
+Run `sh native/test.sh "$game"` with Black Hawk Down 1.4.0.20 and Team Sabre installed. The BH08 fixture in `radio_tests.hpp` moves the player between floors. It leaves enemy sight enabled and uses the mission's own targets and event chain. It does not count as a playthrough.
+
+Before the fix, the generator and radio equipment credited objectives two and three. Event 120 detected a charge near the mast. Detonation left SSN 618 alive because type 1615 had no structural health. Objective four remained open.
+
+The test fires at the mast and then places a charge facing west from (488, -1716.46, 54.65). Planting alone must leave the mast alive. A close explosion destroys it, removes the mesh and fires event 123. Events 132 and 136 follow after the delay with the player back in area 21. A charge on the ground floor and a separate run with the protection flag set on the mast must both leave the objective open.
+
+All three cases passed on Linux x64 and Windows x64 under Wine. The mast uses the existing blast falloff and line of sight check. Its 100 health and resistance to rifle fire are provisional. The [mission walkthrough](https://portforward.com/games/walkthroughs/Delta-Force-Black-Hawk-Down/Mission-6-Radio-Aidid.htm) describes rooftop demolition. A retail damage comparison is still needed.
+
+
+## Radio Aidid solo completion
+
+Run `sh native/test.sh "$game"` with Black Hawk Down 1.4.0.20 and Team Sabre. The BH08 replay uses normal input from the original campaign start. It leaves enemy sight, damage, equipment, buildings, actors and scripts intact.
+
+The player enters area 21, cuts power, climbs three flights, disables a radio and takes the west ladder to the roof. After planting a charge, the player returns downstairs and detonates inside area 21. The replay checks that the tower fell, the delayed orders fired and both vehicles reached their waypoints. The route passes ammunition crate 3206 on the return trip. Without that stop the player ran dry and died before extraction.
+
+Linux x64 and Windows x64 under Wine both finished in 2,480 frames of 100 ms each. The player completed all five objectives with 10 health, 359 firing frames and 21 rounds loaded plus 185 in reserve. A full 32-bit retail comparison remains open.
