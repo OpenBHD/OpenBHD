@@ -33,7 +33,7 @@ size_t eventTable(const Bytes &b, const Mission &m) {
 std::string reason(const Mission &m, const EventRuntime &runtime, size_t index) {
     const Event &e = m.events[index];
     if (e.delay < 0 || e.interval < 0 || e.flags < 0 || e.flags > 2 ||
-        (e.flags == 1 && !e.interval) || (e.flags == 2 && (e.interval || !e.triggers.empty())))
+        (e.flags == 1 && !e.interval) || (e.flags == 2 && e.interval))
         return "invalid schedule, check flags, delay and repeat interval";
     for (const auto &t : e.triggers) {
         if (t[1] == 3 && !((t[0] == 1) && t[3] == int(index) && !e.flags)) {
@@ -83,109 +83,51 @@ void reportEvents(const Bytes &bytes, const Mission &m, const EventRuntime &runt
     }
 }
 
-// Remove comments only outside quoted arguments. Ask the actual WAC compiler
-// about each logical statement so new commands need no second opcode list.
-std::string clean(std::string line) {
-    bool quoted = false;
-    size_t first = line.find_first_not_of(" \t\r");
-    if (first == std::string::npos || line[first] == '/')
-        return {};
-    line.erase(0, first);
-    for (size_t i = 0; i < line.size(); ++i) {
-        if (line[i] == '"')
-            quoted = !quoted;
-        if (quoted)
+size_t reportCampaignEvents(const Mission &m) {
+    using D = EventRuntime::Diagnostic;
+    std::vector<D> report;
+    EventRuntime runtime(m, &report);
+    size_t count = 0;
+    for (size_t i = 0; i < report.size(); ++i) {
+        auto [kind, index] = report[i];
+        if (kind == D::Accepted)
             continue;
-        if (line[i] == ';' || line.compare(i, 2, "//") == 0) {
-            line.resize(i);
-            break;
+        ++count;
+        const auto &event = m.events[i];
+        std::cout << m.code << " BMS event " << i << ": ";
+        if (kind == D::Trigger || kind == D::Action) {
+            bool trigger = kind == D::Trigger;
+            std::cout << (trigger ? "trigger " : "action ") << index;
+            for (auto word : (trigger ? event.triggers : event.actions).at(index))
+                std::cout << ' ' << word;
+        } else if (kind == D::Schedule) {
+            std::cout << "schedule flags " << event.flags << " interval " << event.interval
+                      << " delay " << event.delay;
+        } else if (kind == D::Dependency) {
+            std::cout << "dependency";
+            for (const auto &t : event.triggers)
+                if (t[1] == 3 && !runtime.implemented.at(t[3]) &&
+                    report.at(t[3]).kind != D::Outcome &&
+                    !(t[0] == 1 && t[3] == int(i) && !event.flags))
+                    std::cout << ' ' << t[3];
+        } else {
+            std::cout << "outcome guard";
         }
-        if (line[i] >= 'A' && line[i] <= 'Z')
-            line[i] += 'a' - 'A';
+        std::cout << "\n";
     }
-    line.erase(line.find_last_not_of(" \t\r") + 1);
-    return line;
+    if (count != runtime.unsupported)
+        throw std::logic_error("Event diagnostic count mismatch");
+    return count;
 }
-void reportScript(const Mission &m) {
-    std::istringstream input(m.script);
-    std::string raw, statement;
-    size_t n = 0, start = 0;
-    struct Frame {
-        size_t line;
-        bool alternate = false;
-    };
-    std::vector<Frame> stack;
-    auto report = [](size_t line, const std::string &msg) {
-        std::cout << "WAC line " << line << ": " << msg << "\n";
-    };
-    while (std::getline(input, raw)) {
-        ++n;
-        if (raw.size() > 4096 || raw.find(char(0)) != std::string::npos) {
-            report(n, "line exceeds 4096 bytes or contains a NUL byte");
-            return;
-        }
-        auto part = clean(raw);
-        if (part.empty())
-            continue;
-        if (statement.empty())
-            start = n;
-        else
-            statement += ' ';
-        statement += part;
-        auto first = statement.substr(0, statement.find_first_of(" \t\r"));
-        if (first == "endif") {
-            if (stack.empty() || statement != "endif")
-                report(start, "unexpected endif or trailing text");
-            else
-                stack.pop_back();
-            statement.clear();
-            continue;
-        }
-        if (first == "else") {
-            if (stack.empty() || stack.back().alternate) {
-                report(start, "unmatched or repeated else");
-                return;
-            }
-            stack.back().alternate = true;
-            statement = clean(statement.substr(4));
-            if (statement.empty())
-                continue;
-            first = statement.substr(0, statement.find_first_of(" \t\r"));
-            if (first != "if") {
-                report(start, "expected if after else");
-                return;
-            }
-        }
-        Mission probe;
-        if (first == "if") {
-            auto last = statement.substr(statement.find_last_of(" \t\r") + 1);
-            if (last == "and" || last == "or" || last == "xor")
-                continue;
-            if (stack.size() >= 31) {
-                report(start, "nesting exceeds 31 conditions");
-                return;
-            }
-            stack.push_back({start});
-            probe.script = statement + "\nendif";
-        } else
-            probe.script = statement;
-        if (WacRuntime(probe).unsupported) {
-            if (first == "if")
-                report(start, "invalid or unsupported condition, check predicates and final then");
-            else {
-                auto op = first.substr(0, first.find('('));
-                for (char &c : op)
-                    if (c < ' ' || c > '~')
-                        c = '?';
-                report(start, "unknown command or invalid arguments for " + op.substr(0, 40));
-            }
-        }
-        statement.clear();
+
+void reportScript(const Mission &m, const std::string &code) {
+    for (const auto &issue : WacRuntime::diagnose(m)) {
+        std::cout << code << " WAC line " << issue.line << " block " << issue.block
+                  << ": " << issue.reason;
+        if (!issue.operation.empty())
+            std::cout << " (" << issue.operation << ")";
+        std::cout << "\n";
     }
-    if (!statement.empty())
-        report(start, "incomplete continued condition");
-    for (auto &frame : stack)
-        report(frame.line, "missing endif");
 }
 } // namespace
 
@@ -194,6 +136,36 @@ int wmain(int argc, wchar_t **argv) {
 #else
 int main(int argc, char **argv) {
 #endif
+    bool campaignEvents = argc == 3 && fs::path(argv[1]) == "--campaign-bms";
+    if (campaignEvents || (argc == 3 && fs::path(argv[1]) == "--campaign-wac")) {
+        try {
+            fs::path root = argv[2];
+            auto codes = catalog(root);
+            if (codes.empty())
+                throw std::runtime_error("No campaign missions found");
+            size_t total = 0, skipped = 0;
+            for (const auto &id : codes) {
+                auto mission = load(root, id);
+                if (campaignEvents) {
+                    total += mission.events.size();
+                    skipped += reportCampaignEvents(mission);
+                    continue;
+                }
+                WacRuntime wac(mission);
+                total += wac.blockCount();
+                skipped += wac.unsupported;
+                if (wac.unsupported)
+                    reportScript(mission, id);
+            }
+            std::cout << codes.size() << " maps, " << skipped
+                      << (campaignEvents ? " disabled BMS events of " : " disabled WAC blocks of ")
+                      << total << "\n";
+            return skipped ? 1 : 0;
+        } catch (const std::exception &e) {
+            std::cerr << e.what() << "\n";
+            return 2;
+        }
+    }
     int index = 1;
     std::string code = "USER";
     bool coop = argc > 1 && fs::path(argv[1]) == "--coop";
@@ -209,7 +181,8 @@ int main(int argc, char **argv) {
         index = 3;
     }
     if (argc <= index || argc > index + 2) {
-        std::cerr << "Usage: mission_check [--base ID | --coop ID | --playtest ID] MAP.bms [SCRIPT.wac]\n";
+        std::cerr << "Usage: mission_check [--base ID | --coop ID | --playtest ID] MAP.bms [SCRIPT.wac]\n"
+                     "       mission_check --campaign-bms|--campaign-wac GAME_FOLDER\n";
         return 2;
     }
     fs::path current = argv[index];
@@ -230,7 +203,7 @@ int main(int argc, char **argv) {
         if (runtime.unsupported)
             reportEvents(data, m, runtime);
         if (wac.unsupported)
-            reportScript(m);
+            reportScript(m, code);
         if (!valid && !wac.unsupported)
             std::cout << "BMS outcomes may be withheld. Dynamic WAC commands can also prevent "
                          "static verification.\n";

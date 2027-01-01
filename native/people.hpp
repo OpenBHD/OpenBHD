@@ -60,6 +60,8 @@ class People {
         double descending = -1;
         Animation *stroke = nullptr, *tread = nullptr;
         bool inWater = false, onGun = false;
+        Animation *cower = nullptr;
+        double startledUntil = -1;
         void pose(Instance &obj, const std::vector<BonePose> &bones) {
             if (!action)
                 action = std::make_shared<std::vector<Triangle>>();
@@ -77,6 +79,7 @@ class People {
     std::map<const Rig *, Gunner> gunners;
     std::filesystem::path assets;
     std::vector<Person> people;
+    std::vector<size_t> civilians;
     std::map<const Rig *, std::shared_ptr<const std::vector<Triangle>>> fallen;
 
     std::map<std::string, Gait> gaits;
@@ -302,6 +305,11 @@ class People {
             if (obj.object >= 0 && size_t(obj.object) < m.actorStart)
                 vehicles.emplace(m.objects[obj.object].id, int(i));
         }
+        bool civilianOrder = false;
+        for (const auto &event : m.events)
+            for (const auto &a : event.actions)
+                if (a[1] == 3 && a[2] == 21)
+                    civilianOrder = true;
         auto roster = actors(m);
         auto seats = assignSeats(root, m, w, vehicles, roster);
         for (const auto &actor : roster) {
@@ -330,8 +338,8 @@ class People {
                 const auto &v = w.objects[carrier];
                 local = v.local(pos - v.position);
                 yaw -= m.objects[v.object].heading;
-                if (v.type == 6214 && terrain.water > 0) {
-                    // Some RHIBs are authored on the seabed. Their crew
+                if ((v.type == 6214 || v.type == 6252) && terrain.water > 0) {
+                    // Some boats are authored on the seabed. Their crew
                     // positions use sea level, even before the first tick.
                     double deck = -INFINITY;
                     for (auto &tri : *v.mesh) {
@@ -389,9 +397,14 @@ class People {
                               &death->second, walk, run});
             auto &person = people.back();
             person.object = actor.object;
+            if (civilianOrder && !o.team && !croc && carrier < 0) {
+                person.cower = &animation("ccower2.bad");
+                civilians.push_back(people.size() - 1);
+            }
             if (carrier >= 0 && !croc) {
                 person.standing = &animation(armed ? "dt1idlea.bad" : "cvidlea1.bad");
-                if (w.objects[carrier].type == 6284) {
+                if (w.objects[carrier].type == 6284 ||
+                    (m.code == "TS01" && m.profile == SimulationProfile::Current && squadRunner(o))) {
                     // The swimmer's simulation origin is 1.37 m below the surface.
                     // BN15 sits at 0.79..0.92 m during the stroke and 1.09..1.13 m
                     // at rest. Preserve the bob within each clip.
@@ -506,6 +519,19 @@ class People {
             return;
         }
     }
+    // Only the sighted actor with Coward enabled reacted in the
+    // range probe. Radius and time in cover are provisional.
+    void gunshot(const std::vector<Object> &states, const Lifecycle &life, const Player &p,
+                 double elapsed) {
+        for (size_t index : civilians) {
+            auto &person = people[index];
+            const auto &o = states.at(person.object);
+            auto u = life.find(o.id);
+            if (u && u->coward && !u->blind && !u->team && life.alive(o.id) &&
+                std::hypot(o.x - p.x, o.y - p.y) <= 20 && std::abs(o.z - p.z) <= 5)
+                person.startledUntil = elapsed + 3;
+        }
+    }
     void step(World &w, std::vector<Object> &states, const Player &p, double elapsed,
               const Lifecycle &life, const Combat &combat) {
         double dt = elapsed - previous;
@@ -576,6 +602,15 @@ class People {
                         continue;
                     }
                 }
+            }
+            if (person.cower && elapsed < person.startledUntil) {
+                auto u = life.find(state.id);
+                if (u && u->coward && !u->team && !u->blind) {
+                    person.cower->update(elapsed + person.phase);
+                    obj.mesh = person.cower->mesh;
+                    continue;
+                }
+                person.startledUntil = -1;
             }
             obj.mesh = person.animation->mesh;
             if (nearPlayer)

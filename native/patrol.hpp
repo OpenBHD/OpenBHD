@@ -18,6 +18,7 @@ class Patrol {
         std::set<Point> visits;
         int circuit = 0;
         double pause = 0;
+        bool walkToStart = false;
         bool moved = false, leavingSeat = false, orderedPath = false;
         size_t destination = SIZE_MAX;
         // Group 1 can have the local player as its leader. Follow the
@@ -44,7 +45,8 @@ class Patrol {
     std::vector<bool> dispatched;
     size_t count;
     double elapsed = 0;
-    bool currentRules;
+    bool currentRules, squadRules, currentProfile, patrolBoats;
+    Vertex start;
     size_t rosterRevision = 0;
 
     const std::vector<size_t> *targets(bool group, int id) const {
@@ -63,10 +65,13 @@ class Patrol {
     void updateTrail(size_t i, Walker &walker, const std::vector<Object> &objects, const Player &p,
                      const EventRuntime &events) const {
         const auto &o = objects[i];
-        if (o.group != 1 && walker.trail.empty())
+        // A rescued pilot follows the centre of the trail. A direct line
+        // to the player cuts the corner at the TS04 bridge approach.
+        bool escort = currentProfile && o.type == 6368 && o.route == 127;
+        if (!escort && o.group != 1 && walker.trail.empty())
             return;
         const auto *unit = events.life.find(o.id);
-        if (o.group != 1 || o.route != 126 || !followOrder(o.route, o.waypoint) || !unit ||
+        if ((!escort && (o.group != 1 || o.route != 126)) || !followOrder(o.route, o.waypoint) || !unit ||
             unit->team != 1 || !p.alive || p.carrier || !events.life.alive(o.id) ||
             (walker.gate != -1 && !occurred(walker.gate, events))) {
             walker.trailing = false;
@@ -85,6 +90,10 @@ class Patrol {
         }
         if (!walker.trailing && path.size() > 2 && std::hypot(p.x - o.x, p.y - o.y) > 5.) {
             walker.trailing = true;
+            if (escort) {
+                walker.slot = 1;
+                return;
+            }
             auto &members = groups.at(o.group);
             walker.slot = unsigned(std::find(members.begin(), members.end(), i) - members.begin());
         }
@@ -163,7 +172,7 @@ class Patrol {
         for (auto i : *members) {
             const auto &o = objects[i];
             if (o.group != group || o.route <= 0 || o.route >= 125 || !life.alive(o.id) ||
-                (!walkers.count(i) && !RouteRuntime::vehicle(o)))
+                (!walkers.count(i) && !RouteRuntime::vehicle(o, patrolBoats)))
                 continue;
             auto first = markers.lower_bound({o.route, 0});
             if (first == markers.end() || first->first.first != o.route || first->second >= count)
@@ -208,6 +217,7 @@ class Patrol {
                         continue;
                 }
                 walker.orderedPath = currentRules && a[4] > 0 && a[4] < 125;
+                walker.walkToStart = false;
                 walker.destination = destination;
                 o.route = a[4];
                 o.waypoint = n;
@@ -314,6 +324,12 @@ class Patrol {
                     c.route <= 0 || c.route >= 125)
                     return false;
             }
+            if (c.walkToStart) {
+                if (c.vehicle || !currentProfile || c.route <= 0 || c.route >= 125 || c.point <= 0 ||
+                    markers.count({c.route, c.point}))
+                    return false;
+                continue;
+            }
             if (!c.route)
                 continue;
             if (c.route == 125 || followOrder(c.route, c.point)) {
@@ -323,6 +339,10 @@ class Patrol {
                     return false;
                 continue;
             }
+            if (c.vehicle && c.point == 0 &&
+                (routes.unnumberedStart(c.route) ||
+                 (routes.emptyPath(c.route) && dispatchJeep(objects[c.index].type))))
+                continue;
             if (privateSlots.count({c.route, c.point}))
                 return false;
             if (c.point == -1) {
@@ -356,6 +376,7 @@ class Patrol {
                 if (auto it = walkers.find(c.index); it != walkers.end()) {
                     it->second.gate = -1;
                     it->second.destination = SIZE_MAX;
+                    it->second.walkToStart = false;
                 }
                 continue;
             }
@@ -374,6 +395,7 @@ class Patrol {
                 objects[c.index].waypoint = c.point;
                 walker.leavingSeat = exiting.count(c.index) && c.route < 125;
                 walker.orderedPath = currentRules && !walker.leavingSeat && c.route < 125;
+                walker.walkToStart = c.walkToStart;
                 walker.destination = c.route == 125 ? c.destination : SIZE_MAX;
                 walker.gate = -1;
             }
@@ -411,7 +433,9 @@ class Patrol {
     }
     explicit Patrol(const Mission &m)
         : dispatched(m.events.size()), count(m.objects.size()),
-          currentRules(m.patrolRules()) {
+          currentRules(m.patrolRules()), squadRules(m.squadRules()),
+          currentProfile(m.profile == SimulationProfile::Current), patrolBoats(m.patrolBoatRules()),
+          start{m.start.x, m.start.y, m.start.z} {
         for (const auto &a : m.areas)
             if (!areas.emplace(a[0], a).second)
                 areas[a[0]] = {};
@@ -484,7 +508,7 @@ class Patrol {
             auto &e = m.events[i];
             if (e.delay < 0 || e.interval || (e.flags && !(e.flags == 2 && e.triggers.empty())))
                 continue;
-            Rule rule{i, e.delay / (64. * 65536), e.triggers, {}};
+            Rule rule{i, m.eventDelay(i), e.triggers, {}};
             for (auto &a : e.actions) {
                 if (a[0] || a[6] != -1 || a[7])
                     continue;
@@ -533,7 +557,13 @@ class Patrol {
                 // covers 30 m in 342 ticks. Preserve explicit MED speeds,
                 // initial placements and the separate squad follow behavior.
                 bool ordered = walker.orderedPath && o.route < 125;
-                double speed = ordered ? (red ? 5.45 : 2.04) : (red ? 3.5 : 1.5);
+                // The transferred TS01 squad runs even without a red alert.
+                bool exiting = squadRules && walker.leavingSeat && squadRunner(o);
+                bool run = red || (squadRules && o.group == 1 && squadRunner(o));
+                double speed = ordered ? (run ? 5.45 : 2.04) : (red ? 3.5 : 1.5);
+                // BH17 soldier 4235 covers 19.3 m between retail ticks 1018 and 1654.
+                if (walker.walkToStart && !run)
+                    speed = 1.88;
                 if (walker.trailing)
                     speed = 5.5;
                 if (kmh >= 0)
@@ -561,7 +591,7 @@ class Patrol {
                 while (budget > 0) {
                     bool follow = followOrder(o.route, o.waypoint);
                     double dx, dy, clearance;
-                    bool squad = walker.trailing && follow && o.route == 126 && o.group == 1;
+                    bool squad = walker.trailing && follow;
                     if (walker.crowded &&
                         (!follow || o.route != 126 || walker.trailing || walker.trail.empty()))
                         walker.crowded = false;
@@ -593,6 +623,10 @@ class Patrol {
                             continue;
                         }
                         clearance = 0;
+                    } else if (walker.walkToStart) {
+                        dx = start.x - o.x;
+                        dy = start.y - o.y;
+                        clearance = .25;
                     } else if (follow && o.route == 127) {
                         if (!p.alive)
                             break;
@@ -660,12 +694,21 @@ class Patrol {
                     double fraction = std::min(budget, distance - clearance) / distance;
                     Vertex proposed{o.x + dx * fraction, o.y + dy * fraction, o.z};
                     bool accepted = walk(i, proposed);
-                    if (!accepted && (squad || ordered)) {
+                    if (!accepted && (squad || ordered || exiting)) {
                         // Allow a sidestep around a blocked squad mate or
                         // a doorway. Every attempt must pass the scene test.
                         for (int side : {1, -1}) {
                             proposed = {o.x + fraction * (.5 * dx - side * .866 * dy),
                                         o.y + fraction * (.5 * dy + side * .866 * dx), o.z};
+                            if ((accepted = walk(i, proposed)))
+                                break;
+                        }
+                    }
+                    // A converging file can block both forward diagonals.
+                    // Try stepping clear without skipping the collision test.
+                    if (!accepted && (exiting || (ordered && squadRules && o.group == 1 && squadRunner(o)))) {
+                        for (int side : {1, -1}) {
+                            proposed = {o.x - side * fraction * dy, o.y + side * fraction * dx, o.z};
                             if ((accepted = walk(i, proposed)))
                                 break;
                         }

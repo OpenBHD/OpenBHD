@@ -337,7 +337,9 @@ int view(const fs::path &root, const std::vector<std::string> &codes, size_t ini
                 SDL_Delay(1);
                 continue;
             }
-        } else if (!lan && !mapView && !s.ended()) {
+        } else if (!lan && s.ended()) {
+            s.advanceVictory(state->ground, dt);
+        } else if (!lan && !mapView) {
             auto c = s.input(Action::Frame, dt, f, r, turn, lean);
             c.held = held;
             c.pressed = pressed;

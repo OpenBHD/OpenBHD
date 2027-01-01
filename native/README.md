@@ -6,7 +6,7 @@ Omit the mission code to start at the title screen. Press **S** for Single Playe
 
 Player Info changes the local display name for this session and loads the latest save. The server still identifies players by slot. Options controls fullscreen, the edge filter and [sound](AUDIO.md). These menus use installed artwork. Profile management, campaign unlocks and the pause screen still differ from retail.
 
-The weapons range opens in first person with the CAR15 and original training targets. Launching a campaign mission directly on Windows starts in the map view. Press F to enter first person. An automated player completed Mogadishu Mile (BH19). Both campaigns are still incomplete.
+The weapons range opens in first person with the CAR15 and original training targets. Launching a campaign mission directly on Windows starts in the map view. Press F to enter first person. Automated players completed Radio Aidid, Last Stand, Mogadishu Mile and Drug Smuggling Harbor. Both campaigns are still incomplete.
 
 | Control | Action |
 | --- | --- |
@@ -36,6 +36,8 @@ The weapons range opens in first person with the CAR15 and original training tar
 | Drag and scroll | Pan and zoom the map |
 | Home and Space | Center on your position or fit all objects |
 | Escape | Open the pause menu or resume. LAN play continues while the menu is open. |
+
+In Radio Aidid, stand facing a ladder and hold W to climb. Release W to stop or hold S to go back. To descend, face the roof opening from the ladder side and walk forward.
 
 In TS02, return to the same open door after destroying the radios. Stand near the spot where you stepped out and press E to board.
 

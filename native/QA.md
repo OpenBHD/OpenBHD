@@ -152,7 +152,19 @@ sh native/capture.sh "$game" /tmp/bhd-transfer --classic --detail TS05 TS06
 
 In TS05 the aircraft stops about two metres above the sea. The native objective changes at about 63 seconds. The retail run showed the new order at 66 seconds. Backing away releases the minigun and restores the M60. The regression turns toward the tail and walks down the ramp into the sea. The final gun heading differed by 18 degrees between runs. Rotor wash, the sky and the underwater view still differ.
 
-In TS06 the ramp starts opening at 47.8 seconds. Three soldiers cross the deck and swim to the RHIB. The regression checks the first twelve events, the boat route and the passengers at 100 seconds. The capture waits another ten seconds before walking to let the squad leave first. It turns toward the bow marker before using the .50 Cal. These checks stop before the island assault.
+In TS06 the ramp starts opening at 47.8 seconds. Three soldiers cross the deck and swim to the RHIB. The regression checks the first twelve events, the boat route and the passengers at 100 seconds. The capture waits another ten seconds before walking to let the squad leave first. It turns toward the bow marker before using the .50 Cal. The capture ends on the boat.
+
+The scene test continues through the landing at 20 Hz. The player covers the approach with the bow gun. A moving RHIB must refuse the exit action. Once it stops, soldiers 264 and 265 leave the boat on foot route 2. At tick 3520 the player releases the gun, uses the board key to climb over the tube and swims around the bow. Turning straight back toward the hull can start another climb.
+
+From tick 3840 the player covers the last swimmer against fire from the patrol boat. The RHIB leaves on route 65 after the player reaches area 16. Event 38 fires at tick 4049 with 64 health left.
+
+The replay switches to 10 Hz and heads south of the ridge, stopping to fire and moving during reloads. It estimates the next position of a moving defender from two consecutive observations. At area 6, events 58 and 59 assign routes to 16 surviving members of four groups and jeep 2050. Soldier 265 must survive.
+
+The player passes supply box 844 on the way to area 13. The loss of gunner 2051 triggers event 61 and destroys the jeep. At inland step 1,310 event 62 confirms the player is inside the area and groups 14, 15 and 39 are clear. Objective one stays pending until event 63 fires 600 steps later.
+
+The player enters the first anti-aircraft emplacement from the north and the other two from the south. Two satchels destroy guns 834 and 833. The player collects supplies at 1794 before destroying gun 832. Linux and Windows x64 under Wine both reached event 78 at inland step 2,953 with 64 health, 235 rounds and one charge. The next order sends two Black Hawks to the island without specifying a cruise speed. The current simulation uses the existing estimate of 70 until a speed order arrives. Retail flight timing still needs measurement.
+
+Both aircraft must stop over their landing zones. Events 86 through 105 cover ten rope descents and releases. The test checks both departures, both technicals and the final area clearance. The Linux and Windows x64 solo replays reached event 132 at inland step 3,934 with 64 health and 140 rounds.
 
 The Breath gauge drains in about 45 seconds based on short retail clips. The five second recovery and ten health lost per second after depletion are estimates. The aircraft speed, stopping distance, hover clearance and boarding reach are approximate. Emplaced gun assignment covers nearby VBL and MH-53 sockets only.
 
@@ -178,6 +190,14 @@ The capture follows the impact points with an observer camera. Each mortar sampl
 
 The BH19 script test supplies variable 1 for each of the four passes. It checks all twenty target positions and times, including simultaneous explosions. This does not test the helicopter orders that set the variable during play. The BH17 test supplies variable 98 for the first barrage. The BH14 test places the player in overlapping areas and checks both strike orders.
 
+## Radio station ladders
+
+Run `sh native/test.sh "$game"` against Black Hawk Down 1.4.0.20 with Team Sabre. Before this change the player could walk up to the west ladder at (493.64, -1710.72, 49.45) but forward input never reached the roof at 54.65.
+
+The BH08 fixture places players at both ladder feet with enemy vision disabled. Check ascent, stopping, backing down and descent at 100 ms per frame. Repeat with the building rotated 90 degrees at 16 ms per frame. A second participant holds position on a ladder, then continues independently. Another check covers one opening in a private mesh and verifies that only the unobstructed ladder remains usable.
+
+This tests the two built-in ladders on the radio building. The climb speed of two metres per second is provisional. The fixture does not count as a campaign finish.
+
 ## Little Bird and generator checks
 
 ```sh
@@ -187,6 +207,14 @@ sh native/capture.sh "$game" /tmp/bhd-gun-runs --classic --detail BH08 BH19
 The BH19 scene test briefly places the player in areas 75, 76 and 77 and returns to the start after each trigger. It runs for 300 seconds. The helicopter follows routes 105, 106 and 107, fires from both PRIM sockets at the commanded angle and lands. All four passes set the WAC variable through waypoint events. The test checks all twenty strike positions. It does not exercise a forced landing under fire. A separate run using forward movement from spawn activated the convoy but the player died at 36.5 seconds. Flight speed, turn rate, gun cadence, sound selection and structure damage remain estimates.
 
 The BH19 detail capture uses an observer camera and triggers the first pass. The BH08 capture enters area 21 and positions the player near the generator. Shooting the generator completes objective two and shows objective three. BH00 also switches off its default lamps and removes target 4882. The BH08 Windows run under Wine checked night vision at launch, after pressing N and after restarting. These runs do not establish campaign completion.
+
+## Radio Aidid stairs
+
+Run `sh native/test.sh "$game"` with Black Hawk Down 1.4.0.20 and Team Sabre. The BH08 collision fixture starts the player at (488.87, -1713.76, 35.055) and disables enemy vision. It tests movement alone.
+
+Before the fix, walking west stopped at X 487.87 with 100 ms frames. The leg collision ray reached the next riser before the floor check could lift the player onto the first step. The same approach stopped at X 487.62 with 50 ms frames and X 487.41 with 16 ms frames.
+
+On Linux x64 and Windows x64 under Wine, the player now climbs the three flights to heights 39.855, 44.655 and 49.446, then walks back to 35.055 at all three frame times. A second fixture places the generator over the first tread to test low clearance. The player must stop before stepping up. The separate shuttered building test checks wall collision.
 
 ## Humvee convoy
 
@@ -498,7 +526,7 @@ One BH18 rule remains unsupported. Event 57 has no area 36 for its dialogue. The
 
 BH01, BH03, BH18 and BH20 send some alert or cleanup orders to empty groups. Those orders have no recipients. Other actions in the same events now run. Of 28 one-minute traces, only BH03 changed from 7cf4963. Event 3 now queues its four radio clips.
 
-In a separate native probe with enemy sight enabled, the stationary player died in the courtyard 0.7 seconds after detonation. No full BH18 playthrough is claimed. The pickup marker reads 17 metres in the native capture and 10 metres in the retail capture because the player positions differ. Windows and Linux x64 matched on 108 of 109 frames. TS05 differed at one pixel by up to two levels.
+In a separate native probe with enemy sight enabled, the stationary player died in the courtyard 0.7 seconds after detonation. That probe did not cover the full mission. The pickup marker reads 17 metres in the native capture and 10 metres in the retail capture because the player positions differ. Windows and Linux x64 matched on 108 of 109 frames. TS05 differed at one pixel by up to two levels.
 
 ## Mission results
 
@@ -601,7 +629,7 @@ Compare the original load screen at 1024 × 768 with the centered 4:3 native pag
 
 ### Radio Aidid endings
 
-The event test sets the four earlier milestones and puts the player in the extraction area. Check the one-second delay, helicopter dispatch, fifth objective and victory dialogue. A separate casualty test checks the two-second delay and failure dialogue. The flyby test moves the helicopter into the script area. All 177 rules load, but the route from mission start to extraction still needs a full playthrough. See [retail save comparisons](RETAIL_SAVES.md#event-timing) for the separate range experiment.
+The event test sets the four earlier milestones and puts the player in the extraction area. Check the one-second delay, helicopter dispatch, fifth objective and victory dialogue. A separate casualty test checks the two-second delay and failure dialogue. The flyby test moves the helicopter into the script area. All 177 rules load. The separate solo replay starts at the campaign spawn. See [retail save comparisons](RETAIL_SAVES.md#event-timing) for the separate range experiment.
 
 ### Bandit's Crossing river landing
 
@@ -769,7 +797,7 @@ python3 -B probe_recipients.py "$save" --conditions
 
 Each order sits between two writes to a variable. A second event tests both the first latch and the final value. The original set all 23 flags at ticks 237 and 565. The native trace agrees. Another capture checked clearing a route, following, speed 90 and removing blindness. No actor is created for an absent recipient. Real recipients still have to accept their orders before the batch can fire.
 
-At ticks 235 and 563 the original treated three absent individual actors as dead. It rejected Alive and Not Dead and accepted Not Alive. The native runtime now matches these checks, the live player controls and both linked cleanup events. The probe also records empty group 58 and waypoint marker 659. The eight group and marker conditions remain unsupported in this test. Duplicate IDs and invalid destinations still block orders.
+At ticks 235 and 563 the original treated three absent individual actors as dead. It rejected Alive and Not Dead and accepted Not Alive. The native runtime now matches these checks, the live player controls and both linked cleanup events. The probe also records empty group 58 and waypoint marker 659. The four group conditions are covered by the empty group tests below. The four marker conditions remain unsupported. Duplicate IDs and invalid destinations still block orders.
 
 For the three changed opening traces, copy the original BMS unchanged from the installed archive into the disposable game as a loose Instant Action mission. Keep the stock sidecars and save without walking or firing. Compare each F5 file with `compare_events`. Counts include pending delayed actions.
 
@@ -832,6 +860,12 @@ Run the carriage tests with the game directory as the first argument. In BH01 ch
 In TS01 check the right rear passenger against the Black Hawk floor. The seated animation starts at the hips. A camera measured from the marker instead of the deck can put the player near the ceiling.
 
 These checks cover initial placement. They do not establish retail camera alignment or a complete mission run.
+
+### Delayed objective credits
+
+Run `sh native/coop_test.sh "$game" BH00` for a quick check. The closing tests replace the range events with two timers that reproduce the Last Stand delay. Each peer checks victory and objective five at frames 13 and 44 on the batched clock. The legacy run checks frames 10 and 40. Both use ten updates per second. Movement and firing inputs must have no effect after victory. The clock runs once per shared frame regardless of player count.
+
+Before the fix all three rosters missed the objective. Linux x64 and Windows x64 under Wine passed with two, three and four players after the change. These are timing tests. They do not count as campaign completions.
 
 ### Competitive multiplayer
 
@@ -900,3 +934,592 @@ mean absolute channel error was 0.071 on BH06. Classic frame pairs matched
 the earlier engine deeafb6 and renderer 7c319ff byte for byte on BH00 and
 TS10. These checks use stationary opening views without HUD or presentation
 filter. They do not measure sustained frame rate or retail accuracy.
+
+## Drug Smuggling Harbor squad orders
+
+In TS01 event 4 transfers soldiers 32, 33 and 34 to Blue Players. Events 26 and 28 issue AI order 28 followed by individual routes. To isolate those orders on retail 1.4.0.20, run the following from the native directory. Each output directory must be new.
+
+```sh
+python3 -B probe_squad.py GAME control18 --route 18 --mode 0
+python3 -B probe_squad.py GAME run18 --route 18 --mode 5
+python3 -B probe_squad.py GAME control19 --route 19 --mode 0
+python3 -B probe_squad.py GAME run19 --route 19 --mode 1
+```
+
+Copy one set of loose files at a time into a disposable installation. Start Weapons Range South, stand still and press F5 at about four, seven and ten seconds. Archive the saves separately before changing maps. Run the comparison for each set with its own BMS file.
+
+```sh
+compare_events --map run18/spbhd_00.bms --actor 32 --actor 33 --actor 34 GAME saves18/*.bmx
+```
+
+With no enemies present, both orders preserved the subsequent routes. At tick 441 all three 1460-byte actor records matched their respective retail controls. The original squad ran about 5.45 metres per second. On the control for route 18, native soldier 32 was 8.24 metres behind at tick 243 and 30.08 metres behind at tick 640. Restoring running pace alone left two soldiers blocked at the first marker. A lateral step with collision checks let them continue.
+
+The five runs included an additional mode 1 test on route 18. Across 15 saves all three event flags matched. Maximum horizontal position error was 5.734 metres. These tests cover movement after explicit redirects. They do not establish the effect of either order alone or during combat. The TS01 result still requires WAC validation.
+
+## Harbor mission results
+
+On TS01 with the combined 1.4.0.20 archives, the WAC checker previously withheld BMS events 15 and 19. The active script checks event latches, actor 38 and the voice queue. Door examples in the language reference are comments. The boundary warning clears variable 4. Validate the original actor references and literal operands before allowing either result.
+
+Run the event and WAC suites against the installed campaigns. The TS01 dialogue test sets variable 4, checks the warning from actor 67, then supplies all event latches. All 70 further requests must load an audio sample and wait for the preceding voice. This checks the queue with controlled inputs. It does not verify the order of dialogue during live play.
+
+The extraction test places the player in area 10 with event 10 set and group 17 alive. Objective six and the win must fire together. Removing each prerequisite separately must withhold both. A separate run sets variable 1 and checks that the loss waits two seconds. These are isolated outcome tests. A complete playthrough is still outstanding.
+
+## Harbor landing zone
+
+Start TS01 with the original G3 and crew. In the 10 Hz scene test, dismount at 66 seconds and walk on heading 36 for 3.7 seconds. Before the fix, soldiers 32, 33 and 34 remained near the hull on point zero of routes 5, 6 and 4. At 135 seconds event 4 had still not fired.
+
+The first exit leg now allows the same collision-checked sidesteps as the squad's numbered patrols. In the 20 Hz case, walk on heading 105 for 1.6 seconds and then heading 15 for 2.1 seconds to clear the hull. The direct heading 36 can leave the player against the aircraft at this timestep.
+
+Linux x64 and Windows x64 under Wine reached event 4 at tick 1013 and tick 2026 respectively for 10 and 20 Hz. From 105 seconds walk north for 15 seconds. At 135 seconds both aircraft must have progressed on route 11. All three soldiers must be alive, in Blue Players, following route 126 and within eight metres of the player. Enemy sight and mission scripts remain unchanged. This test stops before the harbor fight.
+
+## Harbor boats
+
+In a TS01 save from retail 1.4.0.20 at tick 981 the pickup boat and both drug boats were within four centimetres of water level 35. Previously the native drug boats were at 29.805. The pickup boat descended to 27.17 on route 16. Pilot 38 stayed at the original pickup location while boat 67 moved.
+
+Run `compare_events --actor 67 --actor 38 --actor 65 --actor 66 GAME SAVE.bmx` with an opening save. At tick 981 the three native hulls were within six centimetres of their retail heights. The pilot differed by 0.392 metres horizontally. The native position is at deck height, about a metre below the retail actor origin. The flotation and boarding motion are estimates.
+
+To board, swim toward either side of the open aft deck. Face the rail and swim forward. To leave, stand beside the same rail and use the boarding control. The scene suite starts a controlled swimmer beside the pickup with only the three hulls, pilot and river markers present. Check the pilot follows the pickup, the player stays aboard through the turn and the exit returns the player to the water. Check older TS01 journals with the checkpoint suite.
+
+An unmodified solo run boarded at the pickup, completed objective one and followed route 16 through point two. The squad missed its boarding deadline in that run. The controlled boat test and this partial replay do not count as mission completion.
+
+## Drug boat demolition
+
+Use the TS01 scene test with the combined 1.4.0.20 archives. The test detaches the player from the insertion helicopter, disables enemy sight and places a swimmer next to each drug boat. Both hulls previously returned unknown health and survived every charge. The native estimate now gives each 100 health and uses the existing explosive damage and obstruction checks. Retail blast thresholds and resistance to small arms remain unverified.
+
+After visiting area 16, plant one satchel at a time and detonate from a distance. Only the second destruction should trigger event 10. Repeat without visiting the village. Event 61 must report the objective failure and event 19 must end the mission after two seconds. In a third run protect the first hull with its mission attribute and detonate too far from the other. Both boats must retain full health.
+
+## TS01 squad crossing
+
+Run the scene suite with the combined 1.4.0.20 installation. The first crossing test uses the original spawn, squad, hostiles and mission script. It repeats the 10 Hz dismount, fights through the approach with the G3 and boards the pickup from the water. The three soldiers should swim west, turn back along the pier and walk onto separate positions on the raised stern. Before this change they stopped at the waterline and events 49 through 51 killed them.
+
+Thirty seconds after boarding, check objective one, event 27 and all three living passengers. The timeout may fire, but none of the three kill actions may run. This test ends during the river passage.
+
+The second run moves enemies north of the pickup approach out of range to isolate the landing. Keep the player aboard. Event 28 should send all three soldiers over the stern into the water. At the end of route 19 they should be on the bank near (-892, -381). This controlled run does not count toward campaign completion. The timing and placement of the deck crossing still need a retail comparison.
+
+## TS01 ground placement
+
+Compare a retail 1.4.0.20 save at tick 981 with the native scene. Inspect the stationary defenders in groups 11, 12 and 14. Twenty markers put the feet more than three centimetres below the terrain. The corresponding retail actor origins were between 0.848 and 1.037 metres above that terrain. Actor 3 at Foxtrot had native feet at 35.237 metres, a terrain height of 37.726 and a retail origin at 38.722.
+
+The scene test checks both body geometry and simulation positions. Keep the four raised guards at their authored heights and preserve the old placement for the Squad checkpoint profile. In a live replay clear group 12 with the G3 and check event 12 and objective three. This comparison does not establish the exact retail posture or foot offset.
+
+## Drug Smuggling Harbor solo finish
+
+Run the scene suite with the combined 1.4.0.20 game data. The 10 Hz replay in `harbor_finish.hpp` starts in the helicopter with the default G3. It uses ordinary movement, aim, reload, boarding, jumping and equipment controls. The mission, enemy roster, health and loadout are unchanged.
+
+Check the helicopter exit, boat departure and Foxtrot clearance. Follow the river north and visit India. Plant a charge beside each drug boat and detonate from shore after visiting the village. Both hulls must be destroyed and the premature demolition failure must stay clear. Cross the ridge south of the village and enter extraction. Event 15, a Blue win and six completed objectives are required.
+
+Linux x64 and Windows x64 under Wine finished on tick 7234 with 10 health. The three squad members died during the pickup timeout on this route. The separate crossing replay exercises a faster pickup with all three alive. Neither run establishes retail completion or co-op support.
+
+## Active mission navigation
+
+Run the navigator suite with the combined 1.4.0.20 installation and Campaign Co-op installed. Before the fix, TS01 had no initial LAN waypoint. The navigator read a solo table against 1,496 co-op objects. The LAN file also lists its first route 124 marker at index 23 while the marker itself is at 26. All 124 route entries resolve with the same three-place adjustment. TS02 has one shared start and all 164 references already resolve.
+
+The test compares the opening marker of each installed co-op map to the campaign. It then places a test player on each TS01 marker through India and verifies the visits even while the helicopter script hides the display. This is a controlled navigation check. The malformed table cases cover wrong routes, invalid indices, repeated markers, oversized lists and truncation.
+
+## Last Stand solo completion
+
+Run `sh native/test.sh "$game"` with Black Hawk Down 1.4.0.20 and Team Sabre installed. The BH18 replay starts in the damaged building with the campaign loadout. It uses 100 ms frames and ordinary player controls. Enemies, damage, collision and mission rules stay active. The separate demolition fixture still changes the setup and does not count toward completion.
+
+The route follows the east street after the first objective removes the obstruction. The player resupplies at crate 4428, crosses the northern road, clears the mortar crew and plants a satchel. The test checks both tubes, the convoy, the pickup volume and all five objectives. At the pickup point the player goes prone and waits. Event 33 posts the fifth objective three seconds after event 37 grants victory.
+
+On Linux x64 and Windows x64 under Wine the focused replay finished at tick 2,688 with 10 health, 492 firing frames and one round left. This checks the simulation. A full retail comparison is still open.
+
+## Full LAN mission tests
+
+Run `python3 native/coop_mile.py "$game" --jobs 3` with Campaign Co-op installed. Use `--mission` with BH08, BH18, BH19, TS01 or TS04 for a single mission. Omit `--jobs 3` to run one squad at a time. The runner prints the mission source before building. The results below use the installed Campaign Co-op files on Linux x64.
+
+Each player runs in a separate process over loopback TCP. The test compares the final tick, objective results, event IDs, health, ammunition and positions across peers.
+
+In Radio Aidid, every player must fire, reach the roof in area 26 and return alive to area 30. The lead player handles the charge. All clients must confirm the generator and mast are destroyed and both vehicles arrived.
+
+Last Stand requires both mortars destroyed, all five objectives and every survivor inside area 8. Every player must leave the start and fire. Mogadishu Mile checks all three objectives and the five convoy vehicles.
+
+The three-player Radio Aidid squad takes a short detour past the roadblock on the way into the station. In two-player Last Stand the guest leaves 1.5 seconds before the host. Both changes affect replay input only.
+
+| Players | Radio Aidid | Last Stand with final credit | Mogadishu Mile | Drug Smuggling Harbor | Attempted Arrest |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 2,448 ticks | 2,699 ticks | 4,199 ticks | 7,346 ticks | 5,600 ticks |
+| 3 | 2,420 ticks | 2,666 ticks | 4,194 ticks | 7,340 ticks | 5,617 ticks |
+| 4 | 2,419 ticks | 2,615 ticks | 4,198 ticks | 7,338 ticks | 5,626 ticks |
+
+The final reports matched between Linux x64 and Windows x64 under Wine in all fifteen sessions. One player died in the three-player Last Stand run and one in the two-player escort. Each mission still requires every peer to report the same outcome. These runs do not test a retail client or a remote network.
+
+### Blocked starts
+
+In Last Stand, marker 9998 places the third player across a wall in building 3202. The short LAN test checks the wall and the chosen start. An earlier run awarded victory even though this player never left the room.
+
+For compact automatic spawns on foot, the engine checks the path from the leader at three heights. If scenery blocks the path, the player shares the original start. This changed only the third Last Stand marker among the installed on-foot formations. Vehicle insertions and explicit `--map` starts keep their positions. The mission files stay unchanged.
+
+Use matching builds and load the mission the same way on every peer. The mission fingerprint distinguishes automatic Campaign Co-op starts from an explicit map, even when the files are identical.
+
+## Radio Aidid rooftop demolition
+
+Run `sh native/test.sh "$game"` with Black Hawk Down 1.4.0.20 and Team Sabre installed. The BH08 fixture in `radio_tests.hpp` moves the player between floors. It leaves enemy sight enabled and uses the mission's own targets and event chain. It does not count as a playthrough.
+
+Before the fix, the generator and radio equipment credited objectives two and three. Event 120 detected a charge near the mast. Detonation left SSN 618 alive because type 1615 had no structural health. Objective four remained open.
+
+The test fires at the mast and then places a charge facing west from (488, -1716.46, 54.65). Planting alone must leave the mast alive. A close explosion destroys it, removes the mesh and fires event 123. Events 132 and 136 follow after the delay with the player back in area 21. A charge on the ground floor and a separate run with the protection flag set on the mast must both leave the objective open.
+
+All three cases passed on Linux x64 and Windows x64 under Wine. The mast uses the existing blast falloff and line of sight check. Its 100 health and resistance to rifle fire are provisional. The [mission walkthrough](https://portforward.com/games/walkthroughs/Delta-Force-Black-Hawk-Down/Mission-6-Radio-Aidid.htm) describes rooftop demolition. A retail damage comparison is still needed.
+
+
+## Radio Aidid solo completion
+
+Run `sh native/test.sh "$game"` with Black Hawk Down 1.4.0.20 and Team Sabre. The BH08 replay uses normal input from the original campaign start. It leaves enemy sight, damage, equipment, buildings, actors and scripts intact.
+
+The player enters area 21, cuts power, climbs three flights, disables a radio and takes the west ladder to the roof. After planting a charge, the player returns downstairs and detonates inside area 21. The replay checks that the tower fell, the delayed orders fired and both vehicles reached their waypoints. The route passes ammunition crate 3206 on the return trip. Without that stop the player ran dry and died before extraction.
+
+Linux x64 and Windows x64 under Wine both finished in 2,480 frames of 100 ms each. The player completed all five objectives with 10 health, 359 firing frames and 21 rounds loaded plus 185 in reserve. A full 32-bit retail comparison remains open.
+
+## Diplomatic Immunity location checks
+
+The BH13 script describes entering an area with `location`. The installed map defines area 2 but has no area 6. Entering area 2 sets V1. The missing area leaves the second test unresolved, so it cannot set V2 or authorize the later kill order. All five blocks parse. That count does not establish that all five can fire.
+
+The WAC suite checks the installed script at the centre of area 2. A separate fixture visits area 6 too early, then enters 2, 6 and 2 in sequence. It checks boundary points, malformed arguments and both branches of a negated missing location. Linux x64 and Windows x64 under Wine produced matching WAC reports for all 28 maps.
+
+## Startup event conditions
+
+Generate a modified training map outside the game directory. Copy its loose files into a disposable 1.4.0.20 installation. In Instant Action select Weapons Range South. Stand still and save around five seconds and again after fifteen seconds.
+
+```sh
+python3 -B native/probe_startup.py "$game" /tmp/bhd-startup
+python3 -B native/probe_startup.py "$copy/0spbhd_001.bmx" "$copy/0spbhd_002.bmx"
+```
+
+Event 9 changes variable 88 after ten seconds. Each row pairs a startup rule with an ordinary rule. The retail saves gave these latch values.
+
+| Condition | Events | Tick 555 | Tick 1169 |
+| --- | --- | --- | --- |
+| Variable equals one | 5 and 6 | 0 and 0 | 0 and 1 |
+| Variable equals zero | 7 and 8 | 1 and 1 | 1 and 1 |
+| Event 9 fired | 11 and 12 | 0 and 0 | 0 and 1 |
+
+The engine previously rejected flag 2 with any condition. It now samples the condition once before ordinary delayed actions can run. Ordering between simultaneous startup and ordinary writes remains provisional. The BH13 test supplies late waypoint arrivals and checks that events 80, 87 and 88 stay inactive. TS04 event 6 still references an absent group.
+
+Linux x64 and Windows x64 under Wine agreed on all 28 BMS and WAC reports. The training map isolates scheduling. It does not verify the full embassy mission.
+
+## Empty groups in Team Sabre
+
+Generate the training map below and copy its loose files into a disposable 1.4.0.20 installation. Play Weapons Range South in Instant Action and save twice without moving.
+
+```sh
+python3 -B native/probe_empty_groups.py "$game" --write /tmp/bhd-empty
+python3 -B native/probe_empty_groups.py "$copy/0spbhd_001.bmx"
+python3 -B native/probe_empty_groups.py "$copy/0spbhd_002.bmx"
+```
+
+At ticks 444 and 766 all five absent groups satisfied Dead and Not Alive. An unconditional takeoff order to group 16 allowed the next action to run. The TS04 conditional order stayed inactive. The native test reproduces all 24 latches. A group reserved for a later transfer still uses its own roster history.
+
+For a separate check, extract the original TS03 mission and sidecars unchanged into a disposable installation. Start Jungle Raid in Instant Action. Save without moving or firing. Run `compare_events "$game" "$copy"/0tsbhd_03*.bmx`.
+
+At ticks 495, 1088 and 1636 both Linux x64 and Windows x64 under Wine matched 51 of 53 nonempty event states, previously 48. Events 31, 32 and 33 now fire on the opening update. Events 0 and 40 remain unsupported. At tick 1636 the native boat was 109.25 metres from its retail position.
+
+## Jungle Raid boat approach
+
+Event 0 sets the routes and speeds of the player boat and an absent escort group. The missing recipient used to block the entire batch, including the timer for event 40. The movement model now accelerates the assault boat from rest and uses the authored waypoint radius on turns. Acceleration and cruising speed are estimates.
+
+Use the stock Team Sabre 1.4.0.20 files for TS03 in a disposable installation. Leave the mounted gun idle. Save at several points along the river and run `compare_events --actor 258 "$game" "$copy"/0tsbhd_03*.bmx`.
+
+The first two runs provided seven samples between ticks 233 and 1877. At tick 1636 the horizontal error for boat 258 fell from 109.25 to 9.94 metres. A separate run after calibration gave the following results.
+
+| Retail tick | Previous error | Current error |
+| ---: | ---: | ---: |
+| 236 | 2.72 m | 3.32 m |
+| 1106 | 69.90 m | 4.50 m |
+| 2383 | 181.85 m | 18.63 m |
+| 2910 | 226.39 m | 11.01 m |
+
+The earliest sample regressed by 60 centimetres. The largest remaining error is on the turn into route 3. All 53 event latches matched at each of the eleven samples. Only the opening was tested. Linux x64 and Windows x64 under Wine agreed on the comparison reports. The route test also compares the first 30 seconds at 32, 64 and 125 updates per second.
+
+### Mission manual pickup
+
+Run the following with a clean retail installation in `$game` and a disposable copy in `$copy`. Use a new empty directory for the generated mission.
+
+```sh
+probe=$(mktemp -d)
+python3 -B native/probe_manual.py "$game" --write "$probe"
+cp "$probe"/* "$copy/"
+```
+
+In Team Sabre 1.4.0.20 start Weapons Range South from Instant Action. Save at spawn, walk straight forward for about seven seconds, stop in the finish zone and save again. Inspect both saves before replaying the input.
+
+```sh
+python3 -B native/probe_manual.py "$copy/0spbhd_001.bmx"
+python3 -B native/probe_manual.py "$copy/0spbhd_002.bmx" --finish
+compare_events --map "$probe/spbhd_00.bms" --forward 257 691 "$game" \
+  "$copy/0spbhd_001.bmx" "$copy/0spbhd_002.bmx"
+```
+
+Replace 257 and 691 with the first moving tick and the first stopped tick for a new capture. The replay uses 62 ticks per second. At ticks 257 and 837, Linux x64 and Windows x64 under Wine each matched all 29 event states. Position errors were 0.868 m and 3.565 m.
+
+The first pickup was at a lateral offset of 0.75 m. The player passed the item at 1 m and kept the first pickup through the remaining items and the finish zone. The native radius of 0.875 m falls between these observations. Vertical tolerance, squad sharing and retention after death still need retail checks. Controlled objective tests in River Raid and Jungle Raid cover individual triggers only.
+
+### Jungle Raid reinforcement routes
+
+The jeeps in groups 52, 60 and 11 receive paths 52, 55 and 65. Each path contains ten distinct markers numbered zero. To reproduce the route check, use an empty output directory and a disposable Team Sabre 1.4.0.20 installation.
+
+```sh
+python3 -B native/probe_vehicle_paths.py "$game" numbered --write "$probe"
+cp "$probe"/spbhd_00.* "$copy/"
+```
+
+Start Weapons Range South in Instant Action. Save on the first straight, through each turn and after both vehicles stop. Repeat in a clean copy for each variant. Compare each set of saves against its own generated map.
+
+```sh
+compare_events --map "$probe/spbhd_00.bms" --actor 9999 --actor 9995 \
+  "$game" "$copy"/0spbhd_00?.bmx
+```
+
+| Variant | Retail ticks | Largest horizontal error | Final error for each jeep |
+| --- | --- | ---: | --- |
+| numbered | 193, 390, 649, 1033 | 5.46 m | 0.40 m and 0.81 m |
+| reverse | 329, 589, 910, 1476 | 4.45 m | 2.35 m and 2.55 m |
+| default | 256, 453, 712, 1034 | 4.55 m | 0.39 m and 0.80 m |
+
+The numbered run compares a list of three zeros with a conventional list at velocity 20. The reverse run changes the first lane's table order while leaving its marker positions and IDs intact. Both lanes use velocity 30. The first jeep turns east before driving north. In the default run both lists contain only zeros and neither vehicle gets a speed order. The second vehicle is type 1239.
+
+Linux x64 and Windows x64 under Wine produced identical reports. These samples informed the steering and braking estimates. They measure isolated vehicles on flat ground. Recheck convoy spacing in Mogadishu Mile before applying those estimates to groups with several vehicles.
+
+### Vehicle dispatch to an empty list
+
+Use the same procedure with the `empty` variant. Two technicals from Jungle Raid group 57 start on path 65. After three seconds a group order selects path 57, a one-way list with no markers. A variable write follows in the same action list. A third event checks both the variable and the preceding event.
+
+Retail stopped both vehicles and continued the script. At tick 205 the third event was already set in native and still clear in retail. At 402, 661 and 983 all three latches matched. The largest horizontal error was 2.75 m rounded up. Both x64 builds reported the same values. See [issue 61](https://github.com/OpenBHD/OpenBHD/issues/61) for the timing discrepancy.
+
+The loader requires an explicit one-way flag, zero count, zero indices and no markers. The test suite also checks missing directory flags, stale indices, unsupported recipients, old save behavior and stops at 32, 62, 64 and 125 updates per second.
+
+### Startup timer batches
+
+Use a clean disposable Team Sabre 1.4.0.20 copy for each run. Generate a Weapons Range South replacement, start it from Instant Action, stay still and save several times in the first 15 seconds. Use the same spacing value for generation and inspection.
+
+```sh
+python3 -B native/probe_clock.py "$game" --spacing 16 --write "$probe"
+cp "$probe"/spbhd_00.* "$copy/"
+python3 -B native/probe_clock.py "$game" "$copy"/0spbhd_00?.bmx --spacing 16
+compare_events --map "$probe/spbhd_00.bms" "$game" "$copy"/0spbhd_00?.bmx
+```
+
+Each timer writes a variable. One event watches the timer and another watches the value. The table shows how many pairs fired in retail. Each native replay matched every nonempty event flag at these saves.
+
+| Spacing in timer units | Save ticks | Pairs fired |
+| --- | --- | --- |
+| 16 | 191, 388, 648, 1327 | 8, 20, 36, 60 |
+| 11 | 221, 471, 1246 | 15, 34, 60 |
+| 23 | 370, 564, 758 | 13, 19, 19 |
+
+Spacing 23 uses 57 rows and was recorded after the timing model was chosen. The other two maps include the blank opening row. The empty-list probe above now matches all three flags at tick 205 as well as the later saves.
+
+For the countdown alone, replace the spacing option with `--timers 181`, `--timers 53` or `--timers 60`. Each row has the same long delay. The low 16 bits of its live delay record count down in steps of 64. At ticks 408, 614 and 820 the 181-row save had advanced the first 47, 94 and 141 rows by an extra step. The smaller tables advanced in groups of 15 and 16.
+
+The native model scans one batch every 16 ticks and includes empty rows when computing batch size. It applies to unconditional, nonrepeating startup delays in compiled missions. Conditional delays, repeat intervals and exact scan boundaries still need separate measurements. For Bandit's Crossing, retest the delayed departure at tick 144, the soldier at tick 1900 and the truck at tick 5592. Keep the earlier clock available for checkpoint replay.
+
+## Attempted Arrest helicopter ambush
+
+Use Team Sabre 1.4.0.20. Generate each variant in a separate empty directory outside the installation. Run the loose Weapons Range map in a disposable game copy. Leave the player still and save at intervals with F5. Use each save with its own BMS.
+
+```sh
+python3 -B native/probe_aircraft.py "$game" --write "$work/control"
+python3 -B native/probe_aircraft.py "$game" --explicit --write "$work/flag"
+python3 -B native/probe_aircraft.py "$game" --foliage --write "$work/trees"
+python3 -B native/probe_aircraft.py "$game" --flight --write "$work/flight"
+compare_events --map "$work/flight/spbhd_00.bms" --actor 100 --actor 101 --actor 102 --actor 103 "$game" "$saves"/*.bmx
+```
+
+Each contact lane checks dispatch, sight, targeting, hit and death in that order. Lanes 1 and 3 set flag 45 to one. Lanes 2 and 3 name the aircraft. The explicit variant sets the flag to zero in lanes 0 and 2. All four shooters hit in both variants. With tree 1916 placed at the same relative muzzle offset, all four recorded hits by tick 576. Treating every leaf polygon as solid prevented the ambush.
+
+| Variant | Retail save ticks | Matching event states |
+| --- | --- | ---: |
+| Control | 351, 573, 795, 1735 | 79 of 80 |
+| Explicit zero | 255, 576, 961, 1592 | 75 of 80 |
+| Foliage | 354, 576, 798, 1214 | 79 of 80 |
+| Flight | 340, 562, 783 | 12 of 12 |
+
+The seven differences concern hit and death timing. Damage, aim and the descent after a fatal hit still need work. Event counts exclude position differences. At tick 783 the default flight covered 341.36 metres in retail and 343.86 metres in the native build. Speed zero held position. Speeds 25 and 110 differed by 2.62 and 15.66 metres.
+
+The scene and LAN tests start event 46 immediately. They keep the original flight path and require the shooters to bring down aircraft 1449 before event 43 awards the second objective. Run `sh native/coop_test.sh "$game" TS04` to compare the order, destruction and credit ticks across peers. These tests skip the preceding fight and arrest. They do not count as campaign completions.
+
+## Simultaneous passenger exits
+
+The TS04 network matrix also runs the original insertion without changing any events. Each peer requests an exit every half second while aboard. The test requires the landing event first, waits for the last jump to finish and checks that everyone is alive, on the ground and at least 70 centimetres apart. Each process reports all exit ticks and final positions for comparison.
+
+Before the fix, the first two passengers landed less than a centimetre apart at all three roster sizes. At tick 1806 the second passenger selected the same patch of ground while the first was still in the air. The exit search now reserves each jump destination until touchdown and checks the player's current position afterward. The solo check uses the same 100 ms frames and runs the exit action after movement, one tick earlier than the network test.
+
+## Attempted Arrest demolition
+
+Run the installed scene tests with Team Sabre. The controlled test in `arrest_replay.hpp` removes the starting ride and blinds enemy actors. It places the player at the original wreck and bridge, plants each charge using the equipment controls and retreats before detonation. The wreck must trigger event 38 and credit objective seven. The west span must disappear while the protected east span remains. Repeat with the second charge on the east span and require both spans to survive.
+
+The centre planks of span 1429 sit around 25.4 metres above datum. Its origin is at 6.57 metres. Check the supporting triangle under a settled charge. A blast at the origin would test the riverbed instead. Deck contact and wreck durability are provisional until compared with retail. This fixture skips the village and keeps the two enemy groups alive, so it must leave objective five open.
+
+## Attempted Arrest solo replay
+
+The installed scene suite also runs `arrestApproach` on the unmodified mission. Stay aboard through touchdown, follow the ridge, clear the village and wait for the Black Hawk. After the ambush, head east to the wreck. Lead the pilot away before detonating the charge.
+
+The replay uses the original Barrett and satchels with 100 ms frames. It checks events 31 and 64 for the village fight, the ambush sequence and the wreck demolition. At the bridge, move north of the soldier at the midpoint and wait for the pilot on the east bank. Destroy the bridge, cover the landing zone and wait for the pilot to reach the helicopter.
+
+The first direct pursuit left the pilot near (336, -819). Following the player around the bend exposed a second problem at the raised bridge entrance near x = 350. The pilot now follows the centre of the player trail. Infantry can step up to 65 cm onto bridge geometry and check for the next plank within half a metre. These movement limits are provisional. They have not been measured in retail.
+
+Run `sh native/test.sh "$game"` with Team Sabre installed. Linux x64 and Windows x64 under Wine reached the wreck checkpoint at tick 3936 with 64 health and won at tick 5533 with 46 health. The test requires all seven objectives, the pilot alive at extraction, both demolition targets destroyed and the scripted Blue win. This counts as one native solo completion. A full comparison with retail 1.4.0.20 is still open.
+
+## Attempted Arrest co-op rescue
+
+With Campaign Co-op installed, run `sh native/coop_test.sh "$game" TS04 --jobs 3`. The three `--rescue` cases require `CampaignCoop/LAN/ccts04.bms`. The matrix skips them if that file is absent. Each process drives its own player over loopback TCP. The host plants and detonates the charge at the wreck. Guests leave on the west side of the helicopter and stagger their departure from the village.
+
+At tick 4080 all players must be alive on foot, the wreck destroyed, the pilot alive and objectives one, two, three and seven complete. Each peer reports player health, centimetre positions and the fired event list. The matrix compares these reports within each session.
+
+The host turns east of the trees on the larger rosters. Guests approach the hill from the west, cover the bridge and follow the host to separate positions at the landing zone. The extraction test requires the pilot alive, the bridge destroyed, all seven objectives credited and every player on foot within 16 m of pickup. Each peer also reports the final tick, ammunition and event list. Run `python3 native/coop_mile.py "$game" --mission TS04 --jobs 3` for these three sessions alone.
+
+The three-player and four-player routes bring two guests within a few centimetres of each other while leaving the wreck. This checks their ability to finish the mission together. It does not establish correct player collision or formation spacing.
+
+## Rope bridge footing
+
+The isolated TS04 demolition test places the player over a gap at (363.1, -826) on the west span. Before the fix a standing player fell from 25.9 m to 14.8 m in 15 frames at 10 Hz. Check the adjacent planks within 25 cm of the player. The test also walks east across the gap at 10, 20 and 40 Hz, then checks that destroying the west span removes its support.
+
+A separate co-op fall near the east bank started at tick 5051. The player drifted south while aiming and left the deck near (423, -828.3). The replay needs to stay on the bridge. The footprint check does not extend the deck to cover that route.
+
+## Gasoline Alley gunship orders
+
+On the combined 1.4.0.20 installation, BH04 events 51 and 52 command group 6 at route 4 point 11. The only member is AH-6 SSN 623. The engine accepted individual firing orders but skipped both group events. The lifecycle tests cover both orders on two gunships and reject invalid values, empty groups and mixed groups.
+
+The scene test keeps events 5, 51 and 52, starts the flight immediately, disables enemy sight and clears the other scripts. The helicopter follows the original route. Linux x64 and Windows x64 under Wine both started the pass at tick 1748, fired 24 salvos at minus four degrees and stopped at tick 1767. The test also checks the exclusive target group and scripted deaths. These are native results at 10 Hz. The unattended original mission ended in player death before the pass. Its full convoy sequence and retail timing remain unverified.
+
+## Individual targeting orders
+
+The MED 2.06b action labels identify three pairs of priority and exclusive orders. Actions 42 and 43 target one actor from another, 44 and 45 target a group from one actor, and 46 and 47 target one actor from a group. The combat tests cover replacement, target loss and selection between surviving players. The lifecycle test reproduces the seven deaths and two second delay in BH04 event 64, then checks all three orders and the objective state.
+
+Linux and Windows x64 under Wine produced matching event, combat and lifecycle reports. The compiler accepts 2,806 of 3,197 campaign events. This measures accepted rules, not mission completions. The player target test below distinguishes the start marker from the live player in TS06 event 52.
+
+## Kharq Island patrol boats
+
+Run the route and checkpoint tests with Team Sabre installed. In TS06 the route test enters area 40, checks the three patrol routes and speeds, then destroys boat 314. Boat 1808 must leave for waypoint 4 on list 4 while the destroyed hull stops. Area 20 dispatches three more boats at 75, 45 and 75 km/h. The test checks the commanded speeds and the lead hull's water height. Retail turn timing and crew behavior still need comparison.
+
+The checkpoint fixture saves and restores both generations of the patrol boat rules twice. A restore must match the recorded state before it can replace the session. Linux and Windows x64 under Wine produced identical route, event and lifecycle reports across the installed missions.
+
+## Valiant Soldiers approach
+
+Run the scene suite with the combined 1.4.0.20 installation. The BH17 replay uses normal movement, combat and reloads. A three second stop at the southern intersection replaces the approach that died at tick 922. The test checks the first rescue in area 6, both flights of the stairs to area 5, the delay before the second rescue and the descent to the third pickup in area 7.
+
+Linux and Windows x64 under Wine reached the first stop at tick 318 and the upstairs room at tick 1,127. Both passed the ammunition pickup and triggered events 68, 87 and 88. The revised approach reaches the third rescue at tick 2,340 and the fourth at tick 2,824 with 10 health. Joining the squad does not prove a soldier reached extraction. The full extraction test below continues from this point.
+
+## Mutually exclusive event guards
+
+Run the event suite against the combined 1.4.0.20 archives. In the BH17 fixture only the five squad loss events retain their original conditions, delay and actions. Controlled rosters and stage markers put each event at its casualty threshold. Only the matching stage may end the mission after two seconds. Invalid actors, positive cycles and invalid actions must still block dependent events.
+
+The isolated loss checks do not exercise extraction. Linux and Windows x64 under Wine agreed on the event reports and the three rescue replay.
+
+## Valiant Soldiers truck gun
+
+In the combined 1.4.0.20 installation, event 87 sends soldier 41 to list 33. Event 88 orders him onto the gun after waypoint 1 beside pickup 3616. The scene test places the player inside area 16 and lets the soldier walk. The mount fired after 27 frames at 10 Hz. The next frame placed his feet at (570.97, -2421.15, 35.615). A second fixture duplicates the soldier a metre behind him and checks that the occupied seat stays unavailable.
+
+The emplacement test checks the installed gun controls, muzzle rotation, height and visibility. The activation distance is an estimate based on the marker and truck geometry.
+
+## One point past a foot route
+
+BH17 event 68 teleports soldier 4235 before sending him to point 12 of list 23. Its numbered markers stop at 11. Generate a controlled Weapons Range South mission from an owned 1.4.0.20 installation. Use a fresh output directory for each run.
+
+```sh
+python3 -B native/probe_foot_orders.py "$game" "$probe" --delayed
+cp "$probe"/spbhd_00.* "$copy/"
+```
+
+In a disposable copy, start Instant Action and strafe right before the twelve second delay expires. Save before the order, twice on approach and once after the soldier stops. Repeat without the delay, once stationary and once moving after the first save. Compare each set against its own map.
+
+```sh
+compare_events --map "$probe/spbhd_00.bms" --actor 4235 "$game" "$copy"/0spbhd_00?.bmx
+```
+
+Soldier 4242 follows the valid first point. Soldier 4240 has no order and remains within a metre of his placement. Soldier 4235 walks toward the original player start. In the delayed run the player was at (1268.25, 152.72) before dispatch. At tick 3,103 the soldier stood at (1253.85, 161.25), within 0.25 m of the start.
+
+All six event states matched at each of twelve saves. Across the three runs, the largest horizontal difference for soldier 4235 was 2.231 m. The delayed run ended 0.119 m apart. The comparison replays a stationary player and measures the soldier separately. His starting turn and final facing still differ. Gaps inside a route, duplicate markers and vehicle orders are outside this test.
+
+## Missing event subjects
+
+Generate a fresh range mission and use a disposable copy of the combined 1.4.0.20 game. Start Weapons Range South in Instant Action and save twice.
+
+```sh
+python3 -B native/probe_absent_triggers.py "$game" "$probe"
+cp "$probe"/spbhd_00.* "$copy/"
+# Play and save before comparing the two files.
+compare_events --map "$probe/spbhd_00.bms" "$game" "$copy"/0spbhd_00?.bmx
+```
+
+At ticks 256 and 580 all 13 event states matched. A missing soldier failed both waypoint tests, whether the waypoint existed or not. A missing targeting source and a missing player group area also tested false. Each negated test fired, as did each alternative with a true second condition. Duplicate IDs, malformed areas and markers used as soldiers still fail validation.
+
+## Valiant Soldiers extraction
+
+Run the event suite with the combined installation. All BH17 rules must load. The test supplies the four rescue markers, the two extraction markers and the rescue count, then checks that event 119 waits three seconds before awarding victory. Withhold each marker separately, lower the count or set the previous outcome flag and the mission must stay open.
+
+The script check rejects delayed or conflicting speaker assignments, a missing listener for the final radio reply, a missing mortar area and an invalid speaker. It runs on a copy of the mission state. These tests cover the extraction conditions in isolation. The scene replay checks the same outcome during combat.
+
+## Valiant Soldiers fourth approach
+
+Run the scene test with the combined installation. A short pause at the ammunition crossing lets the squad approach the third rescue. After that pickup the player reloads behind cover and crosses the intersection. The test player checks the rifle elevation limit before aiming at the rooftops. In the alley it engages targets within 25 metres.
+
+Event 89 must have released the escort after the radio reply, event 96 must have started the reinforcements and the player must have reached area 13. Enter the generator house from the west. Event 105 must latch before it fires. After the delay, soldier 119 must join the squad and the rescue count must reach four.
+
+## Generator house door
+
+Run `python3 -B native/probe_generator_door.py "$game" "$probe"` with a new output directory. Copy the generated range files to a disposable installation. Start Weapons Range South and walk forward without pressing Use. On 1.4.0.20 the door swings inward to the left. Back away past the spawn and wait. The door remained open during the observation.
+
+The scene suite checks a partially open door through a checkpoint restore, passage in both directions and a guest approaching while the host stands still. The shared scene advances the hinge once per frame. The two metre approach distance and quarter second swing are estimates. The test covers the generator house only.
+
+## Valiant Soldiers solo finish
+
+Run the scene suite against the combined installation. After all four rescues the player takes ammunition inside the generator house, exits through the hinged door and follows the street to the extraction zone. Events 113 and 114 start the counterattack. The replay turns back to clear group 14 before entering area 1. It checks events 115, 117, 118 and 119 in order and requires a live player and a blue victory.
+
+Linux and Windows x64 under Wine finished at tick 3,295 with 10 health. Soldiers 120 and 122 died. Some survivors remained near earlier objectives. Compare squad movement and losses with the original game before treating that result as retail parity.
+
+## Valiant Soldiers over LAN
+
+With Campaign Co-op installed, run `sh native/coop_test.sh "$game" BH17 --jobs 3`. The three full runs need `CampaignCoop/LAN/ccbh17.bms`. Without that file the matrix runs only the opening and shared regression cases.
+
+Each process steers one player from the campaign start. The players cover the first building for 20 seconds before the rescue. Leaving too soon led to a squad loss at tick 828. The test checks all five objectives, the rescue count, the counterattack and the delayed victory. All players must be alive within four metres of the pickup. The peers compare the extraction tick, fired events and each player's position, health and ammunition.
+
+| Linux players | Extraction tick | Health at extraction |
+| --- | ---: | --- |
+| 2 | 3,481 | 46, 100 |
+| 3 | 3,463 | 82, 100, 100 |
+| 4 | 3,467 | 82, 82, 64, 100 |
+
+These runs use separate processes on loopback. The two player guest finished with an empty rifle. Players follow the same route and can overlap. The test does not measure latency or packet loss.
+
+A Linux x64 host and Windows x64 guest under Wine also finished together at tick 3,481. Their reports matched the two player Linux run. This checks the native builds together. It does not establish compatibility with the original 32-bit network protocol.
+
+## Kharq Island Infiltration player target
+
+Run `python3 -B native/probe_player_target.py "$game" "$probe"`. Copy the generated files into an isolated installation and save on Weapons Range South. Run the same command with the save path in place of the output directory to verify the sight and targeting flags. Repeat with a fresh directory and `--reverse` on both commands.
+
+On 1.4.0.20 the shooter assigned to player start 1 acquired neither the player nor the nearer decoy. The live target 10000 selected the player. An absent target acquired neither and the unordered shooter selected the decoy. This held at ticks 279 and 478 and at ticks 205 and 540 with the positions reversed. The test checks acquisition, not where a stray round lands.
+
+The native combat test checks that an exclusive start marker order suppresses fallback and a later live player order replaces it. The TS06 event test checks that no targeting change takes effect until the movement batch can run. The route to list 16 and the orders to all six members of group 17 then take effect together. This enables both terminal events without proving a playthrough.
+
+## Kharq Island anti-aircraft guns
+
+The isolated TS06 scene test moves the start off the helicopter and blinds the other defenders. It places the player beside each gun and moves the player clear before detonation. The original terrain, pickups and script remain active.
+
+Four rifle shots must leave each gun intact. Use a satchel at 834 and another at 833. Event 77 should fire, but event 78 must wait. The pickup at 1794 restores two charges. Destroying gun 832 must credit objective two and leave one charge. The explosive damage threshold is provisional. Older simulation profiles keep their original behavior.
+
+## Kharq Island LAN finish
+
+Run `sh native/coop_test.sh "$game" TS06 --jobs 1` with Campaign Co-op installed. On the combined 1.4.0.20 data, players climbing onto boat 268 together could claim the same deck position. The replay checks for at least 70 cm of separation at approach tick 2000. Each player must survive through event 132.
+
+| Linux x64 peers | Final network tick | Health in slot order |
+| ---: | ---: | --- |
+| 2 | 7701 | 82, 82 |
+| 3 | 7704 | 82, 100, 100 |
+| 4 | 7578 | 82, 100, 100, 100 |
+
+The tests use player inputs over loopback TCP. Each roster agreed on the final positions, ammunition, health and triggered events. All three objectives were credited. Event 131 checks the enemy groups and event 129. It does not require every player to regroup. In the three-player run the leader stopped near (268, -178) while both guests advanced. Guests can still overlap on land.
+
+The four-player team lost its AI squad on the steady 20 Hz approach. The passing run uses 10 Hz from approach tick 3300 until dismount at 3520, measured on the original 20 Hz clock. See [the co-op test notes](COOP.md#kharq-island-infiltration) for the other rates. Retail accuracy and play under network delay remain unverified.
+
+## Gasoline Alley route gaps
+
+Run `python3 -B native/probe_alley_orders.py "$game" "$probe"` with a new output directory. Copy the four generated files into a disposable 1.4.0.20 installation. Start Weapons Range South in Instant Action, save twice and run the comparison.
+
+```sh
+compare_events --map "$probe/spbhd_00.bms" "$game" "$copy"/0spbhd_00?.bmx
+```
+
+At ticks 425 and 875, the empty route order and its dependent event both fired. Pickup group 61 was absent. Route 2 had points 1 and 3 but no point 2. Both positive tests stayed false and both negated tests fired. The native player position differed by 0.868 m. The range probe checks event state only. It does not show how a moving soldier reacts to the empty route.
+
+These cases cover BH04 events 67, 98 and 129. The next check covers the exclusive target and fire order at event 131.
+
+## Gasoline Alley fuel drum
+
+Event 130 changes the team of a protected drum. Event 131 directs a rifleman to fire exclusively at it. Event 52 later kills the shooter. Use `python3 -B native/probe_alley_fire.py "$game" "$probe"` to build a separate range map. Save in Instant Action and use the comparison command above with the new map.
+
+On version 1.4.0.20 at tick 530, both ordered riflemen saw, targeted and hit their drums. Neither targeted a closer soldier or the player. Only one received the extra fire command. The control shooter had no exclusive target.
+
+Linux x64 and Windows x64 under Wine each matched 25 of 28 flags. Event 17 recorded a stray hit on the nearby group only in retail. The control shooter saw the player and hit its drum only in OpenBHD, events 21 and 25. The test checks acquisition separately from shot dispersion. The native combat suite checks neutral scenery, the team change, both fire settings and removal of the shooter.
+
+The fire order alone does not validate the WAC conditions for either terminal rule.
+
+## Gasoline Alley ride flags
+
+Run the WAC tests against the combined 1.4.0.20 archives. The test injects player vehicle IDs and script inputs. With the seatbelt on in Humvee 261, variable 68 stays clear. After release it becomes 1. Boarding either 4564 or 4565 sets variable 69, which stays set after dismount.
+
+Check the five numbered sound requests and the engine sound on 261. Two emitters share number 20. The sound request preserves that number. Artillery still requires a unique position. The test does not establish which emitter plays in retail. The garage music cue references missing actor 1766. Its isolated write never runs here. No gameplay command may use that exception.
+
+Both native builds accepted all 145 BMS rules and 13 WAC blocks. The first unmodified Linux x64 run with automatic aiming ended at tick 471 at 10 Hz. The player died on the Humvee before the first objective.
+
+## Gasoline Alley convoy
+
+Run the scene tests on the original combined archives. The automated player aims from the Humvee gun camera. At 10 Hz, aiming from the current position missed the first rifleman and the player died at tick 471. The new replay extrapolates the last frame of vehicle movement before aiming. The mission, enemy sight and combat rules are unchanged.
+
+Linux x64 and Windows x64 under Wine both triggered the barrel ambush, credited the first objective at tick 1138 and allowed dismount at 1141. The player reached the ground with 46 health and two charges. The separate gunship test still uses an isolated route with enemy sight disabled.
+
+## Gasoline Alley garage
+
+Continue the convoy replay on the original BH04 map. The M16 needs a fresh press to start each burst. The player circles the western building for objective two, crouches through the low garage entrance and clears seven defenders for objective three. A charge goes beside vehicle 4214. Reload and take cover while the reinforcement vehicles arrive.
+
+The replay reached event 109 after 2134 more steps at 10 Hz with 46 health and one unused charge. It checks the vehicle transfers, all five credits and the protection change after event 108. The last objective must still be pending. No actors were moved by the test and no WAC variables were injected.
+
+## Gasoline Alley demolition
+
+The isolated scene test moves the start inside the garage, disables enemy sight and runs just the original group 56 protection order four seconds after spawn. Place a charge beside 4214 twice and move clear before each detonation. The first blast must leave all five targets alive. The second must destroy 4214 while the other four survive. Linux x64 and Windows x64 under Wine passed. The 100 health value and blast falloff are provisional.
+
+In a separate unmodified Linux run, detonation after event 109 destroyed 4214 and left 2504 at 55 health. The player retained 46 health. Boarding was still required for the sixth objective.
+
+## Gasoline Alley rear seats
+
+On the combined 1.4.0.20 installation, BH04 has two five-ton trucks at extraction. The native board action previously required a remembered helicopter seat. The scene test isolates truck 4564 on level ground with scripts and enemy sight disabled. Two players enter through the rear on the same tick. Neither counts as aboard after eight 100 ms frames. On frame nine each occupies a different bench. The second passenger must wait for the first to clear the step before leaving. Front entry fails.
+
+Linux x64 and Windows x64 under Wine passed this controlled test. The 850 ms climb and entry tolerances still need a retail timing comparison. Run the scene suite with the combined game directory.
+
+## Gasoline Alley solo finish
+
+Run the BH04 scene test with the unmodified combined 1.4.0.20 game files. Leaving the garage after event 109 resulted in death near the doorway. The finishing route plants a charge beside 4214 on foot, waits three frames, exits west under the low door and takes cover south of the pickup before the reinforcements arrive. Wait for events 108 and 109, detonate the charge and board the rear of truck 4564.
+
+Linux x64 and Windows x64 under Wine both credited the convoy at tick 1138, dismounted at 1141 and finished after another 2270 steps at 10 Hz following the exit animation. Both reached events 113 and 114, all six credits and a blue win with 10 health. The replay uses normal controls throughout. No retail finish or LAN completion is counted here.
+
+## Gasoline Alley native LAN finish
+
+The BH04 matrix passed 14 sessions on Linux x64, including three complete Campaign Co-op matches on loopback TCP. The first four-player route stuck at the corner near (-415, 437). The wider exit needs a turn at (-417, 435.4). A passenger who stopped to shoot fell behind at tick 1409. Suppressing that pause when trailing the lead by 1.5 metres kept the group together.
+
+The host earned convoy credit at tick 1138. All nine processes reported a blue win at tick 3420 with six objectives and truck 4564. Final health was 28 and 64 for two players, 46, 82 and 100 for three, and 46, 100, 100 and 82 for four. The automation can overlap players on foot. The truck seats were distinct. These tests cover matching native builds only.
+
+## Marka Breakdown civilian response
+
+MED 2.06b calls group AI field 21 Coward. BH01 event 109 sends it to civilian group 21 after a hit from Blue Players. The event test injects one contact with SSN 2434 and checks the dialogue, group flag, red alert and reset. Enemy and vehicle groups remain unsupported.
+
+Run `python3 -B native/probe_civilian.py "$game" "$new_directory"` and use the loose files in a disposable combined 1.4.0.20 installation. From left to right the four actors have blind and Coward enabled, blind only, Coward only, or neither. Save before and after firing above them. At tick 551 all four still faced 180 degrees. After the shot only the third actor ducked and turned, reaching 190.88 degrees at tick 1098. At tick 1959 its heading was 194.63 degrees. Both script latches matched the native replay in all three saves.
+
+Native uses the installed cower animation for nearby shots. The 20 metre radius and three second duration are estimates. The turn and small displacement remain unverified in native. Event, WAC and character tests passed on Linux x64 and Windows x64 under Wine. The script logs matched across all 28 maps.
+
+## Marka Breakdown script validation
+
+The unmodified BH01 script loaded all ten blocks but the outcome checks rejected the player sound, escort health orders and two conditional ride commands. The installed WAC test sets the ride inputs on a controlled player. At second 100 it checks all three escort health orders. At second 101 the jeep reminder must set variable 13. The penalty must spare a passenger aboard helicopter 245 and trigger after leaving it. WAC evaluates these conditions once per mission second.
+
+Invalid health, an unknown vehicle, a reversed penalty condition and a nonboolean ride signal must still block victory. Both x64 test builds produced matching BMS and WAC logs across 28 installed maps, with Windows run under Wine. Three empty BH01 waypoint listeners remain unavailable.
+
+## Marka Breakdown extraction
+
+Run the installed scene test against the combined 1.4.0.20 game. The solo replay starts on Humvee 5, fires from the mount for 2,250 frames and gets off after event 35. Wait near the convoy until the Black Hawk reaches its holding point. Crossing too early can leave the pilot waiting for a resume order that has already fired.
+
+The helicopter stops on its wheels without a scripted landing order. The player has no previous seat. Boarding from six metres away must fail. Approach the side of the cabin and board. The first frame of the climb must leave the player on foot. Event 78 credits the ride, event 98 credits the convoy and event 108 ends the mission.
+
+Linux x64 and Windows x64 under Wine both finished aboard aircraft 245 with 28 health after 6,146 frames on the replay counter following dismount. The test uses 100 ms frames and checks six credits and no casualty failure. It keeps the original actors, scripts and enemy sight. Native LAN extraction, Windows hardware and a complete retail comparison remain untested for this route.
+
+## Campaign script diagnostics
+
+Reference checkout 376e315, combined 1.4.0.20 installation. Run the [mission checker](tools/README.md#check-installed-campaigns) with `--campaign-wac` and the game directory. No simulation ticks run. The previous loose-file checker reported a generic invalid condition at BH03 line 239. The compiler identifies the rejected `ssndead` predicate in block 11.
+
+The initial scan found 20 rejected statements in 18 distinct blocks across 28 maps. Three group orders at BH16 lines 213 through 215 belong to block 6. Count this block once. Linux x64 and Windows x64 under Wine produced identical diagnostics after normalizing line endings. This measures load-time acceptance only.
+
+## Jungle Raid dialogue
+
+The installed WAC test supplies the signals for events 13 and 15 at time zero. It reads six clips from the game archives and checks the request order, speaker, duration and reply timing. The two calls without a range use 1,000, the value on all 13 explicit calls for those speakers. Compare their audible range with retail before treating that value as confirmed.
+
+The test isolates the script. Both events depend on event 11, which checks player condition 11 with argument 18 and entry into area 30. The pickup test covers the item check separately. A passing audio test gives no credit for reaching the objective.
+
+## Campaign event diagnostics
+
+On the combined 1.4.0.20 installation, the [BMS scan](tools/README.md#check-installed-campaigns) reported 330 disabled events in 3,733 slots across 28 maps. The first rejection was an action in 126 events, a trigger in 48 and a schedule in four. Unresolved dependencies accounted for 77 more. The outcome guard withheld the remaining 75.
+
+In Jungle Raid the scan rejects action two in events 1 and 2. Both use opcode 48. Compare the order with the original game before changing its interpretation.
+
+## Coastal Pipeline vehicle targeting
+
+Run the combat test with the 1.4.0.20 game directory. It reads TS09 event 47 and applies the original orders for infantry 39 and 25 using controlled positions and visibility. Before the fix both kept targeting the nearer player on the first update after the order. They now select Black Hawk 60, fall back when it is hidden, friendly or out of range, and drop the order when cleared. The test does not simulate vehicle shooter 58.
+
+BH01 event 15 already selected Humvee 5 through the convoy rules. The same checks cover it as a regression. Both fixtures passed on Linux x64 and Windows x64 under Wine. The cabin aim point is an estimate. These checks establish target selection and do not measure retail hit rates.

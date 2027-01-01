@@ -35,6 +35,48 @@ static void weatherChannelTests() {
     }
 }
 
+static void locationTests() {
+    Mission m;
+    m.areas.push_back({2, 0, 65536, 0, 65536, 0, 0, 0});
+    m.areas.push_back({6, 131072, 196608, 0, 65536, 0, 0, 0});
+    m.script = R"(
+        if location 2 and never then
+            set(v1,1)
+        endif
+        if LOCATION(6) and never and previous then
+            set(v2,1)
+        endif
+        if eq(v1,1) and eq(v2,1) and never and location 2 then
+            set(v3,1)
+        endif
+        if not location(7) then
+            set(v4,1)
+        else
+            set(v4,2)
+        endif
+    )";
+    EventRuntime e(m);
+    WacRuntime w(m);
+    Player p(m.start);
+    p.y = .5;
+    p.x = 2.5;
+    w.step(0, p, e);
+    assert(!w.unsupported && !e.variables[1] && !e.variables[2]);
+    p.x = 1;
+    w.step(1, p, e);
+    assert(e.variables[1] && !e.variables[2] && !e.variables[3]);
+    p.x = 2.5;
+    w.step(1, p, e);
+    assert(e.variables[2] && !e.variables[3]);
+    p.x = 0;
+    w.step(1, p, e);
+    assert(e.variables[3] && !e.variables[4]);
+    for (auto args : {"()", "(0)", "(-1)", "(1,2)", "(v1)", "(2147483648)"}) {
+        m.script = std::string("if location") + args + " then\nset(v4,1)\nendif";
+        assert(WacRuntime(m).unsupported == 1);
+    }
+}
+
 static void scriptTests() {
     Mission mission;
     mission.areas.push_back({5, -65536, 65536, -65536, 65536, 0, 0, 0});
@@ -169,6 +211,50 @@ static void dialogueTests() {
            w.audio[1].distance == 0);
     w.step(30, p, e);
     assert(w.audio.empty());
+}
+
+static void jungleDialogue(const std::filesystem::path &root, const Mission &m) {
+    Player p(m.start);
+    EventRuntime e(m);
+    WacRuntime w(m, root);
+    // Isolate dialogue timing from the pickup and area checks in event 11.
+    e.implemented.at(13) = e.implemented.at(15) = true;
+    e.triggered.at(13) = e.triggered.at(15) = true;
+    const std::array<const char *, 6> names = {"TDltC103.wav", "Tplay335.wav", "TDltD010.wav",
+                                               "TDltA115.wav", "TDltB117.wav", "TDltD011.wav"};
+    const std::array<int, 6> times = {50, 53, 58, 120, 123, 125};
+    size_t i = 0;
+    double end = 0;
+    for (int tick = 0; tick <= 190; ++tick) {
+        w.step(tick ? 1 : 0, p, e);
+        for (const auto &a : w.audio) {
+            assert(i < names.size() && a.sound == names[i] && a.time == times[i]);
+            assert(a.bytes && a.duration > 0 && a.time >= end);
+            if (i == 0 || i == 4) {
+                assert(a.command == "ssnwave" && a.distance == 1000);
+                assert(a.target == (i == 0 ? 443 : 1722));
+                assert(*a.bytes == member(root / "EXP1.PFF", a.sound));
+            }
+            end = a.time + a.duration;
+            ++i;
+        }
+    }
+    assert(!w.unsupported && i == names.size());
+
+    Mission probe;
+    probe.script = "if never then\nssnwave(443, \"TDltC103.wav\")\nendif\n";
+    assert(WacRuntime(probe).unsupported == 1);
+    probe.code = "TS03";
+    probe.profile = SimulationProfile::Approach;
+    assert(WacRuntime(probe).unsupported == 1);
+    probe.profile = SimulationProfile::Current;
+    probe.script = "if never then\nssnwave(443, \"TDltB117.wav\")\nendif\n";
+    assert(WacRuntime(probe).unsupported == 1);
+    probe.script = "if never then\nssnwave(443, \"TDltC103.wav\", 70)\nendif\n";
+    EventRuntime events(probe);
+    WacRuntime explicitRange(probe);
+    explicitRange.step(0, p, events);
+    assert(explicitRange.audio.size() == 1 && explicitRange.audio.front().distance == 70);
 }
 
 static void retailDialogue(const std::filesystem::path &root, const Mission &m) {
@@ -507,8 +593,29 @@ static void retailPassengers(const Mission &m) {
                    }) == 1);
     };
     if (m.code == "BH01") {
+        assert(e.implemented[108] && e.implemented[142]);
         w.step(100, p, e);
         health(1000, {4346, 2558, 2490});
+        e.variables[12] = 1;
+        p.carrier = 5;
+        w.step(1, p, e);
+        assert(e.variables.at(13) == 1 && !w.killPlayer);
+        e.variables[11] = 1;
+        p.carrier = 245;
+        w.step(1, p, e);
+        assert(!w.killPlayer);
+        p.carrier = 0;
+        w.step(1, p, e);
+        assert(w.killPlayer);
+        for (auto extra : {"if past 100 then\nssnhp 4346 10001\nendif",
+                           "if past 100 then\nssnhp 5 100\nendif",
+                           "if eq v11 1 and not meride 9999 then\nkillssn 10000\nendif",
+                           "if eq v11 1 and meride 245 then\nkillssn 10000\nendif",
+                           "if eq v12 1 and meride 5 then\nset v13 2\nendif"}) {
+            auto bad = m;
+            bad.script += "\n" + std::string(extra) + "\n";
+            assert(!EventRuntime(bad).implemented[108]);
+        }
     } else if (m.code == "BH02") {
         e.variables[99] = 1;
         w.step(0, p, e);
@@ -879,6 +986,104 @@ static void radioFollowup(const std::filesystem::path &root, const Mission &m) {
     assert(w.audio.empty());
 }
 
+static void dialoguePreflight() {
+    Mission m;
+    m.events = {{{}, {{0, 35, 0, 1, 1, -1, -1, 0}}},
+                {{}, {{0, 8, 0, -1, -1, -1, -1, 0}}}};
+    auto valid = [&](std::string condition, std::string command) {
+        m.script = "if " + condition + " then\n" + command + "\nendif\n";
+        EventRuntime events(m);
+        return events.implemented[1] && WacRuntime::validatedEffects(m, events);
+    };
+    m.objects.resize(1);
+    m.objects[0].id = 58;
+    m.objects[0].model = "H_BHawk";
+    m.actorStart = 1;
+    assert(valid("meride(58)", "set seatbelt 1"));
+    assert(!valid("meride(59)", "set seatbelt 1"));
+    assert(!valid("meride(58)", "set seatbelt v2"));
+    assert(!valid("meride(58)", "set seatbelt 2"));
+    assert(!valid("area(999)", "set seatbelt 0"));
+    m.objects[0].model.clear();
+    assert(!valid("meride(58)", "set seatbelt 1"));
+    const std::string radio = "ssnradio(10000, \"test.wav\")";
+    assert(valid("waveready() and event(0)", radio));
+    assert(valid("eq(v4,1)", "text \"Warning\"\nset v4, 0"));
+    assert(!valid("event(2)", radio));
+    assert(!valid("previous()", radio));
+    assert(!valid("ssnalive(123)", radio));
+    assert(!valid("never()", "ssnwave(123, \"test.wav\", 50)"));
+    assert(!valid("never()", "ssnwave(10000, \"test.wav\", 0)"));
+    assert(!valid("never()", "ssnwave(10000, \"test.wav\", v1)"));
+    assert(!valid("never()", "ssnradio(10000, \"../test.wav\")"));
+    assert(!valid("eq(v4,1)", "set v5, 0"));
+    assert(!valid("eq(v4,1)", "set v4, 2"));
+    assert(!valid("eq(v4,1)", "text \"Warning\"\nelse\nset v4, 0"));
+}
+
+static void harborDialogue(const std::filesystem::path &root, const Mission &m) {
+    EventRuntime events(m);
+    assert(!events.unsupported && events.implemented[15] && events.implemented[19]);
+    Player player(m.start);
+    WacRuntime w(m, root);
+    // Force the input latches to exercise every recorded line without playing the mission.
+    events.variables[4] = 1;
+    w.step(0, player, events);
+    assert(events.variables.at(4) == 0 && !w.message.empty());
+    assert(w.audio.size() == 1 && w.audio.front().target == 67 && w.audio.front().bytes);
+    std::fill(events.triggered.begin(), events.triggered.end(), true);
+    w.step(1200, player, events);
+    std::cout << "TS01 voice requests " << w.audio.size() << std::endl;
+    assert(w.audio.size() == 70);
+    double ready = 0;
+    for (const auto &request : w.audio) {
+        assert(request.bytes && request.duration > 0 && request.time >= ready);
+        ready = request.time + request.duration;
+    }
+}
+
+static void alleyScript(const Mission &m) {
+    // Controlled WAC inputs. These do not simulate the convoy.
+    for (int pickup : {4564, 4565}) {
+        EventRuntime e(m);
+        assert(!e.unsupported && e.implemented[114] && e.implemented[124]);
+        Player p(m.start);
+        WacRuntime w(m);
+        p.carrier = 261;
+        e.variables[79] = 1;
+        w.step(0, p, e);
+        assert(w.seatbelt == 1 && e.variables.at(68) == 0);
+        p.carrier = 0;
+        e.variables[79] = 0;
+        for (int id : {3, 4, 5, 55, 56})
+            e.variables[id] = 1;
+        w.step(1, p, e);
+        assert(!w.seatbelt && e.variables.at(68) == 1 && !e.variables[69]);
+        assert(w.audio.size() == 5);
+        size_t n = 0;
+        for (int id : {40, 20, 21, 80, 81}) {
+            const auto &request = w.audio[n++];
+            assert(request.command == "sound2tgt" && request.target == id);
+        }
+        p.carrier = pickup;
+        w.step(5, p, e);
+        assert(e.variables.at(69) == 1 && w.audio.size() == 1);
+        assert(w.audio.front().command == "ss2ssn" && w.audio.front().target == 261);
+        p.carrier = 0;
+        w.step(1, p, e);
+        assert(e.variables.at(69) == 1 && w.audio.empty());
+    }
+    for (auto extra : {"if past 1 then\nss2ssn ss_HUMVEE_START, 9999\nendif",
+                       "if meride 261 then\nset v69 2\nendif",
+                       "if never and ssndead 1766 then\nset v69 1\nendif",
+                       "if eq v79 1 then\nset seatbelt 1\nelse\nset seatbelt 2\nendif",
+                       "if never then\nammo2tgt ammo_ai_mortar, 20\nendif"}) {
+        auto bad = m;
+        bad.script += "\n" + std::string(extra) + "\n";
+        assert(!EventRuntime(bad).implemented[114]);
+    }
+}
+
 static void retail(const std::filesystem::path &root) {
     for (const auto &code : catalog(root)) {
         auto mission = load(root, code);
@@ -886,6 +1091,8 @@ static void retail(const std::filesystem::path &root) {
             artilleryScripts(mission);
         if (code == "BH15" || code == "BH17")
             grenadeScripts(mission);
+        if (code == "BH04")
+            alleyScript(mission);
         if (code == "BH03")
             movementTests(mission);
         if (code == "BH01" || code == "BH02" || code == "BH11" || code == "TS09")
@@ -897,6 +1104,10 @@ static void retail(const std::filesystem::path &root) {
             retailEffects(root, mission);
         if (code == "BH10")
             radioFollowup(root, mission);
+        if (code == "TS01")
+            harborDialogue(root, mission);
+        if (code == "TS03")
+            jungleDialogue(root, mission);
         if (code == "TS04")
             retailDialogue(root, mission);
         Player player(mission.start);
@@ -931,6 +1142,17 @@ static void retail(const std::filesystem::path &root) {
             assert((w.weather.skyFog == Color{15, 31, 47}));
             assert((w.weather.fog == Color{5, 15, 25}));
         }
+        if (code == "BH13") {
+            auto box = std::find_if(mission.areas.begin(), mission.areas.end(), [](auto &a) { return a[0] == 2; });
+            assert(box != mission.areas.end() && !w.unsupported);
+            auto visitor = player;
+            visitor.x = (double((*box)[1]) + (*box)[2]) / 131072;
+            visitor.y = (double((*box)[3]) + (*box)[4]) / 131072;
+            EventRuntime visit(mission);
+            WacRuntime locations(mission);
+            locations.step(0, visitor, visit);
+            assert(visit.variables[1] == 1 && !visit.variables[2]);
+        }
         if (code == "BH19")
             assert(w.weather.fogDistance == 270 && w.weather.fogType == 3 &&
                    w.weather.skyHeight == 42);
@@ -964,10 +1186,12 @@ int main(int argc, char **argv) {
         m.script = std::string("if never then\n") + invalid + "\nendif";
         assert(WacRuntime(m).unsupported == 1);
     }
+    dialoguePreflight();
     artilleryRollback();
     passengerTests();
     effectTests();
     weatherChannelTests();
+    locationTests();
     scriptTests();
     unitTests();
     dialogueTests();

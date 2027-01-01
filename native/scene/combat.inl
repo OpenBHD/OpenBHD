@@ -1,6 +1,6 @@
 namespace bhd {
 inline bool Scene::Data::strike(int index, Vertex point, Vertex normal, int points, int team,
-                                bool explosive) {
+                                bool explosive, int weaponSource) {
     if (index >= 0) {
         const auto &obj = routes.objects[index];
         // Provisional hull armour. Rifle fire chips a Humvee but cannot
@@ -12,9 +12,14 @@ inline bool Scene::Data::strike(int index, Vertex point, Vertex normal, int poin
         // hit directly. Lifecycle enforces the mission protection flag.
         if (obj.type == 1239 && !explosive)
             points /= 5;
-        if ((obj.type == 1048 || obj.type == 1631 || obj.type == 1632 ||
+        // Provisional attrition for the TS04 riflemen. Limit this to
+        // their direct hits, leaving passenger and player fire unchanged.
+        bool airHit = weaponSource == 6305 && obj.type == 1272 && obj.team != team;
+        if (airHit)
+            points = 2;
+        if ((airHit || obj.type == 1048 || obj.type == 1631 || obj.type == 1632 ||
              (obj.type == 1239 && obj.team != team) ||
-             (explosive && (obj.type == 1868 || obj.type == 6325)) ||
+             (explosive && (demolitionTarget(obj.type) || parkedTechnical(obj.type))) ||
              ((hull || obj.type == 1232) && obj.team != team)) &&
             events.life.damageStructure(obj.id,
                                         obj.type == 1232 ? std::max(1, points / 25) : points)) {
@@ -38,7 +43,7 @@ inline bool Scene::Data::strike(int index, Vertex point, Vertex normal, int poin
         }
     }
     effects.hit(elapsed, point, normal,
-                index >= 0 && RouteRuntime::vehicle(routes.objects[index]));
+                index >= 0 && routes.controls(index));
     return false;
 }
 
@@ -82,11 +87,26 @@ inline void Scene::Data::burst(Player &p, const Terrain &t, Vertex center, int s
     };
     for (const auto &v : world.objects) {
         if ((v.type != 1232 && v.type != 1239 && v.type != 1631 && v.type != 1632 &&
-             v.type != 1048 && v.type != 1868 && v.type != 6325 && !armedHumvee(v.type) &&
+             v.type != 1048 && !(satchel && parkedTechnical(v.type)) &&
+             !demolitionTarget(v.type) && !armedHumvee(v.type) &&
              v.type != 1216) ||
             !v.visible)
             continue;
         int damage = exposed(v.point({0, v.type == 1232 ? -1.2 : 1., 0}), v.object);
+        // A rope bridge has its origin down in the river. Test the
+        // actual deck beneath the settled pack, including the far end
+        // of a span. A charge on the bank must not hit a submerged pivot.
+        if (v.type == 6274) {
+            damage = 0;
+            if (satchel) {
+                auto local = v.local(point - v.position);
+                for (const auto &tri : *v.mesh)
+                    if (intersect(local, {0, -1, 0}, tri) < .15) {
+                        damage = Rockets::damage(0);
+                        break;
+                    }
+            }
+        }
         // One charge in the BH18 emplacement takes out both tubes,
         // including the one behind the internal barricade. Keep the
         // wider demolition radius separate from personnel damage.
@@ -258,7 +278,8 @@ inline void Scene::Data::fight(Player &p, const Terrain &t, double dt) {
         if (i >= 0)
             events.contact(EventRuntime::Contact::Hit, routes.objects[source].id,
                            routes.objects[i].id);
-        strike(i, o + ray * end, normal, 25, routes.objects[source].team);
+        strike(i, o + ray * end, normal, 25, routes.objects[source].team, false,
+               routes.objects[source].type);
         return false;
     };
     combat.step(dt, p, eye(camera(p), t), routes.objects, active, visible, shot, &events.life, &events.members);

@@ -1,12 +1,29 @@
+#include "kharq_replay.hpp"
+#include "kharq_demolition.hpp"
 #include "gameplay.hpp"
 #include "hands.hpp"
 #include "carriage.hpp"
 #include "hud.hpp"
 #include "raster.hpp"
 #include "scene.hpp"
+#include "stair_tests.hpp"
 #include "mile_replay.hpp"
+#include "last_stand_replay.hpp"
+#include "radio_tests.hpp"
+#include "radio_replay.hpp"
+#include "ladder_tests.hpp"
 #include "platform_replay.hpp"
 #include "transport_replay.hpp"
+#include "harbor_finish.hpp"
+#include "arrest_replay.hpp"
+#include "alley_replay.hpp"
+#include "alley_demolition.hpp"
+#include "alley_truck.hpp"
+#include "marka_replay.hpp"
+#include "valiant_replay.hpp"
+#include "generator_door_tests.hpp"
+#include "arrest_approach.hpp"
+#include "harbor_replay.hpp"
 #include "weapon.hpp"
 #include <cassert>
 #include <iostream>
@@ -748,58 +765,6 @@ static void islandInsertion(const std::filesystem::path &root, const Mission &m,
     assert(p.alive && !p.carrier && splash && p.z < t.water);
 }
 
-// Replay the insertion with ordinary movement inputs. Wait for the
-// helicopter door, swim to the bow from the side, then stay on the boat.
-static void pavelow(const std::filesystem::path &root, const Mission &m, const Terrain &t) {
-    Scene scene;
-    scene.load(root, m, t);
-    Player p(m.start);
-    auto &events = scene.missionEvents();
-    auto unit = [&](int id) -> const Object & {
-        auto &all = scene.positions();
-        auto it = std::find_if(all.begin(), all.end(), [&](auto &o) { return o.id == id; });
-        assert(it != all.end());
-        return *it;
-    };
-    bool splash = false;
-    for (int tick = 1; tick <= 2000; ++tick) {
-        double f = tick > 1000 && tick <= 1100;
-        if (tick > 1200 && !p.carrier) {
-            double dx = (tick < 1560 ? -1583.2 : -1581.4) - p.x,
-                   dy = (tick < 1560 ? 1152.6 : 1156.7) - p.y;
-            p.heading = std::atan2(dx, dy) * 57.295779513;
-            f = std::hypot(dx, dy) > .25;
-        }
-        scene.move(p, t, .05, f, 0, 0);
-        splash |= p.waterSound == WaterSound::Entry;
-        assert(p.alive);
-        if (tick == 920)
-            assert(events.triggered[5] && !events.triggered[6] && !scene.dismount(p, t));
-        if (tick == 1000) {
-            assert(p.carrier == 1700 && events.triggered[6] && !events.triggered[7]);
-            assert(std::hypot(p.x + 1602.3, p.y - 1140.3) < 2.);
-            assert(std::abs(p.heading - 321) < 2.);
-        }
-        if (tick == 1250) {
-            assert(!p.carrier && splash && events.triggered[8] && !events.triggered[9]);
-            for (auto id : {264, 265, 267})
-                assert(std::abs(unit(id).z - t.water + 1.37) < .1);
-        }
-        if (tick == 1650) {
-            assert(p.carrier == 268);
-            for (auto id : {264, 265, 267})
-                assert(unit(id).z > t.water && unit(id).z < t.water + .7);
-        }
-    }
-    for (int i = 0; i < 12; ++i)
-        assert(events.triggered[i]);
-    auto &boat = unit(268);
-    assert(boat.route == 1 && boat.x > -1500 && p.carrier == 268);
-    for (auto id : {264, 265, 267})
-        assert(std::hypot(unit(id).x - boat.x, unit(id).y - boat.y) < 3.4);
-    assert(scene.toggleBowGun(p) && p.usingGun && scene.equipped() == "ug50cal");
-    assert(scene.toggleBowGun(p) && !p.usingGun && scene.equipped() == m.primary);
-}
 static void fastRopeInsertion(const std::filesystem::path &root, const Mission &m,
                               const Terrain &t) {
     Scene scene;
@@ -902,7 +867,11 @@ int main(int argc, char **argv) {
         if (code == "BH00" || code == "BH08")
             powerCut(root, m, t);
         if (code == "BH08") {
+            qa::radio::replay(root, m, t);
+            qa::radioDemolition(root, m, t);
+            qa::stairwell(root, m, t);
             squadClearance(root, m, t);
+            qa::roofAccess(root, m, t);
             proneRoll(root, m, t);
             rollAgainstWall(root, m, t);
         }
@@ -916,6 +885,16 @@ int main(int argc, char **argv) {
             insertion.load(root, test, t);
             Player rider(test.start);
             campTransfer(insertion, t, rider, [](auto &&...) {});
+        }
+        if (code == "TS01") {
+            qa::harborFinish(root, m, t);
+            qa::harborGround(root, m, t);
+            qa::harborCrossing(root, m, t);
+            qa::harborCrossing(root, m, t, true);
+            qa::harborPickup(root, m, t);
+            qa::harborDemolition(root, m, t);
+            for (int hz : {10, 20})
+                qa::harborInsertion(root, m, t, hz);
         }
         if (code == "BH03" || code == "TS01" || code == "TS11") {
             auto test = m;
@@ -938,14 +917,36 @@ int main(int argc, char **argv) {
             Rifle gun(test.primary);
             platformDemolition(platform, test, t, at, gun, [](auto &&...) {});
         }
+        if (code == "BH17") {
+            qa::generatorDoor(root, m, t);
+            qa::valiantGunner(root, m, t);
+            qa::valiantRescue(root, m, t);
+        }
         if (code == "BH18") {
+            qa::lastStand(root, m, t);
             mortarOpening(root, m, t);
             demolition(root, m, t);
         }
+        if (code == "BH01")
+            qa::markaReplay(root, m, t);
+        if (code == "BH04") {
+            qa::alleyGunRun(root, m, t);
+            qa::alleyDemolition(root, m, t);
+            qa::alleyTruck(root, m, t);
+            Session convoy;
+            qa::alleyConvoy(root, m, t, convoy);
+            qa::alleyGarage(m, t, convoy);
+        }
+        if (code == "TS04") {
+            qa::arrestDemolition(root, m, t);
+            qa::arrestApproach(root, m, t);
+        }
         if (code == "TS05")
             islandInsertion(root, m, t);
-        if (code == "TS06")
-            pavelow(root, m, t);
+        if (code == "TS06") {
+            qa::kharqDemolition(root, m, t);
+            qa::kharqLanding(root, m, t);
+        }
         if (primaries.insert(m.primary).second)
             alignment(root, m.primary);
         Rifle rifle(m.primary);
@@ -1061,6 +1062,20 @@ int main(int argc, char **argv) {
                 assert(!scene.dismount(p, t));
             }
             if (code == "TS04") {
+                // Isolate the approach after the arrest. Start event 46
+                // immediately, keeping the aircraft, crew, trees, shooters,
+                // downstream events and damage model intact.
+                Mission approach = m;
+                approach.events.at(46).triggers.clear();
+                approach.events[46].delay = 0;
+                Scene ambush;
+                ambush.load(root, approach, t);
+                Player observer(approach.start);
+                for (int i = 0; i < 1200 && !ambush.missionEvents().triggered[43]; ++i)
+                    ambush.move(observer, t, .05, 0, 0, 0);
+                const auto &outcome = ambush.missionEvents();
+                assert(outcome.triggered[46] && outcome.triggered[0] && outcome.triggered[43]);
+                assert(outcome.completed[1] && !ambush.health(1449));
                 assert(scene.actorCount() >= 2);
                 auto seat = [&](int id) {
                     auto a = std::find_if(scene.positions().begin(), scene.positions().end(),

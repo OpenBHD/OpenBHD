@@ -20,7 +20,12 @@ class EventRuntime {
     };
     inline static thread_local Observer *observer = nullptr;
     enum class Result { Running, BlueWin, RedWin };
-    explicit EventRuntime(const Mission &mission);
+    // Optional compiler diagnostics indexed by original BMS event.
+    struct Diagnostic {
+        enum Kind { Accepted, Schedule, Trigger, Action, Dependency, Outcome } kind = Accepted;
+        size_t index = 0;
+    };
+    explicit EventRuntime(const Mission &mission, std::vector<Diagnostic> *report = nullptr);
     // Commands use the original BMS object index and SSN. A zero route
     // leaves the current waypoint intact. Negative speeds mean unchanged.
     struct Command {
@@ -34,7 +39,7 @@ class EventRuntime {
         double partAnimation = 0; // signed duration in seconds
         int waypointZ = -1;
         enum Flight { None, Land, Takeoff, UnloadThenTakeoff } flight = None;
-        bool emplace = false;
+        bool emplace = false, walkToStart = false;
         int roster = 0;
         size_t action = 0;
     };
@@ -88,6 +93,11 @@ class EventRuntime {
     std::vector<int> particleRequests, dialogueRequests, closingRequests;
 
   private:
+    // One shared objective pickup for the campaign squad.
+    struct Manual { size_t index; int id, group; };
+    std::vector<Manual> manuals;
+    int collectedGroup = 0;
+    void collectManual(const Player &, const Movement &);
     std::map<int, int> lostHealth;
     struct Rule {
         Event event;
@@ -95,7 +105,7 @@ class EventRuntime {
         std::vector<Command> commands{};
         bool previewVehicleOnly = true;
         bool hasOr = false, done = false, pending = false;
-        double due = 0, eligible = 0;
+        double due = 0, eligible = 0, delay = 0;
     };
     struct Encounter {
         Contact kind;
@@ -109,6 +119,9 @@ class EventRuntime {
     std::vector<Rule> rules;
     std::vector<size_t> ruleIndex;
     std::vector<double> firstTrigger;
+    std::map<int, size_t> startupWrites;
+    std::vector<bool> startupTimers;
+    size_t batchSize = 0;
     double elapsed = 0;
     bool hasBoundary = false;
     const Record *area(int id) const;

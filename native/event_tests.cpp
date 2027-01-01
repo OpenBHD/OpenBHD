@@ -5,6 +5,144 @@
 #include <iostream>
 
 using namespace bhd;
+static void startupClock() {
+    const Record mark{0, 35, 0, 1, 1, -1, -1, 0};
+    for (auto [count, width] : {std::pair{53, 15}, {60, 16}, {181, 47}}) {
+        Mission m;
+        m.batchedStartup = true;
+        m.events.resize(count);
+        for (auto &e : m.events) {
+            e.actions.push_back(mark);
+            e.delay = 64 * 65536;
+        }
+        EventRuntime runtime(m);
+        Player p(m.start);
+        runtime.step(79. / 62, p);
+        assert(!runtime.fired && runtime.latched(0));
+        for (int i = 1; i <= 4; ++i) {
+            runtime.step((i == 1 ? 1 : 16) / 62., p);
+            for (int j = 0; j < count; ++j)
+                assert(runtime.triggered[j] == (j < i * width));
+        }
+        m.batchedStartup = false;
+        EventRuntime legacy(m);
+        legacy.step(1., p);
+        assert(legacy.fired == size_t(count));
+    }
+    for (int spacing : {11, 16}) {
+        Mission m;
+        m.batchedStartup = true;
+        m.events.resize(1);
+        for (int i = 1; i <= 60; ++i) {
+            int source = int(m.events.size());
+            m.events.push_back({{}, {{0, 5, 1, i, 2, -1, -1, 0}}, 0, 0, i * spacing * 65536});
+            m.events.push_back({{{0, 3, 0, source, -1, -1, -1, 0}}, {mark}});
+            m.events.push_back({{{0, 4, 1, i, 2, -1, -1, 0}}, {mark}});
+        }
+        for (int hz : {32, 62, 64, 125}) {
+            EventRuntime runtime(m);
+            Player p(m.start);
+            double elapsed = 0;
+            auto snapshot = [&](int tick, int pairs) {
+                double at = tick / 62.;
+                while (elapsed < at) {
+                    double dt = std::min(at - elapsed, 1. / hz);
+                    runtime.step(dt, p);
+                    elapsed += dt;
+                }
+                for (int i = 1; i <= 60; ++i) {
+                    assert(runtime.latched(i * 3 - 2));
+                    assert(runtime.triggered[i * 3 - 1] == (i <= pairs));
+                    assert(runtime.triggered[i * 3] == (i <= pairs));
+                }
+            };
+            if (spacing == 16) {
+                snapshot(191, 8);
+                snapshot(388, 20);
+                snapshot(648, 36);
+                snapshot(1327, 60);
+            } else {
+                snapshot(221, 15);
+                snapshot(471, 34);
+                snapshot(1246, 60);
+            }
+        }
+    }
+}
+
+static void manualPickup() {
+    Mission m;
+    m.objects = {{2181, 925, 0, 0, 0, 0, "", 18}, {2181, 926, 5, 0, 0, 0, "", 19}};
+    m.actorStart = 2;
+    const Record mark{0, 35, 0, 1, 1, -1, -1, 0};
+    for (int group : {18, 19, 20})
+        for (int negate : {0, 1})
+            m.events.push_back({{{negate, 2, 11, 10000, group, -1, -1, 0}}, {mark}});
+    m.events.push_back({{{0, 2, 11, 10000, 18, -1, -1, 0},
+                         {0, 4, 1, 77, 1, -1, -1, 0}}, {mark}});
+    Player p(m.start), peer(m.start);
+    EventRuntime e(m);
+    EventRuntime::Movement movement{m.objects, {}};
+    e.members = {&p, &peer};
+    p.x = 1;
+    peer.x = .75;
+    peer.carrier = 7;
+    e.step(0, p, &movement);
+    assert(e.unsupported == 2 && e.triggered[1] && e.triggered[3] && !e.triggered[5]);
+    peer.carrier = 0;
+    peer.alive = false;
+    e.step(.1, p, &movement);
+    peer.alive = true;
+    peer.z = 3;
+    e.step(.1, p, &movement);
+    assert(e.life.active(925) && !e.triggered[0]);
+    peer.z = 0;
+    e.step(.1, p, &movement);
+    assert(!e.life.active(925) && e.triggered[0] && !e.triggered[6]);
+    peer.x = p.x = 5;
+    e.variables[77] = 1;
+    e.step(.1, p, &movement);
+    assert(e.triggered[6] && e.life.active(926) && !e.triggered[2]);
+    m.objects[1].group = 18;
+    assert(!EventRuntime(m).implemented[1]);
+    m.objects[1].group = 19;
+    m.objects[0].type = 2042;
+    assert(!EventRuntime(m).implemented[1]);
+}
+
+static void startupProbe() {
+    Mission m;
+    const int second = 4194304;
+    const Record mark{0, 35, 0, 1, 1, -1, -1, 0};
+    const Record changed{0, 4, 1, 88, 1, -1, -1, 0};
+    const Record initial{0, 4, 1, 88, 0, -1, -1, 0};
+    const Record after{0, 3, 0, 4, -1, -1, -1, 0};
+    m.events = {{{changed}, {mark}, 2}, {{changed}, {mark}},
+                {{initial}, {mark}, 2}, {{initial}, {mark}},
+                {{}, {{0, 5, 1, 88, 1, -1, -1, 0}}, 0, 0, 10 * second},
+                {{after}, {mark}, 2}, {{after}, {mark}},
+                {{initial}, {mark}, 2, 0, 12 * second},
+                {{initial}, {mark}, 2, second},
+                {{{0, 3, 0, 99, -1, -1, -1, 0}}, {mark}, 2}};
+    Player p(m.start);
+    EventRuntime e(m);
+    assert(e.unsupported == 2 && !e.implemented[8] && !e.implemented[9]);
+    e.step(0, p);
+    assert(!e.latched(0) && !e.latched(1) && e.triggered[2] && e.triggered[3]);
+    assert(!e.latched(5) && !e.latched(6) && e.latched(7) && !e.triggered[7]);
+    e.step(10, p);
+    e.step(2, p);
+    assert(!e.latched(0) && e.triggered[1] && e.triggered[4]);
+    assert(!e.latched(5) && e.triggered[6] && e.triggered[7]);
+    EventRuntime large(m);
+    large.step(12, p);
+    large.step(0, p); // Revisit ordinary listeners earlier in file order.
+    assert(large.triggered == e.triggered);
+    m.profile = SimulationProfile::Squad;
+    EventRuntime previous(m);
+    assert(!previous.implemented[0] && !previous.implemented[2]);
+}
+
 static void flagProbe() {
     // Same operands as the disposable BH00 probe. The OR connector
     // belongs to the left operand and bit 0 negates its predicate.
@@ -32,6 +170,40 @@ static void flagProbe() {
     assert(e.triggered[5] && e.triggered[7]);
     e.step(27, p);
     assert(e.triggered[4] && e.triggered[6] && e.dialogueRequests.empty());
+}
+
+static void harborOutcome(const Mission &m) {
+    // Isolate the extraction and failure rules with controlled prerequisites.
+    auto area = std::find_if(m.areas.begin(), m.areas.end(), [](const Record &a) {
+        return a[0] == 10;
+    });
+    assert(area != m.areas.end());
+    for (int missing : {0, 1, 2, 3}) {
+        Player p(m.start);
+        EventRuntime e(m);
+        assert(!e.unsupported);
+        e.step(0, p);
+        if (missing != 1)
+            e.triggered[10] = true;
+        if (missing != 2) {
+            p.x = (double((*area)[1]) + (*area)[2]) / 131072;
+            p.y = (double((*area)[3]) + (*area)[4]) / 131072;
+            p.z = (double((*area)[5]) + (*area)[6]) / 131072;
+        }
+        if (missing == 3)
+            assert(e.life.apply({0, 2, 0, 17, -1, -1, -1, 0}));
+        e.step(0, p);
+        assert(e.triggered[15] == !missing && e.completed[5] == !missing);
+        assert(e.result == (missing ? EventRuntime::Result::Running : EventRuntime::Result::BlueWin));
+    }
+    Player p(m.start);
+    EventRuntime lost(m);
+    lost.step(0, p);
+    lost.variables[1] = 1;
+    lost.step(1.99, p);
+    assert(lost.latched(19) && lost.result == EventRuntime::Result::Running);
+    lost.step(.01, p);
+    assert(lost.triggered[19] && lost.result == EventRuntime::Result::RedWin);
 }
 
 static void radioAidid(const Mission &m) {
@@ -99,7 +271,7 @@ static void radioAidid(const Mission &m) {
 
 static void reliefConvoy(const Mission &m) {
     EventRuntime e(m);
-    assert(e.unsupported == 1 && e.implemented[19] && !e.implemented[57]);
+    assert(!e.unsupported && e.implemented[19] && e.implemented[57] && !e.triggered[57]);
     assert(e.implemented[1] && e.implemented[12] && e.implemented[37] && e.implemented[171]);
     Player p(m.start);
     EventRuntime::Movement movement{
@@ -160,7 +332,8 @@ static void reliefConvoy(const Mission &m) {
     marker->waypoint = 1;
     blocked(bad);
     bad = m;
-    bad.events[57].triggers[0][0] = 1;
+    bad.areas.push_back({36, 0, 1, 0, 1});
+    bad.areas.push_back(bad.areas.back());
     blocked(bad);
     bad = m;
     bad.events[19].actions.push_back({0, 14, 0, 5, -1, -1, -1, 0});
@@ -268,6 +441,7 @@ static void vacantRecipients() {
     for (const auto &a : std::vector<Record>{
              {0, 3, 28, 1, 5, -1, -1, 0}, {0, 3, 28, 1, 1, -1, -1, 0},
              {0, 3, 41, 1, 100, -1, -1, 0}, {0, 3, 42, 1, 10, 10, -1, 0},
+             {0, 11, 0, 17, 30, -1, -1, 0},
              redirect, {0, 19, 0, 4207, 22, 0, -1, 0}, {0, 19, 0, 4207, 127, -1, -1, 0},
              {0, 19, 0, 4207, 126, -1, -1, 0}, {0, 1, 0, 58, 22, 0, -1, 0},
              {0, 1, 0, 58, 22, -1, -1, 0}, {0, 2, 0, 58, -1, -1, -1, 0},
@@ -300,6 +474,10 @@ static void vacantRecipients() {
         bad.step(.05, p);
         assert(!bad.fired && bad.unsupported == 2 && bad.variables.empty());
     };
+    reject({0, 11, 0, 17, -1, -1, -1, 0});
+    reject({0, 11, 0, 17, 256, -1, -1, 0});
+    reject({0, 11, 0, 1, 30, -1, -1, 0});
+    reject({0, 11, 0, 17, 30, 0, -1, 0});
     reject({0, 3, 28, 1, 99, -1, -1, 0});
     m.objects[0].group = 1;
     reject({0, 3, 28, 1, 1, -1, -1, 0});
@@ -532,6 +710,18 @@ static void contacts() {
 static void mixedCampaignOrders(const Mission &m) {
     Player player(m.start);
     if (m.code == "BH01") {
+        EventRuntime civilians(m);
+        assert(civilians.implemented[109]);
+        civilians.contact(EventRuntime::Contact::Hit, 10000, 2434);
+        civilians.step(.1, player);
+        assert(civilians.triggered[109]);
+        assert(civilians.life.find(2434)->coward && civilians.life.find(2430)->coward);
+        assert(civilians.life.find(2434)->alert == Lifecycle::Alert::Red);
+        assert(std::count(civilians.dialogueRequests.begin(), civilians.dialogueRequests.end(), 18));
+        assert(!civilians.life.apply({0, 3, 21, 21, 2, -1, -1, 0}));
+        assert(!civilians.life.apply({0, 3, 21, 6, 1, -1, -1, 0}));
+        assert(civilians.life.apply({0, 3, 21, 21, 0, -1, -1, 0}));
+        assert(!civilians.life.find(2434)->coward);
         // A casualty before truck 9 reaches the checkpoint fails goal two.
         for (bool arrived : {false, true}) {
             EventRuntime events(m);
@@ -666,6 +856,32 @@ static void satchelZones() {
     assert(EventRuntime(m).unsupported == 2);
 }
 
+static void emptyGroups() {
+    Mission m;
+    const Record mark{0, 35, 0, 1, 1, -1, -1, 0};
+    const Record takeoff{0, 3, 28, 16, 5, -1, -1, 0};
+    m.events.push_back({{}, {mark}});
+    for (int group : {16, 23, 24, 26, 58})
+        for (int condition : {4, 5})
+            for (int negate : {0, 1})
+                m.events.push_back({{{negate, 1, condition, group, -1, -1, -1, 0}}, {mark}});
+    m.events.push_back({{}, {takeoff, {0, 5, 1, 77, 1, -1, -1, 0}}});
+    m.events.push_back({{{0, 3, 0, 21, -1, -1, -1, 0}, {0, 4, 1, 77, 1, -1, -1, 0}}, {mark}});
+    m.events.push_back({{{0, 1, 5, 16, -1, -1, -1, 0}}, {takeoff}, 2});
+    Player p(m.start);
+    EventRuntime e(m);
+    e.step(0, p);
+    assert(!e.unsupported && e.fired == 13 && e.triggered[0]);
+    for (int i = 1; i <= 20; ++i)
+        assert(e.triggered[i] == (i % 4 == 1 || i % 4 == 0));
+    assert(e.triggered[21] && e.triggered[22] && !e.latched(23));
+    assert(!e.groups.count(16) && !e.life.known(16));
+    for (int id : {0, 128, 10000}) {
+        m.events = {{{{1, 1, 5, id, -1, -1, -1, 0}}, {mark}}};
+        assert(EventRuntime(m).unsupported == 1);
+    }
+}
+
 static void campClearance() {
     Mission m;
     m.objects = {{1239, 22, 0, 0, 0, 0, "G_Jeep", 9}, {1696, 23, 0, 0, 0, 0, "", 10}};
@@ -688,6 +904,7 @@ static void campClearance() {
         m.events[0].triggers = tests;
         assert(!EventRuntime(m).implemented[0]);
     };
+    m.profile = SimulationProfile::Squad;
     blocked({vacant});
     blocked({vacant, vacant});
     auto negative = vacant;
@@ -696,14 +913,207 @@ static void campClearance() {
     auto either = truck;
     either[0] = 2;
     blocked({either, vacant});
+    m.profile = SimulationProfile::Current;
     m.objects.push_back(m.objects[1]);
     blocked({truck, squad, vacant});
 }
 
+static void alleyOrders() {
+    Mission m;
+    m.actorStart = 2;
+    m.objects = {{6005, 50, 0, 0, 0, 0, "", 0, 2, 1},
+                 {6005, 51, 0, 0, 0, 0, "", 0, 2, 3},
+                 {1696, 52, 0, 0, 0, 0, "", 51}};
+    const Record mark{0, 35, 0, 1, 1, -1, -1, 0};
+    m.events = {{{}, {{0, 1, 0, 51, 52, 0, -1, 0}}},
+                {{{0, 3, 0, 0, -1, -1, -1, 0}}, {mark}}};
+    for (Record t : {Record{0, 1, 11, 1, 61, -1, -1, 0}, Record{0, 1, 7, 51, 2, 2, -1, 0}}) {
+        m.events.push_back({{t}, {mark}});
+        t[0] = 1;
+        m.events.push_back({{t}, {mark}});
+    }
+    EventRuntime e(m);
+    e.step(1, Player(m.start));
+    assert(!e.unsupported && e.fired == 4 && e.triggered[0] && e.triggered[1]);
+    assert(!e.triggered[2] && e.triggered[3] && !e.triggered[4] && e.triggered[5]);
+    auto bad = m;
+    bad.objects[1].waypoint = 4;
+    bad.objects.push_back({1696, 53, 0, 0, 0, 0, "", 61});
+    bad.events[0].actions[0][4] = 2;
+    assert(EventRuntime(bad).unsupported == 6);
+    bad = m;
+    bad.objects.push_back({6005, 54, 0, 0, 0, 0, "", 0, 2, 3});
+    assert(EventRuntime(bad).unsupported == 2);
+    m.profile = SimulationProfile::Squad;
+    assert(EventRuntime(m).unsupported == 6);
+}
+
+static void absentTriggers() {
+    Mission m;
+    const Record mark{0, 35, 0, 1, 1, -1, -1, 0};
+    m.objects = {{6005, 50, 10, 10, 0, 0, "", 0, 33, 1}};
+    m.events.push_back({{}, {mark}});
+    for (Record test : {Record{0, 2, 7, 3500, 31, 5, -1, 0}, Record{0, 2, 7, 3500, 33, 1, -1, 0},
+                        Record{0, 2, 2, 5139, 1, -1, -1, 0}, Record{0, 1, 10, 1, 70, -1, -1, 0}}) {
+        m.events.push_back({{test}, {mark}});
+        test[0] = 1;
+        m.events.push_back({{test}, {mark}});
+        test[0] = 2;
+        m.events.push_back({{test, {0, 3, 0, 0, -1, -1, -1, 0}}, {mark}});
+    }
+    EventRuntime e(m);
+    e.step(1, Player(m.start));
+    assert(!e.unsupported && e.fired == 9);
+    for (size_t i = 1; i < 13; i += 3)
+        assert(!e.triggered[i] && e.triggered[i + 1] && e.triggered[i + 2]);
+    auto bad = m;
+    bad.objects.front().id = 3500;
+    bad.areas = {{70, 0, 1, 0, 1}, {70, 0, 1, 0, 1}};
+    bad.objects.push_back({1696, 5139, 0, 0, 0, 0, ""});
+    bad.objects.push_back({1696, 5139, 0, 0, 0, 0, ""});
+    assert(EventRuntime(bad).unsupported == 12);
+    m.profile = SimulationProfile::Squad;
+    assert(EventRuntime(m).unsupported == 12);
+}
+
+static void eventGuards() {
+    const Record mark{0, 5, 1, 11, 1, -1, -1, 0};
+    const Record left{1, 3, 0, 0, -1, -1, -1, 0}, right{1, 3, 0, 1, -1, -1, -1, 0};
+    Mission m;
+    m.events = {{{right}, {mark}}, {{left}, {mark}}};
+    Player player(m.start);
+    EventRuntime pair(m);
+    pair.step(0, player);
+    assert(!pair.unsupported && pair.triggered[0] && !pair.triggered[1]);
+
+    auto blocked = [](Mission test) {
+        EventRuntime runtime(test);
+        assert(runtime.unsupported == test.events.size());
+    };
+    auto prior = m;
+    prior.profile = SimulationProfile::Squad;
+    blocked(prior);
+    auto repeat = m;
+    repeat.events[1].flags = repeat.events[1].interval = 1;
+    blocked(repeat);
+    auto positive = m;
+    positive.events[1].triggers.front()[0] = 0;
+    blocked(positive);
+    positive.events[0].triggers.front()[0] = 0;
+    blocked(positive);
+    auto broken = m;
+    broken.events[1].actions.front()[1] = 999;
+    blocked(broken);
+    // A separate positive cycle invalidates both guards and their downstream watcher.
+    m.events[1].triggers.push_back({0, 3, 0, 2, -1, -1, -1, 0});
+    m.events.push_back({{{0, 3, 0, 2, -1, -1, -1, 0}}, {mark}});
+    m.events.push_back({{left}, {mark}});
+    blocked(m);
+}
+
+static void rescueExtraction(const Mission &source) {
+    for (int missing : {0, 18, 54, 86, 105, 117, 118, 99, 9}) {
+        EventRuntime e(source);
+        assert(!e.unsupported && e.implemented[119]);
+        Player p(source.start);
+        e.step(0, p);
+        for (int id : {18, 54, 86, 105, 117, 118})
+            e.triggered[id] = id != missing;
+        e.variables[99] = missing == 99 ? 3 : 4;
+        e.variables[9] = missing == 9;
+        e.step(2.99, p);
+        assert(e.result == EventRuntime::Result::Running && e.latched(119) == !missing);
+        e.step(.01, p);
+        assert(e.triggered[119] == !missing);
+        assert(e.result == (missing ? EventRuntime::Result::Running : EventRuntime::Result::BlueWin));
+    }
+
+    // A late reassignment, invalid area or ambiguous dialogue must block victory.
+    for (auto extra : {"set(v2,125)", "set(v69,1)", "ammoarea(ammo_AI_Mortar,9999)",
+                       "ssnwave(v99, \"test.wav\", 200)"}) {
+        Mission m = source;
+        m.script += std::string("\nif never() then\n") + extra + "\nendif\n";
+        assert(!EventRuntime(m).implemented[119]);
+    }
+    for (int change = 0; change < 3; ++change) {
+        Mission m = source;
+        if (change == 0)
+            m.events[1].delay = 1;
+        else if (change == 1)
+            m.events[1].actions.push_back({0, 5, 1, 2, 125, -1, -1, 0});
+        else
+            m.events[89].triggers.pop_back();
+        assert(!EventRuntime(m).implemented[119]);
+    }
+}
+
+static void rescueLosses(const Mission &source) {
+    // Isolate the five loss rules with a controlled roster and stage markers.
+    // No other actions, WAC effects or extraction results are supplied.
+    for (int stage = 0; stage <= 4; ++stage) {
+        Mission m;
+        m.code = source.code;
+        m.events.resize(135);
+        for (int i = 130; i <= 134; ++i)
+            m.events[i] = source.events.at(i);
+        int count = m.events[130 + stage].triggers.front()[4];
+        for (int i = 0; i < count; ++i)
+            m.objects.push_back({1745, 100 + i, 0, 0, 0, 0, "", 1});
+        int index = 0;
+        for (int id : {18, 54, 86, 105, 119}) {
+            auto &marker = m.events[id];
+            marker.actions.push_back({0, 5, 1, 12, 1, -1, -1, 0});
+            if (index++ >= stage)
+                marker.triggers.push_back({0, 4, 1, 15, 1, -1, -1, 0});
+        }
+        EventRuntime e(m);
+        Player p(m.start);
+        for (int i = 0; i < count; ++i)
+            assert(e.life.kill(100 + i));
+        e.step(1.99, p);
+        assert(e.result == EventRuntime::Result::Running && e.latched(130 + stage));
+        e.step(.01, p);
+        assert(e.result == EventRuntime::Result::RedWin);
+        for (int i = 0; i <= 4; ++i)
+            assert(e.triggered[130 + i] == (i == stage));
+    }
+}
+
+static void compilerDiagnostics() {
+    using D = EventRuntime::Diagnostic;
+    Mission m;
+    Record show{0, 35, 0, 1, 1, -1, -1, 0};
+    Record win{0, 8, 0, -1, -1, -1, -1, 0};
+    Record unknown{0, 99, 0, 1, -1, -1, -1, 0};
+    Record after{0, 3, 0, 1, -1, -1, -1, 0};
+    m.events = {{{}, {show}}, {{}, {show, unknown}}, {{after}, {show}},
+                {{}, {win}}, {{unknown}, {show}}, {{}, {show}, 1}, {}};
+    std::vector<D> report;
+    EventRuntime baseline(m), traced(m, &report);
+    assert(baseline.implemented == traced.implemented && baseline.unsupported == 5);
+    assert(traced.unsupported == baseline.unsupported && report.size() == m.events.size());
+    assert(report[0].kind == D::Accepted && report[6].kind == D::Accepted);
+    assert(report[1].kind == D::Action && report[1].index == 1);
+    assert(report[2].kind == D::Dependency && report[3].kind == D::Outcome);
+    assert(report[4].kind == D::Trigger && report[4].index == 0);
+    assert(report[5].kind == D::Schedule);
+    m.events.clear();
+    EventRuntime empty(m, &report);
+    assert(report.empty());
+}
+
 int main(int argc, char **argv) {
+    eventGuards();
+    alleyOrders();
+    absentTriggers();
+    emptyGroups();
+    compilerDiagnostics();
     campClearance();
     repeatFlags();
     mixedTriggers();
+    manualPickup();
+    startupClock();
+    startupProbe();
     flagProbe();
     satchelZones();
     contacts();
@@ -762,7 +1172,19 @@ int main(int argc, char **argv) {
             EventRuntime runtime(mission);
             Player player(mission.start);
             runtime.step(0, player);
+            if (code == "BH13") {
+                EventRuntime startup(mission);
+                startup.step(0, player);
+                // The route history becomes available after startup. Late
+                // arrivals cannot reactivate the three initial group checks.
+                EventRuntime::Movement arrived{mission.objects, [](size_t, int, int) { return true; }};
+                startup.step(1, player, &arrived);
+                for (int id : {80, 87, 88})
+                    assert(startup.implemented[id] && !startup.latched(id));
+            }
             if (code == "BH17") {
+                rescueLosses(mission);
+                rescueExtraction(mission);
                 assert(runtime.triggered[0] && runtime.latched(72) && !runtime.triggered[72]);
                 runtime.step(.99, player);
                 assert(!runtime.triggered[72]);
@@ -820,6 +1242,8 @@ int main(int argc, char **argv) {
                 if (code == "BH20")
                     assert(events.triggered[29] && !events.life.blind(77));
             }
+            if (code == "TS01")
+                harborOutcome(mission);
             if (code == "BH08")
                 radioAidid(mission);
             if (code == "BH18")
@@ -846,6 +1270,33 @@ int main(int argc, char **argv) {
                 assert(runtime.unsupported && runtime.result == EventRuntime::Result::Running);
             }
             if (code == "TS06") {
+                EventRuntime orders(mission);
+                assert(!orders.unsupported && orders.implemented.at(128) && orders.implemented.at(132));
+                Player visitor(mission.start);
+                for (const auto &a : mission.areas)
+                    if (a[0] == 3) {
+                        visitor.x = (double(a[1]) + a[2]) / 131072;
+                        visitor.y = (double(a[3]) + a[4]) / 131072;
+                        visitor.z = (double(a[5]) + a[6]) / 131072;
+                    }
+                EventRuntime::Movement movement{mission.objects, [](size_t, int, int) { return false; }};
+                orders.step(.1, visitor, &movement);
+                assert(orders.latched(52) && !orders.triggered.at(52));
+                assert(!orders.life.find(759)->exclusive);
+                bool redirected = false;
+                movement.issue = [&](const auto &batch) {
+                    for (const auto &cmd : batch)
+                        if (mission.objects.at(cmd.index).group == 18 && cmd.route == 16)
+                            redirected = true;
+                    return true;
+                };
+                orders.step(.1, visitor, &movement);
+                assert(redirected);
+                assert(orders.triggered.at(52));
+                for (int id : {759, 760, 761, 765, 766, 767}) {
+                    auto unit = orders.life.find(id);
+                    assert(unit && unit->exclusive && unit->directOrder && unit->target == 1);
+                }
                 // Area 32 starts three dependent WAC timing markers.
                 for (auto &a : mission.areas)
                     if (a[0] == 32) {
@@ -859,8 +1310,50 @@ int main(int argc, char **argv) {
                 runtime.step(10, player);
                 assert(runtime.triggered[18]);
             }
+            if (code == "TS03")
+                for (int id : {31, 32, 33})
+                    assert(runtime.triggered[id]);
+            if (code == "TS03" || code == "BH03") {
+                EventRuntime pickup(mission);
+                auto item = std::find_if(mission.objects.begin(), mission.objects.end(),
+                                         [](auto &o) { return o.type == 2181 && o.group == 18; });
+                assert(item != mission.objects.end());
+                Player visitor(*item);
+                if (code == "BH03") {
+                    // Isolate the pickup after both river checkpoints.
+                    pickup.triggered[40] = pickup.triggered[15] = true;
+                }
+                EventRuntime::Movement move{mission.objects, {}};
+                pickup.step(0, visitor, &move);
+                assert(!pickup.life.active(item->id));
+                if (code == "TS03")
+                    assert(pickup.triggered[10] && pickup.completed[2]);
+                else
+                    assert(pickup.triggered[41] && pickup.completed[2] && pickup.variables[23] == 1);
+            }
             if (code == "TS04") {
+                assert(!runtime.unsupported);
+                EventRuntime engagement(mission);
+                EventRuntime::Movement flight{mission.objects, [&](size_t i, int route, int wp) {
+                    return mission.objects.at(i).id == 1449 && route == 2 && wp == 1;
+                }};
+                flight.issue = [](const auto &) { return true; };
+                engagement.step(0, player, &flight);
+                assert(engagement.triggered[0] && !engagement.triggered[43]);
+                for (int id : {1856, 2273, 2274}) {
+                    auto *unit = engagement.life.find(id);
+                    assert(unit && unit->firing && unit->target == 1449);
+                }
+                assert(engagement.life.damageStructure(1449, 100));
+                engagement.step(0, player, &flight);
+                engagement.step(3.99, player, &flight);
+                assert(!engagement.completed[1]);
+                engagement.step(.01, player, &flight);
+                assert(engagement.triggered[43] && engagement.completed[1]);
+                for (int id : {1449, 1856, 2273, 2274, 1559, 1560})
+                    assert(!engagement.life.active(id));
                 assert(runtime.implemented[32]);
+                assert(runtime.implemented[6] && !runtime.latched(6));
                 runtime.step(1.99, player);
                 assert(!runtime.triggered[32]);
                 runtime.step(.01, player);

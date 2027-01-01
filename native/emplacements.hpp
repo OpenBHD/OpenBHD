@@ -8,10 +8,11 @@ class Emplacements {
         Vertex stand{}, bullet{};
         std::vector<Triangle> mesh;
     };
-    Mount jeep, helicopter, humvee;
+    Mount jeep, helicopter, humvee, pickup;
 
     const Mount *find(const Instance &v) const {
         const Mount *m = armedHumvee(v.type) ? &humvee
+                         : v.type == 1255    ? &pickup
                          : v.type == 6207    ? &jeep
                          : v.type == 6284    ? &helicopter
                                              : nullptr;
@@ -49,10 +50,13 @@ class Emplacements {
     void load(const std::filesystem::path &root, const World &world) {
         humvee = {};
         jeep = {};
+        pickup = {};
         helicopter = {};
         for (const auto &v : world.objects) {
             if (armedHumvee(v.type) && humvee.mesh.empty())
                 prepare(humvee, root, "fhum50.3di", "ewep01", "h50cal.3di");
+            if (v.type == 1255 && pickup.mesh.empty())
+                prepare(pickup, root, "etek1p.3di", "ewep01", "e50etek.3di");
             if (v.type == 6207 && jeep.mesh.empty())
                 prepare(jeep, root, "vbl01.3di", "vbltur", "vbltur.3di");
             if (v.type == 6284 && helicopter.mesh.empty())
@@ -86,12 +90,21 @@ class Emplacements {
         auto d = v.local(marker - v.point(humvee.socket.position));
         return std::abs(d.x) < .25 && std::abs(d.z) < 1. && d.y > .5 && d.y < 1.2;
     }
-    int nearest(const World &world, Vertex position) const {
+    int nearest(const World &world, Vertex position, size_t destination = SIZE_MAX) const {
         double best = INFINITY;
         int result = -1;
         for (size_t i = 0; i < world.objects.size(); ++i) {
             const auto &v = world.objects[i];
             if (!v.visible || armedHumvee(v.type) || !find(v))
+                continue;
+            if (destination != SIZE_MAX) {
+                if (size_t(v.object) != destination || v.type != 1255)
+                    continue;
+                // Arrival is beside the front wheel, not on the gun platform.
+                auto delta = v.local(position - v.position);
+                return std::hypot(delta.x, delta.z) < 4 && std::abs(delta.y) <= 1.4 ? int(i) : -1;
+            }
+            if (v.type == 1255)
                 continue;
             auto d = v.local(position - feet(v));
             // TS06: the four gunner markers lie within 0.45 m horizontally.

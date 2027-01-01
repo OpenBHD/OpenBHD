@@ -1,4 +1,5 @@
 #include "scene.hpp"
+#include "ladder.hpp"
 #include "gameplay.hpp"
 #include "banked_view.hpp"
 #include "briefing.hpp"
@@ -50,6 +51,14 @@ struct Scene::Data {
     WacRuntime wac;
     EventDialogue dialogue;
     World world;
+    struct Door {
+        size_t instance, joint;
+        double open = 0;
+    };
+    std::vector<Door> doors;
+    void openDoors(const Player &, double);
+    std::vector<RoofLadder> ladders;
+    bool useLadder(Player &, double dt, double forward, double turn);
     People people;
 
     FastRope cable;
@@ -65,20 +74,40 @@ struct Scene::Data {
         size_t seat;
         Vertex start, finish;
         double phase = 0;
+        bool exiting = false;
         Vertex step(const Instance &hull, double dt) {
             phase = std::min(1., phase + dt);
+            if (hull.type == 6252) {
+                // Walk from the level pier onto the raised stern.
+                if (!exiting && start.y > 1.8) {
+                    auto at = start + (finish - start) * phase;
+                    at.y += .18 * std::sin(phase * 3.141592653589793);
+                    return hull.point(at);
+                }
+                // Eboat2 has a two-metre rail above the water. Climb on
+                // the outside, cross the rail, then drop onto the aft deck.
+                double t = exiting ? 1. - phase : phase;
+                auto at = start + (finish - start) * std::clamp((t - .45) / .35, 0., 1.);
+                at.y = start.y + (2.18 - start.y) * std::min(1., t / .45)
+                       + (finish.y - 2.18) * std::max(0., (t - .8) / .2);
+                return hull.point(at);
+            }
             // Pull up over the tube before stepping down onto the deck.
-            double u = std::clamp((phase - .25) / .75, 0., 1.);
+            double progress = exiting ? 1. - phase : phase;
+            double u = std::clamp((progress - .25) / .75, 0., 1.);
             auto at = start + (finish - start) * (u * u * (3. - 2. * u));
-            double up = std::min(1., phase / .48), down = std::max(0., (phase - .65) / .35);
+            double up = std::min(1., progress / .48), down = std::max(0., (progress - .65) / .35);
             at.y = start.y + (1.04 - start.y) * up + (finish.y - 1.04) * down;
             return hull.point(at);
         }
     };
     std::map<size_t, Boarding> passengerBoat;
     Boarding climb{};
+    LadderGrip grip{};
     bool climbing = false;
     std::set<size_t> swimmers;
+    bool harborCrossing = false, rhibLanding = false;
+    bool bridgeSteps = false;
 
     struct Line {
         size_t instance;
@@ -127,7 +156,10 @@ struct Scene::Data {
     Lamps lamps;
 
     RouteRuntime routes;
+    std::vector<Socket> truckSeats;
+    Vertex truckEntry{};
     Carriage ride, returnSeat;
+    bool pickupCabin = false;
     bool boardingCabin = false;
     bool walkingDeck = false;
     // Placed RHIBs have a bare pedestal. Use the retail weapon socket
@@ -187,6 +219,7 @@ struct Scene::Data {
         int carrier = -1, roll = 0;
         bool walkingDeck = false, boardingCabin = false, climbing = false;
         Boarding climb{};
+        LadderGrip grip{};
         Jump jump{};
         Immersion immersion;
         double velocity = 0, kick = 0, gait = 0, stride = 0, fired = -10;
@@ -212,7 +245,9 @@ struct Scene::Data {
 
     Data(const std::filesystem::path &root, const Mission &m, const Terrain &terrain);
 
-    bool board(Vertex feet, Vertex direction, Boarding &path,
+    bool launchSwimmer(Boarding &path, const Terrain &t, int rider = -1) const;
+    bool clearRail(Boarding path, const Terrain &t, int rider = -1) const;
+    bool board(const Terrain &t, Vertex feet, Vertex direction, Boarding &path,
                const Object *marker = nullptr) const;
     static double deck(double z);
     void clearLanding(size_t i, const Terrain &t);
@@ -225,13 +260,14 @@ struct Scene::Data {
     void vehicles(Player &p, const Terrain &t, double dt);
 
     void indexWorld();
+    bool stairStep(Player &p, Vertex direction, double distance, double head, int obstacle) const;
     double trace(Vertex origin, Vertex ray, double limit, int *index = nullptr, int exclude = -1,
                  Vertex *normal = nullptr, bool sceneryOnly = false) const;
     double cast(const Terrain &t, Vertex o, Vertex ray, double limit, int source, int &index,
                 Vertex *normal = nullptr) const;
 
     bool strike(int index, Vertex point, Vertex normal, int points, int team,
-                bool explosive = false);
+                bool explosive = false, int weaponSource = 0);
     void burst(Player &p, const Terrain &t, Vertex center, int source, int hit, Vertex point,
                Vertex ray, bool satchel = false);
     void artillery(Player &p, const Terrain &t, const WacRuntime::Strike &order);
@@ -272,5 +308,6 @@ const std::vector<Object> &Scene::positions() const { return data->routes.object
 #include "scene/collision.inl"
 #include "scene/combat.inl"
 #include "scene/equipment.inl"
+#include "scene/ladder.inl"
 #include "scene/simulation.inl"
 #include "scene/render.inl"

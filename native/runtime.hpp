@@ -12,6 +12,8 @@ using Record = std::array<int32_t, 8>;
 // Both editor items use fhum50.3di and its roof-mounted .50.
 inline bool armedHumvee(int type) { return type == 1276 || type == 1241; }
 
+inline bool dispatchJeep(int type) { return type == 1239 || type == 1274 || type == 1276; }
+
 struct Object {
     int type = 0, id = 0;
     double x = 0, y = 0, z = 0, heading = 0;
@@ -25,8 +27,13 @@ struct Object {
     bool alive = true;
     int nextMarker = -1; // validated MED list successor, including the return leg
     std::string effectName{}; // MED target effect on type 6088
+    int8_t vehiclePoint = -1; // table position for an unnumbered vehicle path
     bool repeatedTail = false; // second marker with the same final number in a verified foot path
 };
+
+inline bool squadRunner(const Object &o) {
+    return o.team == 1 && (o.type == 6200 || o.type == 6217 || o.type == 6218);
+}
 
 struct Event {
     std::vector<Record> triggers, actions;
@@ -35,12 +42,14 @@ struct Event {
 
 // V1 journals predate versioned simulation rules. Keep named profiles for
 // deterministic replay of already distributed builds.
-enum class SimulationProfile { Current, Patrol, Campaign, Slots, Departure, Road, Acquisition, Launcher, Recipients, Approach };
+enum class SimulationProfile { Current, Patrol, Campaign, Slots, Departure, Road, Acquisition, Launcher, Recipients, Approach, Groups, Squad };
 
 struct Mission {
     std::string code, title, terrain;
     Object start;
     std::vector<Object> objects;
+    // Ordered object indices from the active BMS player lists.
+    std::vector<std::vector<size_t>> playerPaths{};
     std::vector<Event> events;
     std::string script;
     std::string primary;
@@ -57,8 +66,37 @@ struct Mission {
     int saveLimit = 0;
     bool satchels = false;
     SimulationProfile profile = SimulationProfile::Current;
+    std::array<bool, 125> emptyOneWay{};
+    bool legacyPatrolBoats = false;
+    bool patrolBoatRules() const {
+        return profile == SimulationProfile::Current && !legacyPatrolBoats;
+    }
+    bool legacyVehiclePaths = false;
+    bool batchedStartup = false;
+    // BMS v17 advances startup countdowns in four batches. Include blank
+    // records when finding a row's slot. See probe_clock.py.
+    size_t batchSize() const { return (events.size() + 3) / 4 + 1; }
+    bool startupTimer(size_t index) const {
+        const auto &e = events[index];
+        return batchedStartup && profile == SimulationProfile::Current && e.triggers.empty() &&
+               e.delay > 0 && !(e.delay & 65535) && !e.flags && !e.interval;
+    }
+    double eventDelay(size_t index) const {
+        const auto &e = events[index];
+        if (!startupTimer(index))
+            return e.delay / (64. * 65536);
+        unsigned cycles = ((unsigned(e.delay) >> 16) + 63) / 64;
+        return (cycles * 64 + (index / batchSize() + 1) * 16) / 62.;
+    }
+    bool vehiclePathRules() const {
+        return profile == SimulationProfile::Current && !legacyVehiclePaths;
+    }
+    bool squadRules() const {
+        return profile == SimulationProfile::Current || profile == SimulationProfile::Squad;
+    }
     bool approachRules() const {
-        return profile == SimulationProfile::Current || profile == SimulationProfile::Approach;
+        return squadRules() || profile == SimulationProfile::Groups ||
+               profile == SimulationProfile::Approach;
     }
     bool recipientRules() const {
         return approachRules() || profile == SimulationProfile::Recipients;

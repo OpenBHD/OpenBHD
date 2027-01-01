@@ -24,6 +24,11 @@ class WacRuntime {
     void step(double dt, const Player &player, EventRuntime &events,
               const std::vector<Object> *positions = nullptr);
 
+    struct Diagnostic {
+        size_t line, block;
+        std::string reason, operation;
+    };
+    static std::vector<Diagnostic> diagnose(const Mission &mission);
     size_t blockCount() const;
     void passengerExit(int ssn);
     void reserveVoice(double until);

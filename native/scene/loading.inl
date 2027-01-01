@@ -4,6 +4,11 @@ inline Scene::Data::Data(const std::filesystem::path &root, const Mission &m, co
       patrol(m), nav(root, m), combat(m),
       rockets(!m.launcherRules()), assets(root), actorStart(m.actorStart), routes(m),
       wheels(m.objects.size()), range(m.code == "BH00") {
+    rhibLanding = m.profile == SimulationProfile::Current && m.code == "TS06";
+    harborCrossing = m.code == "TS01" && routes.harborBoat(6252);
+    bridgeSteps = m.profile == SimulationProfile::Current &&
+                  std::any_of(m.objects.begin(), m.objects.end(),
+                              [](const Object &o) { return o.type == 6275; });
     events.manageOrders();
     dialogue.load(root, m);
     wac.weather.sky = {101, 138, 165};
@@ -59,7 +64,7 @@ inline Scene::Data::Data(const std::filesystem::path &root, const Mission &m, co
             if ((truck.team && o.team != truck.team) || !events.life.alive(o.id) ||
                 actorModel(o.type).empty() || routes.passengers.count(o.id) ||
                 !emplacements.onTurret(v, {o.x, o.y, o.z},
-                                       truck.group > 0 && RouteRuntime::vehicle(truck)))
+                                       truck.group > 0 && routes.controls(v.object)))
                 continue;
             if (gunner != SIZE_MAX) {
                 gunner = SIZE_MAX;
@@ -77,6 +82,34 @@ inline Scene::Data::Data(const std::filesystem::path &root, const Mission &m, co
     wildlife.load(root, m, world);
     grass.load(root, m);
     indexWorld();
+    pickupCabin = m.profile == SimulationProfile::Current;
+    if (m.profile == SimulationProfile::Current &&
+        std::any_of(dynamic.begin(), dynamic.end(),
+                    [&](size_t i) { return world.objects[i].type == 1290; })) {
+        bool entry = false;
+        for (const auto &pt : sockets(root, "f5tond.3di")) {
+            if (pt.name == "e1") {
+                truckEntry = pt.position;
+                entry = true;
+            }
+            if (pt.name.size() == 2 && pt.name[0] == 's' &&
+                pt.name[1] >= '1' && pt.name[1] <= '6')
+                truckSeats.push_back(pt);
+        }
+        if (!entry || truckSeats.size() != 6)
+            truckSeats.clear();
+        std::sort(truckSeats.begin(), truckSeats.end(), [](const Socket &a, const Socket &b) {
+            return a.position.z < b.position.z;
+        });
+    }
+    if (m.profile == SimulationProfile::Current) {
+        for (size_t i = 0; i < world.objects.size(); ++i) {
+            const auto &obj = world.objects[i];
+            for (size_t j = 0; j < obj.joints.size(); ++j)
+                if (obj.joints[j].kind == Joint::door)
+                    doors.push_back({i, j});
+        }
+    }
     // A helicopter marker can be inside the roof it lands on. Resolve
     // the supporting surface once and keep the wheels clear of it.
     for (const auto &v : world.objects)
@@ -113,6 +146,16 @@ inline Scene::Data::Data(const std::filesystem::path &root, const Mission &m, co
             continue;
         auto &o = routes.objects[actor.object];
         double floor = terrain.height(o.x, o.y);
+        // In TS01 the ground patrols at Foxtrot and the village have
+        // marker heights up to 2.49 m below the rendered terrain.
+        // The eastern 6305 in the aircraft range is 4.62 m below
+        // grade. A buried muzzle cannot see the helicopter overhead.
+        bool groundShooter = o.type == 6305 && m.profile == SimulationProfile::Current;
+        if ((harborCrossing || groundShooter) && o.team == 2 && o.route == 0 && o.z < floor &&
+            floor >= terrain.water && initialCarrier(m, o) < 0) {
+            actor.position.z = o.z = floor;
+            continue;
+        }
         if (o.z <= floor + .03 || o.z > floor + 1.6 || floor < terrain.water ||
             initialCarrier(m, o) >= 0)
             continue;

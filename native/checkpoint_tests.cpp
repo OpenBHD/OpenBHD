@@ -19,6 +19,8 @@ void previousMovement(const fs::path &root, const Mission &map, const Terrain &t
                       SimulationProfile expectedProfile) {
     auto prior = map;
     prior.profile = expectedProfile;
+    if (expectedProfile == SimulationProfile::Current)
+        prior.batchedStartup = false;
     Session original;
     original.begin(root, prior, terrain, false);
     cp::Journal journal;
@@ -42,6 +44,48 @@ void previousMovement(const fs::path &root, const Mission &map, const Terrain &t
     std::cout << map.code << " earlier movement resumed and saved twice" << std::endl;
 }
 
+void previousVehiclePaths(const fs::path &root, const Terrain &flat, bool boat) {
+    Mission map;
+    map.code = "BH01";
+    map.primary = "WPN_CAR15AUTO";
+    map.actorStart = 4;
+    map.objects = {{1276, 19, 20, 0, 0, 0, "G_Jeep", 12},
+                   {6005, 10, 20, 40, 0, 0, "", 0, 5},
+                   {6005, 11, 35, 70, 0, 0, "", 0, 5},
+                   {6005, 12, 52, 15, 0, 0, "", 0, 5}};
+    for (int i = 0; i < 3; ++i)
+        map.objects[i + 1].vehiclePoint = i;
+    map.events = {{{}, {{0, 1, 0, 12, 5, 0, -1, 0}}}};
+    if (boat) {
+        map.code = "TS06";
+        map.objects[0].type = 6330;
+        map.objects[0].model = "wmg_f";
+        map.events[0].actions = {{0, 19, 0, 19, 5, 0, -1, 0}, {0, 21, 30, 19, 75, -1, -1, 0}};
+    }
+    for (bool legacy : {false, true}) {
+        auto rules = map;
+        if (boat)
+            rules.legacyPatrolBoats = legacy;
+        else
+            rules.legacyVehiclePaths = legacy;
+        Session session;
+        session.begin(root, rules, flat, false);
+        cp::Journal journal;
+        for (int cycle = 0; cycle < 2; ++cycle) {
+            for (int i = 0; i < 20; ++i) {
+                auto input = session.input(Action::Frame, .05);
+                journal.record(input);
+                session.apply(flat, input);
+            }
+            assert(session.scene.missionEvents().triggered.at(0) == !legacy);
+            assert((session.scene.positions().at(0).y > 1.) == !legacy);
+            auto payload = cp::save(session, journal, map, root);
+            session = cp::restore(payload, journal, root, map, flat, false);
+            assert(cp::save(session, journal, map, root) == payload);
+        }
+    }
+}
+
 // Synthetic BH01 encounter. An older launcher kills a blind NPC before
 // the new rules allow the first shot. The player remains outside the fight.
 void previousLauncher(const fs::path &root) {
@@ -60,6 +104,7 @@ void previousLauncher(const fs::path &root) {
     flat.originY = -1;
     flat.sectors = {1};
     flat.depths.resize(1024 * 1024);
+    previousVehiclePaths(root, flat, false);
     // Exercise both generations of the roster rules on the same map.
     Mission squad = m;
     squad.events = {{{}, {{0, 17, 0, 4, 1, -1, -1, 0}}}};
@@ -74,6 +119,15 @@ void previousLauncher(const fs::path &root) {
     auto payload = cp::save(current, moves, squad, root);
     auto resumed = cp::restore(payload, moves, root, squad, flat, false);
     assert(resumed.scene.positions().at(1).group == 1);
+    Mission patrol;
+    patrol.code = "BH01";
+    patrol.primary = m.primary;
+    patrol.objects = {{6005, 578, 10, 50, 0, 0, "", 0, 18, 0},
+                      {6200, 32, 10, 10, 0, 0, "", 6}};
+    patrol.actorStart = 1;
+    patrol.objects.back().team = 1;
+    patrol.events = {{{}, {{0, 25, 0, 32, 1, -1, -1, 0}, {0, 19, 0, 32, 18, 0, -1, 0}}}};
+    previousMovement(root, patrol, flat, SimulationProfile::Groups);
     auto old = m;
     old.profile = SimulationProfile::Acquisition;
     Session original;
@@ -189,9 +243,14 @@ int main(int argc, char **argv) {
             previousMovement(root, m, terrain, SimulationProfile::Recipients);
         if (code == "BH17" && !exchange)
             previousMovement(root, m, terrain, SimulationProfile::Launcher);
-        if (code == "TS01" && !exchange)
+        if (code == "TS06" && !exchange)
+            previousVehiclePaths(root, terrain, true);
+        if (code == "TS01" && !exchange) {
+            previousMovement(root, m, terrain, SimulationProfile::Squad);
             previousMovement(root, m, terrain, SimulationProfile::Slots);
+        }
         if (code == "BH02" && !exchange) {
+            previousMovement(root, m, terrain, SimulationProfile::Current);
             previousMovement(root, m, terrain, SimulationProfile::Campaign);
             crossing(root, m, terrain);
         }

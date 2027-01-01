@@ -8,6 +8,7 @@
 #include <limits>
 #include <optional>
 #include <random>
+#include <set>
 #include <sstream>
 #include <string_view>
 
@@ -146,6 +147,12 @@ bool decode(Call &call, const Words &w, size_t i, size_t end, bool test) {
         } else if (parens && i < end)
             return false;
     }
+    // The BH13 WAC header uses location(1501) for entering area 1501.
+    if (test && call.op == "location") {
+        if (call.args.size() != 1 || number(call.args[0]).value_or(0) <= 0)
+            return false;
+        call.op = "area";
+    }
     const auto &op = call.op;
     size_t count = call.args.size();
     if (test) {
@@ -217,7 +224,7 @@ struct Block {
     size_t predecessor = 0;
     bool disabled = false, changesUnits = false;
 };
-bool condition(Block &block, const Words &w) {
+bool condition(Block &block, const Words &w, size_t &failed) {
     if (w.size() < 3 || w.back() != "then")
         return false;
     size_t start = 1;
@@ -225,8 +232,10 @@ bool condition(Block &block, const Words &w) {
         if (i + 1 != w.size() && w[i] != "and" && w[i] != "or" && w[i] != "xor")
             continue;
         Call call;
-        if (!decode(call, w, start, i, true))
+        if (!decode(call, w, start, i, true)) {
+            failed = start + (start < i && w[start] == "not");
             return false;
+        }
         call.join = w[start - 1];
         block.condition.push_back(std::move(call));
         start = i + 1;
@@ -298,7 +307,23 @@ struct WacRuntime::Program {
     double clock = 0;
     unsigned long long nextTick = 0;
 
-    bool compile(const Mission &mission) {
+    bool compile(const Mission &mission, std::vector<Diagnostic> *issues = nullptr) {
+        size_t row = 0;
+        std::array<size_t, 32> opening{};
+        auto fail = [&](const char *reason, size_t at = 0) {
+            // Structural errors disable the entire script, including previous blocks.
+            if (issues)
+                issues->assign(1, Diagnostic{at ? at : row, 0, reason, {}});
+            return false;
+        };
+        auto reject = [&](size_t line, size_t block, const char *reason, const std::string &op) {
+            if (!issues || issues->size() >= 8192)
+                return;
+            // Never print arbitrary script text or terminal controls.
+            auto safe = op.size() <= 40 && op.find_first_not_of(
+                "abcdefghijklmnopqrstuvwxyz0123456789_") == std::string::npos;
+            issues->push_back({line, block, reason, safe ? op : "?"});
+        };
         actorStart = mission.actorStart;
 
         for (const auto &a : mission.areas) {
@@ -308,47 +333,54 @@ struct WacRuntime::Program {
             }
         }
         if (mission.script.size() > 1024 * 1024)
-            return false;
+            return fail("script exceeds 1 MiB", 1);
         std::istringstream input(mission.script);
         std::vector<std::pair<size_t, bool>> stack{{0, false}};
         std::string line;
         while (std::getline(input, line)) {
+            ++row;
             if (line.size() > 4096 || line.find(char(0)) != std::string::npos)
-                return false;
+                return fail("line exceeds 4096 bytes or contains a NUL byte");
             auto w = lex(line);
             if (w.empty())
                 continue;
             if (w.front() == "endif") {
                 if (w.size() != 1 || stack.size() == 1)
-                    return false;
+                    return fail("unexpected endif or trailing text");
                 stack.pop_back();
                 continue;
             }
             if (w.front() == "else") {
                 if (stack.size() == 1 || stack.back().second)
-                    return false;
+                    return fail("unmatched or repeated else");
                 stack.back().second = true;
                 w.erase(w.begin());
                 if (w.empty())
                     continue;
                 if (w[0] != "if")
-                    return false;
+                    return fail("expected if after else");
             }
             auto [index, alternate] = stack.back();
             auto &b = blocks[index];
             auto &branch = alternate ? b.no : b.yes;
             if (w[0] == "if") {
                 if (stack.size() >= 32 || blocks.size() >= 4096)
-                    return false;
+                    return fail("script exceeds nesting or block limit");
                 // BH11 continues the final boarding test after an AND,
                 // with a line of comments between the two passenger lists.
+                opening[stack.size()] = row;
+                std::vector<std::pair<size_t, size_t>> spans;
                 while (w.back() == "and" || w.back() == "or" || w.back() == "xor") {
-                    if (!std::getline(input, line) || line.size() > 4096 ||
-                        line.find(char(0)) != std::string::npos)
-                        return false;
+                    if (!std::getline(input, line))
+                        return fail("incomplete continued condition", opening[stack.size()]);
+                    ++row;
+                    if (line.size() > 4096 || line.find(char(0)) != std::string::npos)
+                        return fail("line exceeds 4096 bytes or contains a NUL byte");
                     auto more = lex(line);
+                    if (issues && !more.empty())
+                        spans.emplace_back(w.size(), row);
                     if (w.size() + more.size() > 4096)
-                        return false;
+                        return fail("continued condition exceeds token limit");
                     w.insert(w.end(), more.begin(), more.end());
                 }
                 size_t child = blocks.size();
@@ -357,12 +389,32 @@ struct WacRuntime::Program {
                 stack.emplace_back(child, false);
                 auto &nested = blocks.emplace_back();
                 nested.predecessor = predecessor;
-                nested.disabled = !condition(nested, w);
+                size_t failed = 0;
+                nested.disabled = !condition(nested, w, failed);
+                if (issues && nested.disabled) {
+                    size_t at = opening[stack.size() - 1];
+                    for (auto [offset, physical] : spans)
+                        if (offset <= failed)
+                            at = physical;
+                    reject(at, child, "invalid or unsupported condition", w[failed]);
+                }
             } else {
                 Statement statement;
-                if (!decode(statement.action, w, 0, w.size(), false))
+                // Jungle Raid omits the range on two lines. All 13 explicit
+                // calls for these speakers use 1000. Keep other scripts strict.
+                if (mission.code == "TS03" && mission.profile == SimulationProfile::Current &&
+                    w.size() == 6 && w[0] == "ssnwave" && w[1] == "(" && w[3] == "," &&
+                    isQuoted(w[4]) && w[5] == ")") {
+                    auto clip = voiceName(unquote(w[4]));
+                    if ((w[2] == "443" && clip == "tdltc103.wav") ||
+                        (w[2] == "1722" && clip == "tdltb117.wav"))
+                        w.insert(w.end() - 1, {",", "1000"});
+                }
+                if (!decode(statement.action, w, 0, w.size(), false)) {
                     b.disabled = true;
-                else {
+                    if (issues)
+                        reject(row, index, "unknown command or invalid arguments", w.front());
+                } else {
                     const auto &op = statement.action.op;
                     if (op == "removessn" || op == "ssnguard" || op == "kill" || op == "killssn")
                         for (const auto &frame : stack)
@@ -388,10 +440,10 @@ struct WacRuntime::Program {
                 markers[{o.route, o.waypoint}] = SIZE_MAX;
             if (i >= actorStart && o.type != 1550 && !actorModel(o.type).empty())
                 subjects.emplace(o.id, Subject{i, false, initialCarrier(mission, o)});
-            else if (RouteRuntime::vehicle(o))
+            else if (RouteRuntime::vehicle(o, mission.patrolBoatRules()))
                 subjects.emplace(o.id, Subject{i, true, -1});
         }
-        return stack.size() == 1;
+        return stack.size() == 1 || fail("missing endif", opening[stack.size() - 1]);
     }
 
     Number value(const std::string &s, const EventRuntime &events) const {
@@ -939,6 +991,13 @@ WacRuntime::WacRuntime(const Mission &mission, const std::filesystem::path &root
     unsupported = std::count_if(code->blocks.begin(), code->blocks.end(),
                                 [](const Block &b) { return b.disabled; });
 }
+std::vector<WacRuntime::Diagnostic> WacRuntime::diagnose(const Mission &mission) {
+    std::vector<Diagnostic> issues;
+    Program probe;
+    probe.compile(mission, &issues);
+    return issues;
+}
+
 size_t WacRuntime::blockCount() const { return code->blocks.size(); }
 
 // Check every branch before enabling BMS outcomes. Reuse command validation on an isolated state,
@@ -991,11 +1050,54 @@ bool WacRuntime::validatedEffects(const Mission &mission, const EventRuntime &in
                match(blocks[4], {{"ge", "v50", "150"}, {"link", "-2", "0"}, {"eq", "v51", "1"}},
                      {{"set", "v51", "2"}});
     };
+    // A speaker can come from an unconditional startup assignment. Index all
+    // writers first so even a later or conditional reassignment disqualifies it.
+    const bool current = mission.profile == SimulationProfile::Current;
+    std::map<int, int> speakers, writers;
+    std::set<int> readers;
+    if (current) {
+        for (size_t i = 0; i < mission.events.size(); ++i) {
+            const auto &e = mission.events[i];
+            for (const auto &a : e.actions) {
+                if (a[1] != 5)
+                    continue;
+                ++writers[a[3]];
+                if (initial.implemented[i] && e.triggers.empty() && !e.flags && !e.interval &&
+                    !e.delay && a == Record{0, 5, 1, a[3], a[4], -1, -1, 0})
+                    speakers[a[3]] = a[4];
+            }
+            for (const auto &t : e.triggers)
+                if (initial.implemented[i] && t == Record{0, 4, 1, t[3], 1, -1, -1, 0})
+                    readers.insert(t[3]);
+        }
+        for (const auto &b : blocks)
+            for (const auto *branch : {&b.yes, &b.no})
+                for (const auto &s : *branch) {
+                    const auto &c = s.action;
+                    if (c.op == "set" || c.op == "inc" || c.op == "add")
+                        if (auto v = variable(c.args[0]))
+                            ++writers[*v];
+                }
+    }
     bool ramp = fogRamp();
     for (size_t i = 0; i < blocks.size(); ++i) {
         if (ramp && i >= 1 && i <= 4)
             continue;
         const auto &b = blocks[i];
+        // The garage music cue in BH04 watches an absent soldier. The
+        // interpreter returns before either branch on an unknown SSN.
+        // Only isolate this single music write, never a gameplay order.
+        if (current && b.condition.size() == 2 && b.condition[0].op == "never" &&
+            !b.condition[0].invert && b.condition[1].op == "ssndead" &&
+            !b.condition[1].invert && b.condition[1].join == "and" &&
+            b.no.empty() && b.yes.size() == 1 && !b.yes[0].child &&
+            b.yes[0].action.op == "set" && b.yes[0].action.args == Words{"m11", "1"}) {
+            int id = number(b.condition[1].args[0]).value_or(-1);
+            if (id > 0 && id < 10000 &&
+                std::none_of(mission.objects.begin(), mission.objects.end(),
+                             [&](const Object &o) { return o.id == id; }))
+                continue;
+        }
         for (const auto &c : b.condition) {
             if (c.op == "area") {
                 if (area(c))
@@ -1009,6 +1111,35 @@ bool WacRuntime::validatedEffects(const Mission &mission, const EventRuntime &in
                         return a[0] == number(c.args[0]).value_or(-1);
                     }))
                     continue;
+            }
+            if (mission.profile == SimulationProfile::Current && c.op == "meride") {
+                int id = number(c.args[0]).value_or(-1);
+                auto subject = probe.code->subjects.find(id);
+                if (id <= 0 || !initial.life.active(id) || subject == probe.code->subjects.end() ||
+                    !subject->second.vehicle)
+                    return false;
+                continue;
+            }
+            if (current && (c.op == "elapse" || c.op == "random") &&
+                number(c.args[0]).value_or(0) > 0)
+                continue;
+            if (current && c.op == "area3d" && area(c) &&
+                probe.code->areas.at(*number(c.args[0]))[7] == 2)
+                continue;
+            if (c.op == "waveready" || (c.op == "previous" && b.predecessor))
+                continue;
+            if (c.op == "event") {
+                auto event = number(c.args[0]);
+                if (!event || *event < 0 || size_t(*event) >= initial.implemented.size() ||
+                    !initial.implemented[*event])
+                    return false;
+                continue;
+            }
+            if (c.op == "ssnalive") {
+                auto id = number(c.args[0]);
+                if (!id || (*id != 10000 && !initial.life.active(*id)))
+                    return false;
+                continue;
             }
             if (c.op == "never" || c.op == "past" || (c.op == "chain" && b.predecessor))
                 continue;
@@ -1036,9 +1167,112 @@ bool WacRuntime::validatedEffects(const Mission &mission, const EventRuntime &in
                 if (s.child)
                     continue;
                 const auto &c = s.action;
+                // Verify speaker IDs, file names and hearing distances.
+                // Nearest-speaker requests still require a live scene.
+                if (c.op == "ssnradio" || c.op == "ssnwave") {
+                    auto id = number(c.args[0]);
+                    if (!id && current && c.op == "ssnwave") {
+                        auto v = variable(c.args[0]);
+                        if (!v || writers[*v] != 1 || !speakers.count(*v))
+                            return false;
+                        id = speakers.at(*v);
+                        scratch.variables[*v] = *id;
+                    }
+                    if (!id || (*id != 10000 && !initial.life.active(*id)) ||
+                        (c.op == "ssnwave" && !number(c.args[2])) ||
+                        !probe.code->command(c, probe, scratch, player, nullptr))
+                        return false;
+                    continue;
+                }
+                // BH17 signals the rescue escort after the last reply finishes.
+                if (current && c.op == "set" && c.args[1] == "1" && branch == &b.yes &&
+                    b.yes.size() == 1 && b.no.empty() && b.predecessor &&
+                    b.condition.size() == 2 && b.condition[0].op == "previous" &&
+                    !b.condition[0].invert && b.condition[1].op == "waveready" &&
+                    !b.condition[1].invert && b.condition[1].join == "and") {
+                    const auto &reply = blocks[b.predecessor];
+                    auto v = variable(c.args[0]);
+                    if (!v || writers[*v] != 1 || !readers.count(*v) || !reply.no.empty() ||
+                        reply.yes.size() != 1 || reply.yes.front().action.op != "ssnwave" ||
+                        !probe.code->command(c, probe, scratch, player, nullptr))
+                        return false;
+                    continue;
+                }
+                if (current && c.op == "ss2ssn") {
+                    int id = number(c.args[1]).value_or(-1);
+                    if ((id != 10000 && (!initial.life.active(id) || !probe.code->subjects.count(id))) ||
+                        !probe.code->command(c, probe, scratch, player, nullptr))
+                        return false;
+                    continue;
+                }
+                // The escort health orders use constant SSNs and values.
+                // Run the same range and actor checks as the live command.
+                if (current && c.op == "ssnhp" && number(c.args[0]) && number(c.args[1])) {
+                    if (!probe.code->command(c, probe, scratch, player, nullptr))
+                        return false;
+                    continue;
+                }
+                // BH01 uses a BMS flag and a carrier check for both the
+                // jeep reminder and the penalty for leaving the helicopter.
+                if (current && branch == &b.yes && b.condition.size() == 2 &&
+                    b.no.empty() && b.yes.size() == 1 && b.condition[0].op == "eq" &&
+                    !b.condition[0].invert && b.condition[0].args[1] == "1" &&
+                    b.condition[1].op == "meride" && b.condition[1].join == "and") {
+                    auto gate = variable(b.condition[0].args[0]);
+                    bool lost = b.condition[1].invert && c.op == "killssn" && c.args[0] == "10000";
+                    bool signal = !b.condition[1].invert && c.op == "set" && c.args[1] == "1" &&
+                                  readers.count(variable(c.args[0]).value_or(-1));
+                    if (!gate || !writers.count(*gate) || (!lost && !signal) ||
+                        !probe.code->command(c, probe, scratch, player, nullptr))
+                        return false;
+                    continue;
+                }
+                // Ride flags are literal writes, visible to the next BMS
+                // step. Only accept variables tested by a compiled rule.
+                if (current && c.op == "set" && b.condition.size() == 1) {
+                    const auto &test = b.condition.front();
+                    auto v = variable(c.args[0]);
+                    bool ride = test.op == "meride" && b.no.empty() && b.yes.size() == 1 &&
+                                v && readers.count(*v) && (c.args[1] == "0" || c.args[1] == "1");
+                    bool belt = test.op == "eq" && !test.invert && test.args[1] == "1" &&
+                                variable(test.args[0]) && writers.count(*variable(test.args[0])) &&
+                                b.yes.size() == 1 && b.no.size() == 1 &&
+                                b.yes.front().action.op == "set" && b.no.front().action.op == "set" &&
+                                b.yes.front().action.args == Words{"seatbelt", "1"} &&
+                                b.no.front().action.args == Words{"seatbelt", "0"};
+                    if (ride || belt) {
+                        if (!probe.code->command(c, probe, scratch, player, nullptr))
+                            return false;
+                        continue;
+                    }
+                }
+                // TS04 locks the player aboard and releases the belt
+                // within the landing area. Require literal switches.
+                if (mission.profile == SimulationProfile::Current && c.op == "set" &&
+                    c.args[0] == "seatbelt" && (c.args[1] == "0" || c.args[1] == "1") &&
+                    branch == &b.yes && b.condition.size() == 1 && !b.condition[0].invert &&
+                    (b.condition[0].op == "meride" || b.condition[0].op == "area")) {
+                    if (!probe.code->command(c, probe, scratch, player, nullptr))
+                        return false;
+                    continue;
+                }
+                // The boundary warning in TS01 consumes its own variable.
+                // Do not infer that other assignments are harmless.
+                if (c.op == "text" ||
+                    (c.op == "set" && branch == &b.yes && b.condition.size() == 1 &&
+                     !b.condition.front().invert && b.condition.front().op == "eq" &&
+                     b.condition.front().args == Words{c.args[0], "1"} && variable(c.args[0]) &&
+                     c.args[1] == "0")) {
+                    if (!probe.code->command(c, probe, scratch, player, nullptr))
+                        return false;
+                    continue;
+                }
                 bool targeted = c.op == "ammo2tgt" || c.op == "ammoarea" || c.op == "sound2tgt";
+                // Sound requests retain the target number. BH04 has two
+                // emitters numbered 20. Artillery still needs one position.
                 if (c.op == "sound2tgt" &&
-                    !probe.code->targets.count(number(c.args[1]).value_or(-1)))
+                    !(current ? probe.code->portals.count(number(c.args[1]).value_or(-1))
+                              : probe.code->targets.count(number(c.args[1]).value_or(-1))))
                     return false;
                 if (!targeted && !colors.count(c.op) && c.op != "colorfade" && c.op != "sunfade" &&
                     c.op != "fogtype" && c.op != "fogdist" && c.op != "skyheight")

@@ -19,11 +19,26 @@ make -C native -f check.mk out=../dist/tools ../dist/tools/mission_check ../dist
 dist/tools/mission_check Convoy.bms Convoy.wac
 ```
 
+## Check installed campaigns
+
+Both commands read the installed archives without starting a mission. Quote paths containing spaces. Exit status 1 means the checker found disabled events or script blocks. Status 2 means it could not finish the scan.
+
+```sh
+mission_check --campaign-bms GAME_FOLDER
+mission_check --campaign-wac GAME_FOLDER
+```
+
+The BMS scan prints one line per disabled event. Start with schedule errors and rejected triggers or actions. The number after `trigger` or `action` is the zero-based index in the original event. The next eight numbers are its operands. The checker stops at the first rejection in each event, so repeat the scan after a fix.
+
+A `dependency` line lists unresolved event IDs. Check for cycles if the references lead back to the starting event. The `outcome guard` withholds a result and its dependent events when the simulation cannot verify the mission rules. Check the WAC scan as well.
+
+The same compiler checks loose scripts and installed missions. Each diagnostic includes the mission ID, physical line, block number and rejected operation when available. A single block may have several bad statements. Count distinct mission and block pairs when comparing against the roadmap. Block zero is the script root. Structural errors disable the entire script.
+
 ## Read a report
 
 For a campaign edit, put `--base BH01` before the filenames to use that map's dialogue limits and carrier assignments. Without a base mission, retail dialogue references are unavailable. Use `--coop BH01` for a Campaign Co-op edit with four starts. TS02 uses one shared start.
 
-BMS event IDs and byte offsets start at zero. Each record shows eight signed words in file order. Follow a disabled prerequisite back to the first rejected event. WAC line numbers start at one. A continued condition points to its opening line. Fix syntax errors before reviewing dependent events.
+BMS event IDs and byte offsets start at zero. Each record shows eight signed words in file order. Follow a disabled prerequisite back to the first rejected event. WAC line numbers start at one. In a continued condition, the line points to the rejected predicate when known. Fix syntax errors before reviewing dependent events.
 
 Exit code 0 means no disabled events or script blocks. Code 1 means the native interpreter disabled at least one. Code 2 means the input could not be loaded. Limits are 16 MiB for BMS and 1 MiB for WAC.
 

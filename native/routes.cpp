@@ -14,13 +14,14 @@ const std::map<std::string, int> carriers = {
     {"TS05", 2},    {"TS06", 1700}, {"TS09", 60},   {"TS10", 7},   {"TS11", 263}};
 } // namespace
 
-bool RouteRuntime::vehicle(const Object &object) {
+bool RouteRuntime::vehicle(const Object &object, bool patrolBoats) {
     // The BMS actor tag ends at +117. The next field can contain "null".
     auto tag = object.model.substr(0, 8);
     for (auto &c : tag)
         if (c >= 'A' && c <= 'Z')
             c += 'a' - 'A';
-    return (object.type == 6284 && tag == "h_apache") || tag == "g_jeep" || tag == "w_zode" ||
+    return (patrolBoats && object.type == 6330 && (tag == "wmg_f" || tag == "wmg_vf")) ||
+           (object.type == 6284 && tag == "h_apache") || tag == "g_jeep" || tag == "w_zode" ||
            tag == "wu" || tag == "wu_f" || tag == "gu" || tag == "gu_s" || tag == "g_buggy" ||
            tag.rfind("h_bhawk", 0) == 0 || tag.rfind("h_ah6", 0) == 0;
 }
@@ -34,7 +35,11 @@ const std::vector<size_t> *RouteRuntime::targets(bool group, int id) const {
 }
 
 RouteRuntime::RouteRuntime(const Mission &mission)
-    : objects(mission.objects), legacyReplay(mission.slotRules()), activated(mission.events.size()) {
+    : objects(mission.objects), legacyReplay(mission.slotRules()),
+      currentRules(mission.profile == SimulationProfile::Current), armedBoats(mission.patrolBoatRules()),
+      activated(mission.events.size()) {
+    if (mission.vehiclePathRules())
+        emptyOneWay = mission.emptyOneWay;
     for (const auto &a : mission.areas)
         if (!areas.emplace(a[0], a).second)
             areas[a[0]] = {};
@@ -43,10 +48,13 @@ RouteRuntime::RouteRuntime(const Mission &mission)
     for (size_t i = 0; i < objects.size(); ++i) {
         const auto &o = objects[i];
         if (o.type == 6005 && o.route > 0 && o.route < 125) {
-            auto [it, unique] = points.emplace(Point{o.route, o.waypoint}, i);
+            int point = mission.vehiclePathRules() && o.vehiclePoint >= 0
+                            ? o.vehiclePoint
+                            : o.waypoint;
+            auto [it, unique] = points.emplace(Point{o.route, point}, i);
             if (!unique)
                 it->second = objects.size();
-        } else if (vehicle(o)) {
+        } else if (vehicle(o, armedBoats)) {
             singles[o.id].push_back(i);
             if (o.group > 0)
                 groups[o.group].push_back(i);
@@ -88,8 +96,30 @@ RouteRuntime::RouteRuntime(const Mission &mission)
             // and BH13. Explicit mission orders, including a stop, take precedence.
             if (o.type == 1269 || o.type == 1236)
                 driver.patrol = 110;
+            // Kharq dispatches both rope teams without a speed order. Use
+            // the Black Hawk cruise estimate until an explicit order arrives.
+            if (currentRules && mission.code == "TS06" && o.type == 1289 && !o.route)
+                driver.patrol = 70;
         }
     }
+    // The test lanes dispatch one parked jeep per group. A mixed convoy
+    // shares a pace with its trucks, including the BH19 front and rear guards.
+    if (mission.vehiclePathRules())
+        for (const auto &entry : groups) {
+            // TS03 group 57 contains two technicals with the same handling.
+            if (entry.second.size() > 1) {
+                if (entry.second.size() != 2)
+                    continue;
+                int a = objects[entry.second.front()].type, b = objects[entry.second.back()].type;
+                if (std::min(a, b) != 1239 || std::max(a, b) != 1274)
+                    continue;
+            }
+            for (auto index : entry.second) {
+                const auto &o = objects[index];
+                auto &driver = drivers.at(index);
+                driver.parkedJeep = !o.route && !driver.convoy && dispatchJeep(o.type);
+            }
+        }
     auto ride = carriers.find(mission.code);
     if (ride != carriers.end())
         if (auto indices = targets(false, ride->second))
@@ -109,7 +139,7 @@ RouteRuntime::RouteRuntime(const Mission &mission)
             continue;
         Rule rule;
         rule.source = source;
-        rule.delay = event.delay / (64.0 * 65536);
+        rule.delay = mission.eventDelay(source);
         rule.conditions = event.triggers;
         // BH10 couples a takeoff order with releasing the insertion team.
         // The passenger can cross the rooftop trigger inside the cabin.
@@ -137,8 +167,17 @@ RouteRuntime::RouteRuntime(const Mission &mission)
             if ((a[1] == 1 || a[1] == 19) && !a[2] && a[4] > 0 && a[4] < 125 && a[5] >= -1) {
                 order.route = a[4];
                 order.number = a[5];
+                if (order.number != 0 && unnumberedStart(order.route))
+                    continue;
                 auto it = points.find({order.route, order.number});
-                if (order.number >= 0 && (it == points.end() || it->second == objects.size()))
+                if (emptyPath(order.route) &&
+                    (!group || order.number != 0 ||
+                     !std::all_of(indices->begin(), indices->end(), [&](size_t index) {
+                         return dispatchJeep(objects[index].type);
+                     })))
+                    continue;
+                if (!emptyPath(order.route) && order.number >= 0 &&
+                    (it == points.end() || it->second == objects.size()))
                     continue;
             } else if (a[5] == -1 && a[4] >= 0) {
                 if ((a[1] == 11 || a[1] == 23) && !a[2])
@@ -254,8 +293,10 @@ void RouteRuntime::dispatch(const Player &player, const EventRuntime &events) {
                 o.route = order.route;
                 o.waypoint = point;
             }
-            if (order.patrol >= 0)
+            if (order.patrol >= 0) {
+                driver.explicitSpeed = true;
                 driver.patrol = order.patrol;
+            }
             if (order.combat >= 0)
                 driver.combat = order.combat;
         }
@@ -284,13 +325,16 @@ void RouteRuntime::advance(size_t index, Driver &driver, double dt) {
             driver.patrol = 0;
         return;
     }
-    bool afloat = water > 0 && (o.type == 6214 || o.type == 6324 || o.type == 1256);
+    bool afloat = water > 0 && (o.type == 6214 || o.type == 6324 || o.type == 1256 ||
+                                harborBoat(o.type) || patrolBoat(o.type));
     if (afloat)
         o.z = water;
     double remaining = driver.patrol * dt / 3.6;
     const bool airfield = driver.airfield && (o.route == 1 || o.route == 4 || o.route == 7);
     const bool embassy = driver.embassy && (o.route == 19 || o.route == 31) && driver.patrol == 110;
-    const bool hawk = !legacyReplay && (o.type == 1287 || o.type == 1289);
+    const bool altitudeFlight = currentRules && o.type == 1272 && !driver.airfield &&
+                                driver.waypointZ == 1;
+    const bool hawk = altitudeFlight || (!legacyReplay && (o.type == 1287 || o.type == 1289));
     const bool aircraft = hawk || airfield || o.type == 1269 || o.type == 1236 || o.type == 1232;
     const double scale = airfield                         ? 1.52
                          : (o.route == 2 || o.route == 14) ? driver.approach
@@ -314,6 +358,11 @@ void RouteRuntime::advance(size_t index, Driver &driver, double dt) {
         // The Little Birds cover 476 m between retail ticks 215 and
         // 1218. Starting at cruise would put both about 32 m ahead.
         double goal = driver.patrol * .429;
+        // Stationary 1272 on a straight path, ticks 340 to 783.
+        // MED 25 covered 77.93 m. The default covered 209.58 m
+        // including the slowdown at the first waypoint.
+        if (altitudeFlight)
+            goal = driver.patrol * .436;
         if (embassy) {
             // Slow inside the authored radius. Only crossing the
             // marker counts as arrival for the event clock.
@@ -327,6 +376,8 @@ void RouteRuntime::advance(size_t index, Driver &driver, double dt) {
         }
         const double before = driver.velocity;
         double acceleration = o.type == 1287 ? 9. : 7.6;
+        if (altitudeFlight)
+            acceleration = goal / 2.7;
         if (embassy)
             acceleration = o.id == 761 ? 13.25 : (o.waypoint == 0 ? 14. : 10.5);
         driver.velocity = goal > 0 ? before + std::clamp(goal - before, -10.5 * dt, acceleration * dt)
@@ -339,16 +390,30 @@ void RouteRuntime::advance(size_t index, Driver &driver, double dt) {
         driver.velocity = goal > 0 ? std::max(goal, driver.velocity - 10.5 * dt) : 0;
         remaining = driver.velocity * dt;
     }
-    if (driver.steering) {
+    const bool jeep = driver.parkedJeep && o.route > 0;
+    if (driver.steering || jeep) {
         // Radar observations along the opening straight show about 7.85
         // m/s at 30 km/h, reached after two seconds. The first right turn
         // takes 3.3 seconds. Integrate along the hull, not toward a waypoint
         // sideways while the wheels are still turning.
         auto it = points.find({o.route, o.waypoint});
         if (it == points.end() || it->second >= objects.size()) {
-            driver.coast -= dt;
-            if (driver.coast <= 0)
-                driver.velocity = 0;
+            // A dispatch to an empty list brakes from the current speed.
+            // The retail technicals travel another 13 m before stopping.
+            bool braking = emptyPath(o.route);
+            if (jeep && (braking || driver.coast > 0) && driver.velocity > 0) {
+                double before = driver.velocity;
+                driver.velocity = std::max(0., before - (braking ? 3.8 : 8.) * dt);
+                double travel = (before + driver.velocity) * .5 * dt;
+                double heading = o.heading * .017453292519943295;
+                o.x += travel * std::sin(heading);
+                o.y += travel * std::cos(heading);
+            }
+            if (!braking) {
+                driver.coast -= dt;
+                if (driver.coast <= 0)
+                    driver.velocity = 0;
+            }
             return;
         }
         const auto &target = objects[it->second];
@@ -409,7 +474,13 @@ void RouteRuntime::advance(size_t index, Driver &driver, double dt) {
         // is still approaching the first marker on the next list.
         if (driver.columnLead && o.route == 3 && driver.patrol >= 35)
             pace = .90;
-        const double cruise = driver.patrol * pace / 3.6;
+        // Two TS03 jeeps reached about 10 m/s on a Weapons Range straight
+        // without a velocity order. Preserve explicit stops and slower speeds.
+        double cruise = driver.patrol * pace / 3.6;
+        if (jeep) {
+            cruise = driver.explicitSpeed ? std::min(driver.patrol * .5, 10.) : 10.;
+            cornerSpeed = 9.;
+        }
         double goal = std::abs(error) > 6 ? std::min(cornerSpeed, cruise) : cruise;
         if (driver.columnLead && o.route == 2 && target.nextMarker < 0 &&
             !points.count({o.route, o.waypoint + 1})) {
@@ -424,7 +495,7 @@ void RouteRuntime::advance(size_t index, Driver &driver, double dt) {
         if (travel <= 0)
             return;
         double turnRadius = driver.convoy ? 8.5 : 9.;
-        double limit = std::min(28. * dt, travel / (turnRadius * rad));
+        double limit = std::min((jeep ? 65. : 28.) * dt, travel / (turnRadius * rad));
         double turn = std::clamp(error, -limit, limit);
         double heading = (o.heading + .5 * turn) * rad;
         o.heading = std::remainder(o.heading + turn, 360.);
@@ -440,11 +511,19 @@ void RouteRuntime::advance(size_t index, Driver &driver, double dt) {
             ++reached;
             o.waypoint = target.nextMarker >= 0 ? target.nextMarker : o.waypoint + 1;
             if (!points.count({o.route, o.waypoint}))
-                driver.coast = .1;
+                driver.coast = jeep ? driver.velocity / 8. : .1;
         }
         return;
     }
     const bool riverBoat = !legacyReplay && afloat && o.type == 1256;
+    const bool assaultBoat = currentRules && afloat && o.type == 6214;
+    if (assaultBoat) {
+        // SSN 258 accelerates from rest and reaches about 13.5 m/s
+        // at the authored speed 30 on the TS03 river approach.
+        double before = driver.velocity;
+        driver.velocity += std::clamp(driver.patrol * .45 - before, -4.5 * dt, 4.5 * dt);
+        remaining = (before + driver.velocity) * .5 * dt;
+    }
     if (riverBoat) {
         // BH02 boat 746 covers 28.1 m in 715 ticks at patrol speed 10.
         // At speed 5 it covers 4.46 m in 226 ticks before coasting to rest.
@@ -529,7 +608,7 @@ void RouteRuntime::advance(size_t index, Driver &driver, double dt) {
         // Estimate a one metre margin inside the MED radius. Boat 746
         // already slowed near point 4 (radius 2), but the stop at point
         // 5 (radius 1) had not fired with 0.39 m left. Keep momentum.
-        if (riverBoat && target.waypointDistance > 0 && distance <= target.waypointDistance - 1.) {
+        if ((riverBoat || assaultBoat) && target.waypointDistance > 0 && distance <= target.waypointDistance - 1.) {
             driver.visited.insert(it->first);
             ++reached;
             o.waypoint = target.nextMarker >= 0 ? target.nextMarker : o.waypoint + 1;
@@ -570,7 +649,8 @@ bool RouteRuntime::step(double dt, const Player &player, const EventRuntime &eve
     constexpr double tick = 1. / 60.;
     if (water > 0)
         for (auto &[i, driver] : drivers)
-            if (objects[i].type == 1256 || objects[i].type == 6214)
+            if (objects[i].type == 1256 || objects[i].type == 6214 ||
+                harborBoat(objects[i].type) || patrolBoat(objects[i].type))
                 objects[i].z = water;
     remainder += dt;
     dispatch(player, events);
@@ -592,8 +672,8 @@ bool RouteRuntime::step(double dt, const Player &player, const EventRuntime &eve
     for (const auto &[index, driver] : drivers) {
         const auto &o = objects[index];
         auto it = points.find({o.route, o.waypoint});
-        if (!landing.count(index) && driver.patrol > 0 && it != points.end() &&
-            it->second < objects.size())
+        if (!landing.count(index) && (driver.patrol > 0 || (driver.parkedJeep && !driver.explicitSpeed)) &&
+            it != points.end() && it->second < objects.size())
             ++moving;
     }
     return advanced;

@@ -136,7 +136,7 @@ void Scene::draw(const Terrain &t, const Player &p, double pitch, double zoom, i
                         obj.position.z + radius < pass.clipHeight ||
                         std::abs(c.x) > radius + (c.z + radius) * pass.w * .5 / pass.focal)
                         continue;
-                    if (((obj.type == 6207 || obj.type == 6284) &&
+                    if (obj.type == 1255 || ((obj.type == 6207 || obj.type == 6284) &&
                          !(obj.object == d.routes.carrier && d.ride.hasMinigun())) ||
                         (armedHumvee(obj.type) &&
                          (observer || obj.object != d.routes.carrier || !d.ride.armed()))) {

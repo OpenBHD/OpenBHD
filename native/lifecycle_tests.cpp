@@ -31,6 +31,29 @@ static void engagementOrders() {
     assert(!life.supports({0, 3, 8, 8, 50, -1, -1, 0}));
 }
 
+static void gunshipOrders() {
+    Mission m;
+    m.objects = {{1232, 10, 0, 0, 0, 0, "", 6}, {1232, 11, 0, 0, 0, 0, "", 6}};
+    Lifecycle life(m);
+    Record angle{0, 3, 46, 6, -4, -1, -1, 0};
+    Record fire{0, 3, 45, 6, 1, -1, -1, 0};
+    assert(life.apply(angle) && life.apply(fire));
+    for (int id : {10, 11})
+        assert(life.find(id)->firing && life.find(id)->firingAngle == -4);
+    assert(!life.apply({0, 3, 46, 6, -91, -1, -1, 0}));
+    assert(!life.apply({0, 3, 45, 6, 2, -1, -1, 0}));
+    assert(life.apply({0, 3, 45, 6, 0, -1, -1, 0}));
+    assert(!life.find(10)->firing && !life.find(11)->firing);
+    life.reserveGroup(9);
+    assert(!life.supports({0, 3, 45, 9, 1, -1, -1, 0}));
+    m.profile = SimulationProfile::Squad;
+    assert(!Lifecycle(m).supports(fire) && !Lifecycle(m).supports(angle));
+    m.profile = SimulationProfile::Current;
+    m.objects.back().type = 6305;
+    Lifecycle mixed(m);
+    assert(!mixed.apply(fire) && !mixed.apply(angle) && !mixed.find(10)->firing);
+}
+
 static void groupOrders() {
     Mission m;
     m.objects = {{1696, 10, 0, 0, 0, 0, "", 31}, {1696, 11, 0, 0, 0, 0, "", 31},
@@ -55,6 +78,21 @@ static void groupOrders() {
 }
 
 static void retailOrders(const std::filesystem::path &root) {
+    {
+        auto alley = load(root, "BH04");
+        EventRuntime runtime(alley);
+        assert(runtime.implemented[64]);
+        for (int id : {1063, 1062, 808, 810, 4346, 4360, 4362})
+            assert(runtime.life.kill(id));
+        runtime.step(1.99, Player(alley.start));
+        assert(!runtime.triggered[64]);
+        runtime.step(.01, Player(alley.start));
+        assert(runtime.triggered[64] && runtime.visible[3] && runtime.variables.at(1) == 1);
+        for (int id : {4661, 4662, 4664}) {
+            const auto *unit = runtime.life.find(id);
+            assert(unit && unit->exclusive && unit->directOrder && unit->target == 10000);
+        }
+    }
     auto m = load(root, "BH11");
     EventRuntime events(m);
     auto &life = events.life;
@@ -86,8 +124,48 @@ static void retailOrders(const std::filesystem::path &root) {
     assert(life.find(108)->targetGroup == 7 && life.find(108)->exclusive && !life.blind(108));
 }
 
+static void antiAircraftGun() {
+    Mission m;
+    m.objects.resize(1);
+    auto &gun = m.objects.front();
+    gun.type = 6334;
+    gun.id = 834;
+    Lifecycle current(m);
+    assert(current.damageStructure(gun.id, 99) && current.alive(gun.id));
+    assert(current.damageStructure(gun.id, 1) && !current.alive(gun.id));
+    assert(!current.damageStructure(gun.id, 100));
+
+    m.profile = SimulationProfile::Patrol;
+    Lifecycle old(m);
+    assert(!old.damageStructure(gun.id, 100) && old.alive(gun.id));
+    m.profile = SimulationProfile::Current;
+    gun.attributes = 1u << 21;
+    Lifecycle protectedGun(m);
+    assert(!protectedGun.damageStructure(gun.id, 100) && protectedGun.alive(gun.id));
+}
+
+static void garageTargets() {
+    Mission m;
+    for (int type : {2119, 2120, 2135}) {
+        m.objects = {{type, 50, 0, 0, 0, 0, "", 56}};
+        m.objects.front().attributes = 1u << 21;
+        Lifecycle life(m);
+        assert(!life.damageStructure(50, 150));
+        assert(life.apply({0, 3, 43, 56, 0, -1, -1, 0}));
+        assert(life.damageStructure(50, 99) && life.alive(50));
+        assert(life.damageStructure(50, 1) && !life.alive(50));
+        auto legacy = m;
+        legacy.profile = SimulationProfile::Patrol;
+        legacy.objects.front().attributes = 0;
+        assert(!Lifecycle(legacy).damageStructure(50, 150));
+    }
+}
+
 int main(int argc, char **argv) {
+    garageTargets();
+    antiAircraftGun();
     engagementOrders();
+    gunshipOrders();
     groupOrders();
     Mission m;
     Player p(m.start);

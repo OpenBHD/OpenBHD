@@ -23,7 +23,9 @@ class RouteRuntime {
             axis *= std::clamp(1. - remainder * 60., 0., 1.);
         return offset;
     }
-    static bool vehicle(const Object &object);
+    static bool vehicle(const Object &object, bool patrolBoats);
+    bool patrolBoat(int type) const { return armedBoats && type == 6330; }
+    bool harborBoat(int type) const { return currentRules && (type == 6252 || type == 6283); }
     static bool aircraft(int type) {
         return type == 1232 || type == 1236 || type == 1243 || type == 1269 || type == 1272 ||
                type == 1287 || type == 1289 || type == 6284 || type == 4643;
@@ -46,6 +48,14 @@ class RouteRuntime {
     bool dispatched(size_t source) const { return confirmed.count(source) > 0; }
     size_t fired = 0, moving = 0, reached = 0;
 
+    bool emptyPath(int route) const {
+        return route > 0 && route < 125 && emptyOneWay[route];
+    }
+    bool unnumberedStart(int route) const {
+        auto it = points.find({route, 0});
+        return currentRules && it != points.end() && it->second < objects.size() &&
+               objects[it->second].vehiclePoint == 0;
+    }
     bool controls(size_t index) const { return drivers.count(index) != 0; }
     void command(const EventRuntime::Command &cmd) {
         auto &d = drivers.at(cmd.index);
@@ -59,18 +69,27 @@ class RouteRuntime {
             landing.erase(cmd.index);
         if (cmd.waypointZ >= 0)
             d.waypointZ = cmd.waypointZ;
-        if (cmd.patrol >= 0)
+        // TS04 sends a Black Hawk onto a waypoint-altitude path
+        // without a speed. A separate zero-speed order holds it still.
+        if (currentRules && cmd.waypointZ == 1 && objects[cmd.index].type == 1272 &&
+            !d.airfield && !d.explicitSpeed)
+            d.patrol = 70;
+        if (cmd.patrol >= 0) {
+            d.explicitSpeed = true;
             d.patrol = cmd.patrol;
+        }
         if (cmd.combat >= 0)
             d.combat = cmd.combat;
     }
 
   private:
-    bool legacyReplay;
+    bool legacyReplay, currentRules, armedBoats;
+    std::array<bool, 125> emptyOneWay{};
     using Point = std::pair<int, int>;
     struct Driver {
         double patrol = 0, combat = 0, velocity = 0, coast = 0, approach = 1, roadScale = .88;
         double inbound = 1;
+        bool parkedJeep = false, explicitSpeed = false;
         bool airfield = false;
         bool embassy = false;
         int waypointZ = -1;

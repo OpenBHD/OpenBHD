@@ -136,7 +136,8 @@ void crossing(Mission m) {
     Player player(m.start);
     EventRuntime::Movement motion{routes.objects, [](size_t, int, int) { return false; }};
     motion.issue = [&](const auto &batch) { return patrol.issue(routes, batch); };
-    events.step(1.99, player, &motion);
+    const double departure = 144. / 62;
+    events.step(departure - .01, player, &motion);
     assert(events.latched(1) && !events.triggered[1]);
     events.step(.01, player, &motion);
     assert(events.triggered[1] && events.visible[0]);
@@ -156,7 +157,7 @@ void crossing(Mission m) {
     }
     assert(members == 2);
     // Isolate path following from terrain, combat and subsequent orders.
-    patrol.step(1900. / 62 - 2., routes.objects, player, events, freeToMove, level);
+    patrol.step(1900. / 62 - departure, routes.objects, player, events, freeToMove, level);
     for (const auto &o : routes.objects)
         if (o.id == 1429)
             assert(std::hypot(o.x - 486.7, o.y + 372.1) < 1.);
@@ -241,6 +242,27 @@ void following() {
     Patrol preview(m);
     preview.step(1, m.objects, p, events, freeToMove, level);
     assert(m.objects[1].x > 1 && m.objects[1].route == 127);
+}
+void rescuedPilot() {
+    Mission m;
+    m.objects = {object(6368, 1101, 0, 127)};
+    auto &pilot = m.objects.front();
+    pilot.group = 21;
+    pilot.team = 1;
+    EventRuntime events(m);
+    Patrol patrol(m);
+    Player p(m.start);
+    // Follow a right angle onto a narrow walkway. Cutting the corner
+    // would take the pilot off the walkway and leave him behind.
+    auto walkway = [](size_t, Vertex &v) {
+        return std::abs(v.y) < 1 || std::abs(v.x - 20) < 1;
+    };
+    for (int n = 0; n < 100; ++n) {
+        p.x = std::min(20., n * .5);
+        p.y = std::clamp(n * .5 - 20, 0., 20.);
+        patrol.step(.1, m.objects, p, events, freeToMove, walkway);
+    }
+    assert(std::abs(pilot.x - 20) < .1 && pilot.y > 14 && pilot.y < 19);
 }
 void playerSquad() {
     Mission m;
@@ -352,6 +374,46 @@ void coordinated() {
     assert(!patrol.fired && patrol.moving == 2);
     assert(routes.objects[2].x > 0 && routes.objects[3].x < 5);
 }
+void beyondLastPoint() {
+    Mission m;
+    m.start = object(6001, 90, 15);
+    m.actorStart = 3;
+    m.objects = {object(6005, 10, -20, 23), object(6005, 11, -40, 23, 1),
+                 object(6088, 12, 3, 0, 1), object(1765, 4235, 0)};
+    m.events = {{{}, {{0, 26, 0, 4235, 1, -1, -1, 0}, {0, 19, 0, 4235, 23, 2, -1, 0},
+                      {0, 5, 1, 1, 2, -1, -1, 0}}}};
+    RouteRuntime routes(m);
+    Patrol patrol(m);
+    EventRuntime events(m);
+    events.manageOrders();
+    Player p(m.start);
+    p.x = -50;
+    EventRuntime::Movement movement{routes.objects, {}};
+    movement.issue = [&](const auto &orders) { return patrol.issue(routes, orders); };
+    events.step(.1, p, &movement);
+    auto &soldier = routes.objects.back();
+    assert(events.triggered[0] && events.variables.at(1) == 2 && soldier.x == 3);
+    patrol.step(10, routes.objects, p, events, freeToMove, level);
+    assert(std::abs(soldier.x - m.start.x) < .3 && !patrol.visited(3, 23, 2));
+    assert(patrol.issue(routes, {{3, 4235, false, 23, 0}}));
+    patrol.step(1, routes.objects, p, events, freeToMove, level);
+    assert(soldier.x < 14);
+    auto bad = m;
+    bad.profile = SimulationProfile::Squad;
+    assert(!EventRuntime(bad).implemented[0]);
+    bad = m;
+    bad.objects[1].waypoint = 0;
+    assert(!EventRuntime(bad).implemented[0]);
+    bad.objects[1].waypoint = 3;
+    assert(!EventRuntime(bad).implemented[0]);
+    bad = m;
+    bad.events[0].actions[1][5] = 3;
+    assert(!EventRuntime(bad).implemented[0]);
+    bad = m;
+    bad.objects.back().type = 1276;
+    bad.objects.back().model = "G_Jeep";
+    assert(!EventRuntime(bad).implemented[0]);
+}
 void teleportBatch() {
     Mission m;
     m.actorStart = 4;
@@ -391,9 +453,11 @@ int main(int argc, char **argv) {
     redirects();
     following();
     teleportBatch();
+    beyondLastPoint();
     coordinated();
     groupFollow();
     playerSquad();
+    rescuedPilot();
     if (argc < 2)
         return 0;
     size_t total = 0;

@@ -153,6 +153,7 @@ Mission parse(const Bytes &d, const std::string &code, MapMode mode) {
     Mission m;
     m.code = code;
     m.title = field(d, 4, 32);
+    m.batchedStartup = true;
     m.saveLimit = std::min(9, int(d[555]));
     m.terrain = field(d, 68, 16);
     // BMS v17. Toggling this bit alone moves the compass north marker
@@ -237,18 +238,84 @@ Mission parse(const Bytes &d, const std::string &code, MapMode mode) {
     // return leg from a missing number, duplicate or incomplete table.
     if (d.size() - end >= 128 * 136) {
         size_t count = u32(d, 172), base = m.actorStart - count;
+        // Campaign Co-op inserts three starts without renumbering the
+        // lists. Accept an offset only if every referenced marker agrees
+        // with its list and the unshifted table fails that same check.
+        auto validTable = [&](size_t shift) {
+            for (size_t route = 1; route < 125; ++route) {
+                size_t row = end + route * 136, n = u32(d, row + 4);
+                if (n > 32)
+                    return false;
+                for (size_t j = 0; j < n; ++j) {
+                    size_t index = shift + u32(d, row + 8 + j * 4);
+                    if (index >= count || m.objects[base + index].type != 6005 ||
+                        m.objects[base + index].route != int(route))
+                        return false;
+                }
+            }
+            return true;
+        };
+        size_t shift = countStarts == 4 && !validTable(0) && validTable(3) ? 3 : 0;
+        // The co-op map can have a different marker partition from the
+        // campaign archive. Resolve the table before releasing its bytes.
+        for (size_t route = 1; route < 125; ++route) {
+            size_t row = end + route * 136, n = u32(d, row + 4);
+            if (!(u32(d, row) & 2) || !n)
+                continue;
+            auto &path = m.playerPaths.emplace_back();
+            if (n <= 32) {
+                for (size_t j = 0; j < n; ++j) {
+                    size_t index = shift + u32(d, row + 8 + j * 4);
+                    if (index >= count)
+                        break;
+                    path.push_back(base + index);
+                }
+            }
+            if (path.size() != n || m.objects[path.front()].route != int(route)) {
+                m.playerPaths.clear();
+                break;
+            }
+        }
         std::array<size_t, 125> totals{};
         for (const auto &o : m.objects)
             if (o.type == 6005 && o.route > 0 && o.route < 125)
                 ++totals[o.route];
         for (int route = 1; route < 125; ++route) {
             size_t row = end + route * 136, n = u32(d, row + 4);
+            // TS03 list 57 is explicitly one-way but contains no destinations.
+            // A missing directory, orphan markers or stale indices are different.
+            if (!n && !totals[route] && u32(d, row) == 1 &&
+                std::all_of(d.begin() + row + 8, d.begin() + row + 136,
+                            [](uint8_t byte) { return byte == 0; }))
+                m.emptyOneWay[route] = true;
             if (n < 2 || n > 32 || n != totals[route])
                 continue;
             std::array<Object *, 32> list{};
+            // TS03 uses one-way lists with every marker numbered zero.
+            // Verify a complete permutation before assigning vehicle positions.
+            // Keep the raw numbers for foot orders and waypoint conditions.
+            if (n >= 3 && u32(d, row) == 1) {
+                size_t k = 0;
+                for (; k < n; ++k) {
+                    size_t index = shift + u32(d, row + 8 + 4 * k);
+                    if (index >= count)
+                        break;
+                    auto &o = m.objects[base + index];
+                    if (o.type != 6005 || o.route != route || o.waypoint != 0 ||
+                        std::any_of(list.begin(), list.begin() + k,
+                                    [&](const Object *prior) { return prior->id == o.id; }))
+                        break;
+                    list[k] = &o;
+                }
+                if (k == n) {
+                    for (k = 0; k < n; ++k)
+                        list[k]->vehiclePoint = static_cast<int8_t>(k);
+                    continue;
+                }
+            }
             size_t j = 0;
             for (; j < n; ++j) {
-                size_t index = u32(d, row + 8 + 4 * j);
+                size_t index = shift + u32(d, row + 8 + 4 * j);
                 if (index >= count)
                     break;
                 auto &o = m.objects[base + index];

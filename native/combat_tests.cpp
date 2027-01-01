@@ -128,6 +128,83 @@ static void humveeAcquisition() {
     }
 }
 
+static void individualTargeting() {
+    Mission m;
+    m.actorStart = 1;
+    m.objects = {{1276, 1821, 0, 25, 0, 0, "G_Jeep"},
+                 {6270, 2482, 0, 0, 0, 0, "", 31},
+                 {1744, 57, 0, 17, 0, 0, "", 7},
+                 {1745, 59, 0, 20, 0, 0, "", 7}};
+    for (auto &o : m.objects)
+        o.team = o.id == 2482 ? 2 : 1;
+    m.objects[1].attackDistance = 40;
+    Lifecycle life(m);
+    Combat combat(m);
+    for (int i : {1, 2, 3})
+        combat.arm(i);
+    Player p(m.start), guest(m.start);
+    std::vector<Player *> squad{&p, &guest};
+    guest.y = 7;
+    int hidden = -1;
+    auto tick = [&] {
+        combat.step(
+            2, p, {0, 8, 1.68}, m.objects, [&](int i) { return life.alive(m.objects[i].id); },
+            [&](int, int id, Vertex, Vertex) { return id != hidden; },
+            [](int, Vertex, Vertex, double, bool) { return false; }, &life, &squad);
+        return combat.target(1);
+    };
+    auto order = [&](int kind, int id) {
+        assert(life.apply({0, kind, 0, kind >= 46 ? 31 : 2482, id, -1, -1, 0}));
+    };
+    assert(tick() == 4);
+    auto marked = m;
+    marked.objects.push_back({6001, 1, 0, 0, 0, 0, ""});
+    life = Lifecycle(marked);
+    order(47, 1);
+    assert(!life.known(1) && tick() == -1);
+    order(47, 10000);
+    assert(tick() == 4);
+    marked.objects.push_back(marked.objects.back());
+    const Record markerOrder{0, 47, 0, 31, 1, -1, -1, 0};
+    assert(!Lifecycle(marked).supports(markerOrder));
+    marked.objects.back().type = 6005;
+    assert(!Lifecycle(marked).supports(markerOrder));
+    order(42, 1821);
+    assert(tick() == 0);
+    hidden = 0;
+    assert(tick() == 4);
+    order(43, 1821);
+    assert(tick() == -1);
+    hidden = -1;
+    assert(tick() == 0);
+    order(44, 7);
+    assert(tick() == 2);
+    order(45, 7);
+    hidden = 2;
+    assert(tick() == 3);
+    order(46, 57);
+    assert(tick() == 4);
+    hidden = -1;
+    assert(tick() == 2);
+    order(47, 57);
+    assert(life.kill(57) && tick() == -1);
+    order(43, 10000);
+    p.alive = false;
+    assert(tick() == 4);
+    guest.alive = false;
+    assert(tick() == -1);
+    order(48, 7);
+    assert(tick() == 3 && !life.find(2482)->directOrder);
+    assert(!life.apply({0, 42, 0, 2482, 999, -1, -1, 0}));
+    assert(!life.apply({0, 47, 0, 31, 57, 0, -1, 0}));
+    assert(!life.apply({0, 43, 0, 1821, 57, -1, -1, 0}));
+    m.profile = SimulationProfile::Squad;
+    assert(!Lifecycle(m).supports({0, 43, 0, 2482, 10000, -1, -1, 0}));
+    m.profile = SimulationProfile::Current;
+    m.objects.push_back(m.objects[1]);
+    assert(!Lifecycle(m).supports({0, 47, 0, 31, 10000, -1, -1, 0}));
+}
+
 static void groupTargeting() {
     Mission m;
     m.actorStart = 1;
@@ -208,10 +285,178 @@ static void launcherCadence(SimulationProfile profile) {
     }
     assert(shots == 3 && p.health == 100);
 }
-int main() {
+static void aircraftOrders() {
+    Mission m;
+    m.actorStart = 2;
+    m.objects.resize(3);
+    for (int i = 0; i < 3; ++i) {
+        auto &o = m.objects[i];
+        o.id = 100 + i;
+        o.type = i == 2 ? 6305 : 1272;
+        o.group = i + 1;
+        o.team = i == 2 ? 2 : 1;
+        o.y = i == 2 ? 0 : 60 + i * 35;
+        o.z = i == 2 ? 0 : 25;
+        o.attackDistance = 180;
+        o.fov = 36;
+    }
+    Player p(m.start);
+    auto acquire = [&](int flag, int requested) {
+        Lifecycle life(m);
+        Combat combat(m);
+        combat.arm(2);
+        if (flag >= 0)
+            assert(life.apply({0, 3, 45, 3, flag, -1, -1, 0}));
+        if (requested)
+            assert(life.apply({0, 3, 44, 3, requested, -1, -1, 0}));
+        int fired = 0;
+        for (int i = 0; i < 80; ++i)
+            combat.step(
+                .05, p, {300, 0, 0}, m.objects, [](size_t) { return true; },
+                [](int, int, Vertex, Vertex) { return true; },
+                [&](int, Vertex, Vertex, double, bool) {
+                    ++fired;
+                    return false;
+                }, &life);
+        assert(bool(fired) == (combat.target(2) >= 0));
+        return combat.target(2);
+    };
+    assert(acquire(-1, 0) == 0);
+    assert(acquire(0, 101) == 1);
+    assert(acquire(1, 101) == 1);
+    m.objects[1].y = 200;
+    assert(acquire(1, 101) == 0);
+    m.objects[0].group = 3;
+    assert(!Lifecycle(m).supports({0, 3, 45, 3, 1, -1, -1, 0}));
+    m.objects[0].type = 6274;
+    Lifecycle mixed(m);
+    assert(mixed.apply({0, 3, 45, 3, 1, -1, -1, 0}));
+    assert(!mixed.find(100)->firing && mixed.find(102)->firing);
+    assert(!mixed.apply({0, 3, 45, 3, 2, -1, -1, 0}));
+    m.objects[1].y = 95;
+    m.objects[2].type = 1696;
+    assert(acquire(-1, 101) == -1);
+    m.objects[2].type = 6305;
+    m.profile = SimulationProfile::Squad;
+    assert(acquire(-1, 101) == -1);
+}
+
+static void alleyTarget() {
+    Mission m;
+    m.actorStart = 1;
+    m.objects = {{4300, 4577, 0, 30, 3, 0, ""},
+                 {1697, 4576, 0, 0, 0, 0, ""}};
+    m.objects[0].attributes = 1u << 21;
+    m.objects[1].team = 2;
+    m.objects[1].attackDistance = 90;
+    Record target{0, 43, 0, 4576, 4577, -1, -1, 0};
+    for (bool flag : {false, true}) {
+        m.objects[0].team = 0;
+        Lifecycle life(m);
+        Combat combat(m);
+        combat.arm(1);
+        Player p(m.start);
+        assert(life.apply(target));
+        if (flag)
+            assert(life.apply({0, 21, 45, 4576, 1, -1, -1, 0}));
+        assert(life.find(4576)->firing == flag);
+        int fired = 0;
+        auto step = [&] {
+            for (int i = 0; i < 80; ++i)
+                combat.step(
+                    .05, p, {1, 10, 1}, m.objects, [&](size_t j) { return life.alive(m.objects[j].id); },
+                    [](int, int, Vertex, Vertex) { return true; },
+                    [&](int, Vertex, Vertex, double, bool player) {
+                        assert(!player && combat.target(1) == 0);
+                        ++fired;
+                        return false;
+                    }, &life);
+        };
+        step();
+        assert(!fired);
+        assert(life.apply({0, 24, 0, 4577, 1, -1, -1, 0}));
+        m.objects[0].team = life.find(4577)->team;
+        step();
+        assert(fired);
+        int count = fired;
+        assert(life.apply({0, 20, 0, 4576, -1, -1, -1, 0}));
+        step();
+        assert(fired == count);
+    }
+    m.objects[0].attributes = 0;
+    assert(!Lifecycle(m).supports(target));
+    m.objects[0].attributes = 1u << 21;
+    m.profile = SimulationProfile::Squad;
+    assert(!Lifecycle(m).supports(target));
+}
+
+// Keep the installed SSN orders and teams. Use controlled sight lines and
+// positions so the player is closer than the requested carrier.
+static void vehicleOrder(const Mission &m, size_t event, int ssn, int carrier) {
+    auto index = [&](int id) {
+        auto it = std::find_if(m.objects.begin(), m.objects.end(), [id](auto &o) { return o.id == id; });
+        assert(it != m.objects.end());
+        return size_t(it - m.objects.begin());
+    };
+    const auto &actions = m.events.at(event).actions;
+    Record command{0, 21, 44, ssn, carrier, -1, -1, 0};
+    assert(std::find(actions.begin(), actions.end(), command) != actions.end());
+    auto shooter = index(ssn), vehicle = index(carrier);
+    assert(shooter >= m.actorStart && vehicle < m.actorStart);
+    auto objects = m.objects;
+    auto &o = objects[shooter];
+    auto &v = objects[vehicle];
+    assert(o.team == 2 && v.team == 1);
+    o.x = o.y = o.z = o.heading = 0;
+    o.attackDistance = 50;
+    v.x = 0;
+    v.y = 30;
+    v.z = 5;
+    Combat combat(m);
+    combat.arm(shooter);
+    Lifecycle life(m);
+    Player p(m.start);
+    p.carrier = carrier;
+    bool blocked = false;
+    auto tick = [&] {
+        combat.step(2, p, {0, 10, 1.68}, objects,
+                    [&](int i) { return life.alive(objects[i].id); },
+                    [&](int, int i, Vertex, Vertex) { return !blocked || i != int(vehicle); },
+                    [](int, Vertex, Vertex, double, bool) { return false; }, &life);
+        return combat.target(shooter);
+    };
+    int player = int(objects.size());
+    assert(tick() == player);
+    assert(life.apply(command));
+    assert(tick() == int(vehicle));
+    blocked = true;
+    assert(tick() == player);
+    blocked = false;
+    v.y = 60;
+    assert(tick() == player);
+    v.y = 30;
+    v.team = o.team;
+    assert(tick() == player);
+    v.team = 1;
+    assert(tick() == int(vehicle));
+    assert(life.apply({0, 21, 44, ssn, 0, -1, -1, 0}));
+    assert(tick() == player);
+}
+
+int main(int argc, char **argv) {
+    if (argc == 2) {
+        vehicleOrder(load(argv[1], "BH01"), 15, 140, 5);
+        auto pipeline = load(argv[1], "TS09");
+        // SSN 58 is a vehicle. This fixture covers the two infantry orders.
+        for (int shooter : {39, 25})
+            vehicleOrder(pipeline, 47, shooter, 60);
+    }
+    alleyTarget();
+    aircraftOrders();
     launcherCadence(SimulationProfile::Current);
     launcherCadence(SimulationProfile::Acquisition);
     groupTargeting();
+    individualTargeting();
     humveeAcquisition();
     convoy();
     scriptEffects();

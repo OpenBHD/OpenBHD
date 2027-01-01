@@ -90,5 +90,30 @@ int main(int argc, char **argv) {
         assert(!guns.onTurret(hull, hull.point({.3, 1, -.6}), true));
         assert(guns.nearest(formation, marker) == -1);
     }
-    std::cout << "TS06 and TS10 emplacement checks passed\n";
+    auto bh = load(argv[1], "BH17");
+    Mission pickup;
+    Vertex arrival{};
+    for (const auto &o : bh.objects) {
+        if (o.id == 3616)
+            pickup.objects.push_back(o);
+        if (o.route == 33 && o.type == 6005 && o.waypoint == 1)
+            arrival = {o.x, o.y, o.z};
+    }
+    auto street = loadWorld(argv[1], pickup);
+    assert(street.objects.size() == 1);
+    auto &truck = street.objects.front();
+    guns.load(argv[1], street);
+    double heading = pickup.objects.at(0).heading;
+    auto pivot = [&](Vertex point) { return truck.local(point - truck.position); };
+    auto close = [](Vertex a, Vertex b) { return dot(a - b, a - b) < .000004; };
+    assert(close(pivot(guns.feet(truck)), {.004, .615, -1.783}));
+    assert(close(pivot(guns.muzzle(truck, heading)), {.004, 2.065, .913}));
+    assert(close(pivot(guns.muzzle(truck, heading + 180)), {.010, 2.065, -2.419}));
+    assert(guns.nearest(street, arrival, 0) == 0);
+    assert(guns.nearest(street, arrival, 1) == -1);
+    assert(guns.nearest(street, arrival) == -1);
+    assert(guns.nearest(street, arrival + Vertex{0, 0, 3}, 0) == -1);
+    truck.visible = false;
+    assert(guns.nearest(street, arrival, 0) == -1);
+    std::cout << "BH17, TS06 and TS10 emplacement checks passed\n";
 }

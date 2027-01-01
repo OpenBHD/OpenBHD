@@ -100,6 +100,8 @@ inline int ropeCarrier(const Mission &m, const Object &actor) {
 // start. Match the two SSNs and the original relative transform, not nearby
 // troops. BH03's WAC also checks these three passengers via ssnridessn.
 inline int initialCarrier(const Mission &m, const Object &actor) {
+    if (actor.type == 6357 && m.profile != SimulationProfile::Current)
+        return -1;
     static constexpr struct {
         const char *mission;
         int vehicle, vehicleType, ssn, type;
@@ -154,6 +156,7 @@ inline int initialCarrier(const Mission &m, const Object &actor) {
         {"BH15", 200, 1256, 90, 1659, -152, 243, 253},
         {"BH15", 201, 1256, 161, 1711, 3, 309, 220},
         {"BH20", 2874, 1288, 2875, 1709, 179, -18, 107},
+        {"TS01", 67, 6252, 38, 6357, -3, 417, 139},
         {"TS01", 69, 1287, 32, 6200, -77, 159, -236},
         {"TS01", 69, 1287, 33, 6218, -64, -24, -251},
         {"TS01", 69, 1287, 34, 6217, 71, 158, -246},

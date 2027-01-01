@@ -66,18 +66,50 @@ The opening test passed 84 of 84 sessions with Campaign Co-op installed. Each of
 Run the full BH19 escort with separate Linux processes on loopback TCP. Each player uses the route and sight decisions from `mile_replay.hpp`, adapted to ordinary network movement, aim, trigger and reload controls. The test uses 100 ms simulation ticks, default rules and no revives.
 
 ```sh
-python3 -B native/coop_mile.py "$game" --jobs 3
+python3 -B native/coop_mile.py "$game" --mission BH19 --jobs 3
 ```
 
 The installed Campaign Co-op mission `ccbh19.bms` and its WAC ran without changes. All nine processes reported victory, three completed objectives, five surviving vehicles and the same 47 triggered events. The test compares final player health, ammunition, convoy health and event IDs between peers in each session.
 
 | Players | Mission time | Final health in slot order |
 | --- | --- | --- |
-| 2 | 422.9 s | 0, 18 |
-| 3 | 420.8 s | 0, 18, 26 |
-| 4 | 420.8 s | 0, 43, 50, 51 |
+| 2 | 419.9 s | 0, 100 |
+| 3 | 419.4 s | 46, 100, 100 |
+| 4 | 419.8 s | 46, 100, 100, 100 |
 
-In early attempts, players reached the corner together. An RPG launch from SSN 54 at tick 2189 was followed by a blast at tick 2200 that killed the entire two- and three-player teams. The controller now spaces departures from the regroup point by 1.5 seconds. The host player still died, and the remaining players finished the mission while the host process continued running. This test covers shared simulation and results. It does not exercise live human controls, rendering or play over a physical LAN.
+In early attempts, players reached the corner together. An RPG launch from SSN 54 at tick 2189 was followed by a blast at tick 2200 that killed the entire two- and three-player teams. The controller now spaces departures from the regroup point by 1.5 seconds. In the two-player replay the host died and the guest finished the mission while the host process continued running. This test covers shared simulation and results. It does not exercise live human controls, rendering or play over a physical LAN.
+
+### Drug Smuggling Harbor completion
+
+Install Campaign Co-op and run the TS01 replay from the project root.
+
+```sh
+python3 -B native/coop_mile.py "$game" --harbor --jobs 3
+```
+
+Each process controls one player from the insertion helicopter to extraction. The team regroups at the rail and rides the boat for 35.5 seconds together. The host plants both charges. Every process checks all six objectives, the boat spacing, both destroyed hulls and the final victory. The runner compares the results, including event IDs, player positions, health and ammunition.
+
+| Players | Mission time | Final health in slot order |
+| --- | --- | --- |
+| 2 | 734.0 s | 46, 64 |
+| 3 | 733.6 s | 46, 82, 82 |
+| 4 | 733.7 s | 82, 100, 100, 82 |
+
+Linux x64, Windows x64 under Wine and mixed sessions matched over loopback TCP. The mixed tests used a Windows host for three players and a Linux host for two and four players. The three AI squad members died during the pickup timeout. The original extraction trigger ends the mission when the first player enters the zone. The other players finished within 18 metres of the pickup marker. The separate scene test checks that all three AI soldiers can board on a faster approach.
+
+### Kharq Island Infiltration
+
+Install Campaign Co-op and Team Sabre. Run `sh native/coop_test.sh "$game" TS06 --jobs 1`. Look for three lines starting with `kharq`. Without the Campaign Co-op map, only the shorter checks run.
+
+The host operates the boat gun and plants charges. The other players cover the landing with rifles. Each process checks the boarding positions, player survival, resupply, all three objectives and both helicopter departures. The runner compares health, ammunition, positions and event history across peers.
+
+The four-player replay switches from 20 Hz to 10 Hz for the last 11 seconds of the approach. At a steady 20 Hz, the AI squad died before landing in the runs tested. All three teams use 10 Hz inland. These are automated Linux loopback tests with matching OpenBHD builds.
+
+### Gasoline Alley
+
+Install Campaign Co-op and run `sh native/coop_test.sh "$game" BH04 --jobs 3`. The three lines starting with `alley` report each player's health, truck, position in centimetres and ammunition. The runner compares these values and the triggered events across peers.
+
+The host fires the Humvee gun and handles the explosives. Passengers cover the approach with rifles. All players board the same truck through the rear step. The replay waits in cover until 331.5 seconds on the mission clock. A fixed wait after arrival put the four-player team ahead of the convoy.
 
 ## Dedicated host
 

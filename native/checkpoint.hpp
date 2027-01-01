@@ -167,6 +167,50 @@ inline Session restore(std::string_view payload, Journal &history, const std::fi
         }
         return stateDigest(next) == expected;
     };
+    auto priorClock = [&] {
+        if (!map.batchedStartup || std::none_of(map.events.begin(), map.events.end(),
+                [](const Event &e) { return e.triggers.empty() && e.delay > 0; }))
+            return false;
+        Mission prior = map;
+        prior.legacyPatrolBoats = true;
+        prior.batchedStartup = false;
+        return replay(prior);
+    };
+    auto priorPaths = [&] {
+        if (!map.vehiclePathRules() || std::none_of(map.objects.begin(), map.objects.end(), [](const Object &o) {
+                return o.vehiclePoint >= 0 || (!o.route && dispatchJeep(o.type));
+            }))
+            return false;
+        Mission prior = map;
+        prior.legacyVehiclePaths = true;
+        prior.legacyPatrolBoats = true;
+        prior.batchedStartup = false;
+        return replay(prior);
+    };
+    auto priorPatrolBoats = [&] {
+        if (!map.patrolBoatRules() || std::none_of(map.objects.begin(), map.objects.end(),
+                                                  [](const Object &o) { return o.type == 6330; }))
+            return false;
+        Mission prior = map;
+        prior.legacyPatrolBoats = true;
+        return replay(prior);
+    };
+    auto priorBoats = [&] {
+        if (std::none_of(map.objects.begin(), map.objects.end(), [](const Object &o) {
+                return o.type == 6252 || o.type == 6283;
+            }))
+            return false;
+        Mission prior = map;
+        prior.profile = SimulationProfile::Squad;
+        return replay(prior);
+    };
+    auto priorSquad = [&] {
+        if (std::none_of(map.objects.begin(), map.objects.end(), squadRunner))
+            return false;
+        Mission prior = map;
+        prior.profile = SimulationProfile::Groups;
+        return replay(prior);
+    };
     auto priorGroups = [&] {
         if (!next.scene.missionEvents().hasTransfers)
             return false;
@@ -218,7 +262,8 @@ inline Session restore(std::string_view payload, Journal &history, const std::fi
         prior.profile = SimulationProfile::Patrol;
         return replay(prior);
     };
-    if (!replay(map) && !priorGroups() && !priorApproach() && !priorRecipients() && !priorLauncher() && !originalConvoy()) {
+    if (!replay(map) && !priorPatrolBoats() && !priorClock() && !priorPaths() && !priorBoats() && !priorSquad() &&
+        !priorGroups() && !priorApproach() && !priorRecipients() && !priorLauncher() && !originalConvoy()) {
         // Retry each earlier profile at most once, with the same validated
         // input records. Only a full state match can replace the live scene.
         Mission prior = map;

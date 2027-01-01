@@ -1,4 +1,5 @@
 #include "routes.hpp"
+#include "patrol.hpp"
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -6,6 +7,39 @@
 
 using namespace bhd;
 namespace {
+void altitudeOrders() {
+    Mission m;
+    m.objects = {{1272, 100, 0, 285, 80, 0, "H_BHawk", 20},
+                 {6005, 211, 0, 580, 80, 0, "", 0, 2, 0},
+                 {6005, 212, 0, 880, 80, 0, "", 0, 2, 1}};
+    m.actorStart = m.objects.size();
+    EventRuntime events(m);
+    Player player(m.start);
+    auto distance = [&](int speed, bool before) {
+        RouteRuntime routes(m);
+        EventRuntime::Command order{0, 100, true};
+        order.patrol = speed;
+        if (before)
+            routes.command(order);
+        EventRuntime::Command flight{0, 100, true};
+        flight.route = 2;
+        flight.point = 0;
+        flight.waypointZ = 1;
+        routes.command(flight);
+        if (!before)
+            routes.command(order);
+        routes.step(783. / 62, player, events);
+        return routes.objects[0].y - 285;
+    };
+    // probe_aircraft.py --flight, third save at tick 783.
+    assert(std::abs(distance(-1, false) - 341.36) < 3);
+    assert(distance(0, false) == 0 && distance(0, true) == 0);
+    assert(std::abs(distance(25, true) - 120.19) < 3);
+    assert(std::abs(distance(110, false) - 524.69) < 16);
+    m.profile = SimulationProfile::Squad;
+    assert(distance(-1, false) == 0);
+}
+
 void testOrders() {
     Mission m;
     m.objects = {{1286, 19, 0, 0, 0, 0, "G_Jeep", 3},
@@ -50,6 +84,104 @@ void testOrders() {
     RouteRuntime duplicate(m);
     duplicate.step(4, p, events);
     assert(!duplicate.moving && duplicate.objects[0].y == 0);
+}
+
+void vehicleLists() {
+    // Same geometry and command, with the BMS table stored in reverse object order.
+    for (int type : {1276, 1239}) {
+        for (bool numbered : {false, true}) {
+            Mission m;
+            m.objects = {{type, 19, 0, 0, 0, 0, "G_Jeep", 3},
+                         {6005, 10, 32, 15, 0, 0, "", 0, 5},
+                         {6005, 11, 15, 70, 0, 0, "", 0, 5},
+                         {6005, 12, 0, 40, 0, 0, "", 0, 5}};
+            for (int j = 0; j < 3; ++j) {
+                auto &point = m.objects[3 - j];
+                if (numbered)
+                    point.waypoint = j;
+                else
+                    point.vehiclePoint = j;
+            }
+            m.events = {{{}, {{0, 1, 0, 3, 5, 0, -1, 0}}}};
+            EventRuntime events(m);
+            assert(events.implemented[0]);
+            events.manageOrders();
+            RouteRuntime routes(m);
+            Patrol patrol(m);
+            Player player(m.start);
+            EventRuntime::Movement motion{routes.objects, [](size_t, int, int) { return false; }};
+            motion.issue = [&](const auto &batch) { return patrol.issue(routes, batch); };
+            events.step(0, player, &motion);
+            assert(events.triggered[0] && routes.objects[0].route == 5);
+            routes.step(256. / 62, player, events);
+            auto &jeep = routes.objects[0];
+            assert(jeep.x == 0 && jeep.y > 26 && jeep.y < 31);
+            routes.step((712. - 256) / 62, player, events);
+            assert(jeep.waypoint == 2 && jeep.y > 56 && jeep.x > 24);
+            routes.step(8, player, events);
+            assert(routes.reached == 3 && std::hypot(jeep.x - 32, jeep.y - 11) < 2);
+            auto end = jeep.y;
+            routes.step(1, player, events);
+            assert(end == jeep.y);
+            RouteRuntime stopped(m);
+            assert(patrol.issue(stopped, {{0, 19, true, 5, 0, 0, 0}}));
+            stopped.step(6, player, events);
+            assert(!stopped.moving && stopped.objects[0].y == 0);
+            if (!numbered) {
+                assert(!patrol.issue(stopped, {{0, 19, true, 5, 1}}));
+                m.legacyVehiclePaths = true;
+                assert(!EventRuntime(m).implemented[0]);
+                assert(!RouteRuntime(m).unnumberedStart(5));
+            }
+        }
+    }
+}
+
+void emptyDispatch() {
+    Mission m;
+    m.objects = {{1239, 19, 0, 0, 0, 0, "G_Jeep", 57},
+                 {1274, 20, 56, 0, 0, 0, "G_Jeep", 57},
+                 {6005, 21, 0, 40, 0, 0, "", 0, 65}};
+    m.events = {{{}, {{0, 1, 0, 57, 65, 0, -1, 0}}},
+                {{}, {{0, 1, 0, 57, 57, 0, -1, 0}, {0, 5, 1, 1, 2, -1, -1, 0}}},
+                {{{0, 3, 0, 1, -1, -1, -1, 0}, {0, 4, 1, 1, 2, -1, -1, 0}},
+                 {{0, 35, 0, 1, 1, -1, -1, 0}}}};
+    m.events[1].delay = 3 * 64 * 65536;
+    assert(!EventRuntime(m).implemented[1]);
+    m.emptyOneWay[57] = true;
+    for (int hz : {32, 62, 64, 125}) {
+        EventRuntime events(m);
+        events.manageOrders();
+        RouteRuntime routes(m);
+        Patrol patrol(m);
+        Player p(m.start);
+        EventRuntime::Movement motion{routes.objects, [](size_t, int, int) { return false; }};
+        motion.issue = [&](const auto &batch) { return patrol.issue(routes, batch); };
+        auto advance = [&](int seconds) {
+            for (int i = 0; i < hz * seconds; ++i) {
+                events.step(1. / hz, p, &motion);
+                routes.step(1. / hz, p, events);
+            }
+        };
+        advance(2);
+        assert(events.triggered[0] && !events.triggered[1] && !events.triggered[2]);
+        advance(2);
+        assert(events.triggered[1] && events.triggered[2]);
+        assert(routes.objects[0].route == 57 && routes.objects[1].route == 57);
+        const auto y = routes.objects[0].y;
+        advance(4);
+        auto &a = routes.objects[0], &b = routes.objects[1];
+        assert(a.y > y && std::hypot(a.x, a.y - 31.94) < 3);
+        assert(std::hypot(b.x - 32.55, b.y - 21.18) < 4);
+        auto first = a.y, second = b.y;
+        advance(3);
+        assert(a.y == first && b.y == second && !routes.reached);
+    }
+    m.objects[1].type = 1216;
+    assert(!EventRuntime(m).implemented[1]);
+    m.objects[1].type = 1274;
+    m.legacyVehiclePaths = true;
+    assert(!EventRuntime(m).implemented[1]);
 }
 
 void circuit() {
@@ -236,6 +368,58 @@ void markaDeparture(const Mission &mission) {
     assert(!routes.dispatched(20));
 }
 
+void jungleBoat(const Mission &m) {
+    EventRuntime events(m);
+    assert(events.implemented[0] && events.implemented[40]);
+    Player player(m.start);
+    RouteRuntime boat(m);
+    boat.water = m.waterLevel * .5;
+    assert(boat.carrier >= 0);
+    auto &o = boat.objects.at(boat.carrier);
+    assert(o.id == 258 && o.type == 6214);
+    EventRuntime::Movement move{boat.objects, {}};
+    move.issue = [&](const auto &commands) {
+        // The route and speed apply to the player boat. The absent
+        // escort must neither suppress this batch nor duplicate it.
+        assert(commands.size() == 2);
+        for (auto &cmd : commands) {
+            assert(cmd.id == 258);
+            boat.command(cmd);
+        }
+        return true;
+    };
+    events.step(0, player, &move);
+    assert(events.triggered[0] && events.latched(40) && !events.triggered[40]);
+    int previous = 0;
+    auto sample = [&](int tick, double x, double y) {
+        boat.step((tick - previous) / 62., player, events);
+        previous = tick;
+        assert(std::hypot(o.x - x, o.y - y) < 11.);
+        assert(o.z == boat.water && boat.speed(boat.carrier) == 30);
+    };
+    sample(233, 85.820, -1588.418);
+    sample(495, 61.816, -1546.238);
+    sample(1088, 53.675, -1412.222);
+    sample(1636, 75.221, -1301.125);
+    sample(1877, 100.733, -1246.606);
+
+    // Compare the same thirty seconds in one-second steps and at server rates.
+    auto track = [&](int hz) {
+        RouteRuntime r(m);
+        r.water = boat.water;
+        EventRuntime state(m);
+        for (int i = 0; i < 30 * hz; ++i)
+            r.step(1. / hz, player, state);
+        return r.objects.at(r.carrier);
+    };
+    const auto reference = track(1);
+    for (int hz : {32, 64, 125}) {
+        const auto other = track(hz);
+        assert(other.waypoint == reference.waypoint && other.route == reference.route);
+        assert(std::hypot(other.x - reference.x, other.y - reference.y) < 1.e-6);
+    }
+}
+
 void riverLanding(const Mission &mission) {
     RouteRuntime r(mission);
     r.water = mission.waterLevel * .5;
@@ -260,6 +444,102 @@ void riverLanding(const Mission &mission) {
     sample(2126, 540.123, -307.086, 5);
     sample(3117, 540.754, -307.095, 0);
     sample(5592, 540.754, -307.095, 0);
+}
+
+void reliefFlight(Mission m) {
+    RouteRuntime routes(m);
+    EventRuntime events(m);
+    Player p(m.start);
+    int dispatched = 0;
+    for (size_t i = 0; i < m.objects.size(); ++i) {
+        const auto &o = m.objects[i];
+        if (o.id != 775 && o.id != 852)
+            continue;
+        assert(o.type == 1289 && !o.route);
+        routes.step(.1, p, events);
+        const auto &aircraft = routes.objects[i];
+        assert(aircraft.x == o.x && aircraft.y == o.y);
+        EventRuntime::Command dispatch{i, o.id, true, o.id == 775 ? 18 : 22, 0};
+        routes.command(dispatch);
+        routes.step(2, p, events);
+        assert(std::hypot(aircraft.x - o.x, aircraft.y - o.y) > 1);
+        routes.command({i, o.id, true, 0, -1, 0});
+        routes.command(dispatch);
+        const auto stopped = aircraft;
+        routes.step(1, p, events);
+        assert(routes.speed(i) == 0 && aircraft.x == stopped.x && aircraft.y == stopped.y);
+        m.profile = SimulationProfile::Patrol;
+        RouteRuntime legacy(m);
+        legacy.command(dispatch);
+        assert(legacy.speed(i) == 0);
+        ++dispatched;
+    }
+    assert(dispatched == 2);
+}
+
+void patrolBoats(Mission m) {
+    EventRuntime events(m);
+    RouteRuntime routes(m);
+    Player p(m.start);
+    routes.water = m.waterLevel * .5;
+    assert(routes.water > 0);
+    auto index = [&](int id) {
+        for (size_t i = 0; i < routes.objects.size(); ++i)
+            if (routes.objects[i].id == id)
+                return i;
+        return routes.objects.size();
+    };
+    auto lead = index(314);
+    assert(routes.controls(lead));
+    auto variant = routes.objects.at(lead);
+    variant.model = "WMG_VF";
+    assert(RouteRuntime::vehicle(variant, true));
+    variant.type = 6214;
+    assert(!RouteRuntime::vehicle(variant, true));
+    EventRuntime::Movement movement{routes.objects, {}};
+    movement.issue = [&](const auto &commands) {
+        for (const auto &cmd : commands)
+            if (cmd.vehicle)
+                routes.command(cmd);
+        return true;
+    };
+    auto enter = [&](int id) {
+        for (const auto &a : m.areas)
+            if (a[0] == id) {
+                p.x = (double(a[1]) + a[2]) / 131072;
+                p.y = (double(a[3]) + a[4]) / 131072;
+                events.step(0, p, &movement);
+                return;
+            }
+        assert(false);
+    };
+    auto check = [&](int id, int list, int point, int speed) {
+        auto i = index(id);
+        const auto &o = routes.objects.at(i);
+        assert(o.route == list && o.waypoint == point && routes.speed(i) == speed);
+    };
+    enter(40);
+    assert(events.triggered[14]);
+    check(314, 4, 0, 75);
+    check(326, 5, 0, 75);
+    check(612, 6, 5, 75);
+    routes.step(.5, p, events);
+    const auto stopped = routes.objects.at(lead);
+    assert(stopped.z == routes.water && !events.triggered[21]);
+    assert(std::hypot(stopped.x - m.objects[lead].x, stopped.y - m.objects[lead].y) > 1);
+    assert(events.life.kill(314));
+    events.step(0, p, &movement);
+    assert(events.triggered[21]);
+    check(1808, 4, 4, 75);
+    enter(20);
+    assert(events.triggered[23]);
+    check(1695, 6, 3, 75);
+    check(1813, 6, 4, 45);
+    check(1818, 6, 3, 75);
+    routes.step(1, p, events);
+    assert(routes.objects[lead].x == stopped.x && routes.objects[lead].y == stopped.y);
+    m.legacyPatrolBoats = true;
+    assert(!RouteRuntime(m).controls(lead) && !EventRuntime(m).implemented[14]);
 }
 
 void retail(const std::filesystem::path &root) {
@@ -291,10 +571,20 @@ void retail(const std::filesystem::path &root) {
             assert(r.reached >= 15);
         } else if (code == "BH02") {
             riverLanding(mission);
+        } else if (code == "TS06") {
+            patrolBoats(mission);
+            reliefFlight(mission);
         } else if (code == "TS01" || code == "TS02" || code == "TS03") {
             assert(r.carrier >= 0);
             auto &o = r.objects[r.carrier];
             assert(o.route == (code == "TS03" ? 2 : 1));
+            if (code == "TS03") {
+                jungleBoat(mission);
+                for (int route : {52, 55, 65})
+                    assert(r.unnumberedStart(route));
+                for (int index : {13, 17, 21, 22})
+                    assert(events.implemented.at(index));
+            }
             if (code == "TS02") {
                 auto next = [&](int route, int point) {
                     for (const auto &v : mission.objects)
@@ -357,7 +647,10 @@ void retail(const std::filesystem::path &root) {
 }
 } // namespace
 int main(int argc, char **argv) {
+    altitudeOrders();
     testOrders();
+    vehicleLists();
+    emptyDispatch();
     highRateCarrier();
     circuit();
     verticalLeg();

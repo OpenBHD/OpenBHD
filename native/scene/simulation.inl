@@ -31,6 +31,34 @@ bool Scene::jump(const Player &p, const Terrain &t) {
     return true;
 }
 
+// The generator house opens inward on approach and stays open. Advance
+// the shared hinge once per world frame, even when a guest reaches it first.
+inline void Scene::Data::openDoors(const Player &player, double dt) {
+    for (auto &door : doors) {
+        auto &obj = world.objects[door.instance];
+        if (!obj.visible || door.open >= 1)
+            continue;
+        auto &hinge = obj.joints[door.joint];
+        auto nearby = [&](const Player &p) {
+            if (!p.alive || p.carrier)
+                return false;
+            auto rel = obj.local(Vertex{p.x, p.y, p.z} - obj.position) - hinge.pivot;
+            // The 1.54 metre leaf extends along negative model X.
+            return std::abs(rel.x + .77) < 1.1 && std::abs(rel.y + 1.46) < 1 &&
+                   std::abs(rel.z) < 2;
+        };
+        if (!door.open && !nearby(player) &&
+            std::none_of(events.members.begin(), events.members.end(),
+                         [&](auto *p) { return p && nearby(*p); }))
+            continue;
+        door.open = std::min(1., door.open + dt * 4);
+        double angle = hinge.travel * door.open;
+        double cs = std::cos(angle), sn = std::sin(angle);
+        hinge.x = {cs, 0, sn};
+        hinge.z = {-sn, 0, cs};
+    }
+}
+
 void Scene::move(Player &p, const Terrain &t, double dt, double f, double s, double turn,
                  double pitch, int lean, Rifle *rifle) {
     if (!data)
@@ -41,6 +69,7 @@ void Scene::move(Player &p, const Terrain &t, double dt, double f, double s, dou
     if (lead)
         d.reports.clear();
     p.waterSound = WaterSound::Silent;
+    if (!p.alive) d.grip = {};
     if (!p.alive || d.events.result != EventRuntime::Result::Running) {
         if (!lead) return;
         // Freeze the world while delayed death triggers and closing lines finish.
@@ -56,8 +85,10 @@ void Scene::move(Player &p, const Terrain &t, double dt, double f, double s, dou
         d.planted.clear();
         d.detonate = false;
     }
-    if (lead)
+    if (lead) {
+        d.openDoors(p, dt);
         d.vehicles(p, t, dt);
+    }
     else if (d.ride.active()) {
         const auto &obj = d.world.objects.at(d.ride.index);
         auto position = obj.point(d.ride.feet);
@@ -69,17 +100,26 @@ void Scene::move(Player &p, const Terrain &t, double dt, double f, double s, dou
         p.y = position.y;
         p.z = position.z;
     }
-    if (d.climbing) {
+    if (d.useLadder(p, dt, f, turn)) {
+        if (rifle) rifle->release();
+        d.stride = 0;
+    } else if (d.climbing) {
         p.step(dt, 0, 0, turn);
         auto &hull = d.world.objects[d.climb.seat];
         auto at = d.climb.step(hull, dt);
         p.x = at.x;
         p.y = at.y;
         p.z = at.z;
-        if (d.climb.phase == 1) {
+        if (!hull.visible || (d.climb.exiting && d.climb.phase == 1)) {
+            d.climbing = false;
+            d.immersion.grounded = false;
+            d.velocity = 0;
+        } else if (d.climb.phase == 1) {
             d.climbing = false;
             d.ride.index = int(d.climb.seat);
             d.ride.feet = d.climb.finish;
+            if (!lead)
+                d.team[d.current].yaw = std::atan2(hull.s, hull.c);
             d.routes.carrier = hull.object;
             d.ride.ssn = p.carrier = d.routes.objects[hull.object].id;
             d.walkingDeck = true;
@@ -96,16 +136,29 @@ void Scene::move(Player &p, const Terrain &t, double dt, double f, double s, dou
         if (d.boardingCabin && d.jump.time >= d.jump.duration) {
             d.boardingCabin = false;
             const auto &hull = d.world.objects.at(d.returnSeat.index);
+            const bool pickup = d.returnSeat.pickup;
+            auto goal = hull.point(d.returnSeat.feet);
+            auto offset = goal - d.jump.to;
             if (hull.visible && d.stationary.count(hull.object) &&
-                d.routes.landing.count(hull.object)) {
+                (pickup ? d.routes.objects[hull.object].team == 1 && dot(offset, offset) < .01 &&
+                              d.events.life.alive(d.returnSeat.ssn)
+                        : d.routes.landing.count(hull.object))) {
                 d.ride = d.returnSeat;
+                d.ride.pickup = false;
                 d.returnSeat = {};
                 p.carrier = d.ride.ssn;
                 d.routes.carrier = hull.object;
                 d.velocity = 0;
                 d.immersion.grounded = true;
-            } else
+            } else {
+                if (pickup) {
+                    p.x = d.jump.from.x;
+                    p.y = d.jump.from.y;
+                    p.z = d.jump.from.z;
+                    d.returnSeat = {};
+                }
                 d.immersion.grounded = false;
+            }
         }
     } else if (d.ride.active() && !d.walkingDeck) {
         auto &vehicle = d.world.objects[d.ride.index];
@@ -178,14 +231,19 @@ void Scene::move(Player &p, const Terrain &t, double dt, double f, double s, dou
                 return;
             Vertex ray{a / step, b / step, 0};
             double head = std::max(p.eyeHeight(), Player::height(p.posture));
-            for (double height : {std::min(.48, head * .5), head * (1.1 / 1.68), head})
-                if (d.trace({p.x, p.y, p.z + height}, ray, step + .3) < step + .3)
+            for (double height : {std::min(.48, head * .5), head * (1.1 / 1.68), head}) {
+                int obstacle = -1;
+                if (d.trace({p.x, p.y, p.z + height}, ray, step + .3, &obstacle) >= step + .3)
+                    continue;
+                if (height != .48 || !d.stairStep(p, ray, step, head, obstacle))
                     return;
+                break;
+            }
             p.x += a;
             p.y += b;
         };
         if (!p.carrier && p.z < t.water && p.z + p.eyeHeight() > t.water && (dx || dy) &&
-            d.board({x, y, p.z}, {dx, dy, 0}, d.climb)) {
+            d.board(t, {x, y, p.z}, {dx, dy, 0}, d.climb)) {
             d.climbing = true;
             dx = dy = 0;
         }
@@ -198,6 +256,20 @@ void Scene::move(Player &p, const Terrain &t, double dt, double f, double s, dou
         double down = d.trace({p.x, p.y, p.z + .44}, {0, 0, -1}, 10000, &support);
         if (down < 10000)
             floor = std::max(floor, p.z + .44 - down);
+        // A point ray can pass between the rope bridge planks. Check
+        // the player's footprint for a nearby intact board at foot level.
+        if (d.bridgeSteps && floor < p.z - .3 && !d.walkingDeck) {
+            for (auto offset : {Vertex{.25, 0, 0}, Vertex{-.25, 0, 0},
+                                Vertex{0, .25, 0}, Vertex{0, -.25, 0}}) {
+                int board = -1;
+                auto foot = Vertex{p.x, p.y, p.z + .44} + offset;
+                double gap = d.trace(foot, {0, 0, -1}, .88, &board);
+                if (board >= 0 && d.routes.objects[board].type == 6274 && foot.z - gap > floor) {
+                    floor = foot.z - gap;
+                    support = board;
+                }
+            }
+        }
         d.immersion.step(p, d.velocity, floor, t.water, d.water.current,
                          std::hypot(p.x - x, p.y - y), dt,
                          f * std::sin(pitch * .017453292519943295));
@@ -205,7 +277,8 @@ void Scene::move(Player &p, const Terrain &t, double dt, double f, double s, dou
         // boat turns and allow the player to walk or fall off either side.
         if ((d.immersion.grounded || (d.walkingDeck && d.routes.carrier == support)) &&
             support >= 0 &&
-            (d.routes.objects[support].type == 6214 || d.routes.objects[support].type == 6324) &&
+            (d.routes.objects[support].type == 6214 || d.routes.objects[support].type == 6324 ||
+             (d.routes.objects[support].type == 6252 && d.routes.harborBoat(6252))) &&
             floor > t.water) {
             for (auto index : d.dynamic) {
                 auto &hull = d.world.objects[index];
@@ -225,7 +298,7 @@ void Scene::move(Player &p, const Terrain &t, double dt, double f, double s, dou
             d.routes.carrier = -1;
         }
     }
-    if (p.carrier || d.climbing || (t.water > 0 && p.z < t.water && !d.immersion.grounded)) {
+    if (p.carrier || d.climbing || d.grip.active() || (t.water > 0 && p.z < t.water && !d.immersion.grounded)) {
         d.roll = 0;
         d.turnFraction = d.lean = 0;
         p.setPosture(Posture::Standing);
@@ -275,7 +348,8 @@ void Scene::move(Player &p, const Terrain &t, double dt, double f, double s, dou
             if (length < 1e-8)
                 return false;
             double floor = t.height(v.x, v.y);
-            if (d.swimmers.count(i)) {
+            bool river = d.harborCrossing && o.group == 1 && squadRunner(o) && t.water > 0;
+            if (!river && d.swimmers.count(i)) {
                 v.z = std::max(floor, t.water - 1.37);
                 if (floor >= t.water - .35) {
                     d.swimmers.erase(i);
@@ -289,12 +363,44 @@ void Scene::move(Player &p, const Terrain &t, double dt, double f, double s, dou
             double drop = d.trace({v.x, v.y, o.z + .45}, {0, 0, -1}, 1.25, nullptr, int(i));
             if (drop < 1.25)
                 floor = std::max(floor, o.z + .45 - drop);
-            if (floor < t.water - .35 || o.z - floor > .8)
+            // The rope bridge has a raised abutment and gaps between
+            // planks. Check the next foothold before rejecting the step.
+            if (d.bridgeSteps) {
+                int hit = -1;
+                double lip = d.trace({v.x, v.y, o.z + .65}, {0, 0, -1}, .20, &hit, int(i));
+                if (hit >= 0 && (d.routes.objects[hit].type == 6275 ||
+                                 d.routes.objects[hit].type == 6274))
+                    floor = std::max(floor, o.z + .65 - lip);
+                if (o.z - floor > .25 || floor < t.water - .35) {
+                    for (double stride : {.25, .5}) {
+                        auto toe = Vertex{v.x, v.y, o.z + .45} + delta * (stride / length);
+                        hit = -1;
+                        double down = d.trace(toe, {0, 0, -1}, 1.25, &hit, int(i));
+                        if (hit >= 0 && d.routes.objects[hit].type == 6274) {
+                            floor = std::max(floor, toe.z - down);
+                            break;
+                        }
+                    }
+                }
+            }
+            bool swimming = floor < t.water - .35;
+            if (swimming && river)
+                floor = std::max(floor, t.water - 1.37);
+            if ((swimming && !river) || o.z - floor > .8)
                 return false;
+            double base = floor > o.z + .45 ? floor : o.z;
             for (double h : {.6, 1.45})
-                if (d.trace({o.x, o.y, o.z + h}, delta * (1. / length), length + .2, nullptr,
+                if (d.trace({o.x, o.y, base + h}, delta * (1. / length), length + .2, nullptr,
                             int(i)) < length + .2)
                     return false;
+            if (river && swimming != bool(d.swimmers.count(i))) {
+                if (swimming) {
+                    d.swimmers.insert(i);
+                    d.water.current.splash({v.x, v.y, t.water}, .3);
+                } else
+                    d.swimmers.erase(i);
+                d.people.swimming(i, swimming);
+            }
             v.z = floor;
             return true;
         });
@@ -365,6 +471,7 @@ void Scene::move(Player &p, const Terrain &t, double dt, double f, double s, dou
             o.team = unit->team;
         }
     d.kick = std::max(0., d.kick - dt);
+    if (!p.alive) d.grip = {};
     if (!p.alive)
         status = "Killed in action    F5  Restart";
     else if (d.events.result != EventRuntime::Result::Running)

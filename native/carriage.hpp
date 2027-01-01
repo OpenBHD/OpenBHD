@@ -51,6 +51,7 @@ struct Carriage {
     double eyeHeight = 1.68, yaw = 0;
     std::string weapon;
     bool seated = false;
+    bool pickup = false;
     double hipHeight = 0;
     bool active() const { return index >= 0; }
     bool armed() const { return active() && !weapon.empty(); }
@@ -141,7 +142,7 @@ struct Carriage {
             if (!armed() || selected != i)
                 draw(doors[i].socket);
     }
-    static double deck(const Instance &obj, Vertex local) {
+    static double deckSurface(const Instance &obj, Vertex local) {
         // Use the actual horizontal cabin deck beneath the BMS marker. Some
         // starts have their feet above the deck, others start just below it.
         double surface = -INFINITY;
@@ -152,6 +153,10 @@ struct Carriage {
             double y = local.y + .32 - intersect(local + Vertex{0, .32, 0}, {0, -1, 0}, tri);
             surface = std::max(surface, y);
         }
+        return surface;
+    }
+    static double deck(const Instance &obj, Vertex local) {
+        double surface = deckSurface(obj, local);
         return std::isfinite(surface) ? surface : local.y;
     }
 

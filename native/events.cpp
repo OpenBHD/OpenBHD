@@ -11,7 +11,7 @@
 namespace bhd {
 namespace {
 // The common delay increment in BMS v17 is 64 fixed-point ticks.
-// This timing model is an approximation until compared to retail playback.
+// Repeating intervals still use continuous time. Startup delays use the BMS table.
 constexpr double unit = 1.0 / (64 * 65536);
 
 // sample.mis events 0, 5-6 and 10-12 identify visibility, win/loss
@@ -77,6 +77,9 @@ void EventRuntime::healthLoss(int id, int before, int after) {
 bool EventRuntime::accepts(const Record &t, const Mission &mission) const {
     if ((t[0] != 0 && t[0] != 1) || t[7] || t[6] != -1)
         return false;
+    if (t == Record{t[0], 2, 11, 10000, t[4], -1, -1, 0})
+        return std::any_of(manuals.begin(), manuals.end(),
+                           [&](const Manual &item) { return item.group == t[4]; });
     if (t[1] == 2 && t[2] == 6)
         return t[4] > 0 && t[5] == -1 && lostHealth.count(t[3]);
     if ((t[1] == 1 || t[1] == 2) &&
@@ -108,7 +111,7 @@ bool EventRuntime::accepts(const Record &t, const Mission &mission) const {
                 return false;
             // Every vehicle has a persistent arrival history. A missing
             // infantry walker (for example a passenger) cannot prove NOT.
-            if (t[2] == 7 && t[0] && !RouteRuntime::vehicle(mission.objects[who.first]))
+            if (t[2] == 7 && t[0] && !RouteRuntime::vehicle(mission.objects[who.first], mission.patrolBoatRules()))
                 return false;
         }
         if (t[2] == 10)
@@ -131,7 +134,41 @@ bool EventRuntime::accepts(const Record &t, const Mission &mission) const {
     return false;
 }
 
+// The player retains the first manual after leaving the pickup site.
+// The training probe brackets the horizontal threshold between .75 and
+// 1 metre. Height tolerance is provisional for items placed on tables.
+void EventRuntime::collectManual(const Player &player, const Movement &movement) {
+    for (const auto &item : manuals) {
+        if (item.index >= movement.objects.size() || !life.alive(item.id))
+            continue;
+        const auto &o = movement.objects[item.index];
+        if (o.id != item.id || o.type != 2181 || o.group != item.group)
+            continue;
+        auto near = [&](const Player &p) {
+            return p.alive && !p.carrier && std::abs(p.z - o.z) <= 1.5 &&
+                   std::hypot(p.x - o.x, p.y - o.y) <= .875;
+        };
+        if (!near(player) && std::none_of(members.begin(), members.end(),
+                                          [&](auto *member) { return near(*member); }))
+            continue;
+        if (life.apply({0, 22, 0, item.id, -1, -1, -1, 0})) {
+            collectedGroup = item.group;
+            return;
+        }
+    }
+}
+
 bool EventRuntime::matches(const Record &t, const Player &player, const Movement *movement) const {
+    // Only validated absent subjects can reach these cases. A dangling
+    // visitor cannot have visited a point or targeted the player group.
+    if (t[1] == 2 && (t[2] == 7 || t[2] == 2) && t[3] != 10000 && !life.known(t[3]))
+        return bool(t[0]);
+    // A group cannot acquire an absent item or visit a gap between
+    // numbered markers. These tests are independent of movement history.
+    if (t[1] == 1 && (t[2] == 11 || (t[2] == 7 && !waypoints.count({t[4], t[5]}))))
+        return bool(t[0]);
+    if (t[1] == 2 && t[2] == 11)
+        return (collectedGroup == t[4]) != bool(t[0]);
     if (t[1] == 2 && t[2] == 6)
         return life.active(t[3]) && ((lostHealth.at(t[3]) >= t[4]) != bool(t[0]));
     if ((t[1] == 1 || t[1] == 2) &&
@@ -163,7 +200,10 @@ bool EventRuntime::matches(const Record &t, const Player &player, const Movement
             // Keep an embarked player's area membership through the stern
             // crossing. In TS08 the two origins can straddle area 47 for
             // one frame, spuriously reporting the player left behind.
-            const auto &bounds = *area(t[4]);
+            const auto *zone = area(t[4]);
+            if (!zone)
+                return bool(t[0]);
+            const auto &bounds = *zone;
             bool present = contains(bounds, player);
             for (auto *member : members)
                 if (member->alive && contains(bounds, *member))
@@ -217,6 +257,10 @@ bool EventRuntime::matches(const Record &t, const Player &player, const Movement
         }
         return present != bool(t[0]);
     }
+    // An absent group has no survivors. Reserved transfer destinations
+    // have a roster entry and continue through Lifecycle instead.
+    if (t[1] == 1 && (t[2] == 4 || t[2] == 5) && t[3] > 1 && !subjects.count({1, t[3]}))
+        return (t[2] == 4) != bool(t[0]);
     // Only a verified absent SSN can reach this branch. Markers,
     // malformed tests and duplicate IDs fail compilation. Inactive
     // mission objects still go through Lifecycle.
@@ -251,13 +295,22 @@ bool EventRuntime::matches(const Record &t, const Player &player, const Movement
     return value != bool(t[0]);
 }
 
-EventRuntime::EventRuntime(const Mission &mission)
+EventRuntime::EventRuntime(const Mission &mission, std::vector<Diagnostic> *report)
     : life(mission), triggered(mission.events.size()), implemented(mission.events.size()),
       ordered(mission.events.size()), areas(mission.areas), firstTrigger(mission.events.size()) {
+    if (mission.batchedStartup && mission.profile == SimulationProfile::Current) {
+        batchSize = mission.batchSize();
+        startupTimers.resize(mission.events.size());
+        for (size_t i = 0; i < mission.events.size(); ++i)
+            startupTimers[i] = mission.startupTimer(i);
+    }
+    if (report)
+        report->assign(mission.events.size(), {});
     groupOf[10000] = 1;
     std::map<int, size_t> portals;
     std::set<int> objectIds;
     std::set<std::pair<int, int>> repeatedTails;
+    std::array<int, 125> vehicleMarkers{};
     for (size_t i = 0; i < mission.objects.size(); i++) {
         const auto &o = mission.objects[i];
         objectIds.insert(o.id);
@@ -265,6 +318,9 @@ EventRuntime::EventRuntime(const Mission &mission)
             portals[o.waypoint] = SIZE_MAX;
         if (o.type == 6005 && o.route > 0 && o.route < 125 && o.waypoint >= 0)
             ++waypoints[{o.route, o.waypoint}];
+        if (mission.vehiclePathRules() && o.vehiclePoint >= 0 &&
+            o.type == 6005 && o.route > 0 && o.route < 125 && !o.waypoint)
+            ++vehicleMarkers[o.route];
         if (o.repeatedTail)
             repeatedTails.emplace(o.route, o.waypoint);
         if (o.id <= 0 || o.id == 10000 || (o.type >= 6000 && o.type <= 6010))
@@ -304,6 +360,25 @@ EventRuntime::EventRuntime(const Mission &mission)
             subjects.try_emplace(key);
             life.reserveGroup(key.second);
         }
+    // Only the singleton mission manual is verified. Never infer a
+    // pickup from a missing, ambiguous or reassigned group.
+    if (mission.profile == SimulationProfile::Current)
+        for (const auto &[key, pool] : targets) {
+            if (key.first != 1 || key.second <= 1 || key.second >= 128 || pool.size() != 1)
+                continue;
+            auto [index, id] = pool.front();
+            const auto &o = mission.objects[index];
+            if (o.type != 2181 || o.group != key.second || !life.known(id))
+                continue;
+            for (const auto &event : mission.events)
+                if (std::any_of(event.triggers.begin(), event.triggers.end(), [&](const Record &t) {
+                        return t[0] >= 0 && t[0] <= 3 &&
+                               t == Record{t[0], 2, 11, 10000, key.second, -1, -1, 0};
+                    })) {
+                    manuals.push_back({index, id, key.second});
+                    break;
+                }
+        }
     size_t isolated = 0;
     for (size_t i = 0; i < mission.events.size(); ++i) {
         const auto &event = mission.events[i];
@@ -315,16 +390,20 @@ EventRuntime::EventRuntime(const Mission &mission)
         bool schedule =
             event.delay >= 0 && ((event.flags == 0 && event.interval >= 0) ||
                                  (event.flags == 1 && event.interval > 0) ||
-                                 (event.flags == 2 && !event.interval && event.triggers.empty()));
+                                 (event.flags == 2 && !event.interval &&
+                                  (event.triggers.empty() || mission.profile == SimulationProfile::Current)));
+        if (report && !schedule)
+            (*report)[i] = {Diagnostic::Schedule};
         // MED stores OR on the left operand. Preserve the connectors
         // for playback but validate the predicate without the OR flag.
         Rule rule{event, i};
+        rule.delay = mission.eventDelay(i);
         // TS02 event 12 names groups 10, 9 and 11. The last group has
         // no members. Retail accepts the clearance after both populated
         // groups die. Never drop a lone test, an OR, a negative test or
         // a group containing ambiguous or inactive actors.
         auto &tests = rule.event.triggers;
-        if (tests.size() > 1 &&
+        if (mission.profile != SimulationProfile::Current && tests.size() > 1 &&
             std::all_of(tests.begin(), tests.end(),
                         [](const Record &t) {
                             return t[3] > 1 && t[3] < 128 &&
@@ -341,14 +420,55 @@ EventRuntime::EventRuntime(const Mission &mission)
                 rule.hasOr |= j + 1 < tests.size();
                 test[0] &= 1;
             }
-            // BH17 event 72 checks two absent actors. The range probe
-            // confirms Dead and Not Alive for absent individual SSNs.
-            // Do not infer other predicates from missing subjects.
-            if (!accepts(test, mission) &&
-                !((test[0] == 0 || test[0] == 1) && (test[2] == 4 || test[2] == 5) &&
-                  test == Record{test[0], 2, test[2], test[3], -1, -1, -1, 0} &&
-                  vacant(test[3], false)))
+            // Retail treats both missing SSNs and empty groups as dead.
+            // A potential transfer destination is not an absent group.
+            if (accepts(test, mission))
+                continue;
+            // The range probe distinguishes a definite false predicate
+            // from an invalid rule. Preserve NOT and the original OR chain.
+            if (mission.profile == SimulationProfile::Current && (test[0] == 0 || test[0] == 1)) {
+                if (test == Record{test[0], 1, 11, 1, test[4], -1, -1, 0} &&
+                    !targets.count({1, test[4]}) && vacant(test[4], true))
+                    continue;
+                // Gasoline Alley list 2 skips point 2. Only a gap bounded
+                // by unique markers on a known group's path is verified.
+                if (test == Record{test[0], 1, 7, test[3], test[4], test[5], -1, 0} &&
+                    test[3] > 1 && test[3] < 128 && test[4] > 0 && test[4] < 125 &&
+                    test[5] > 0 && test[5] < 255 && !waypoints.count({test[4], test[5]})) {
+                    auto group = subjects.find({1, test[3]});
+                    auto unique = [&](int point) {
+                        auto marker = waypoints.find({test[4], point});
+                        return marker != waypoints.end() && marker->second == 1;
+                    };
+                    if (group != subjects.end() && !group->second.empty() &&
+                        unique(test[5] - 1) && unique(test[5] + 1) &&
+                        std::all_of(group->second.begin(), group->second.end(),
+                                    [&](auto who) { return life.known(who.second); }))
+                        continue;
+                }
+                bool visit = test == Record{test[0], 2, 7, test[3], test[4], test[5], -1, 0} &&
+                             test[4] > 0 && test[4] < 125 && test[5] >= 0 && test[5] <= 255;
+                bool target = test == Record{test[0], 2, 2, test[3], 1, -1, -1, 0};
+                if ((visit || target) && vacant(test[3], false))
+                    continue;
+                if (test == Record{test[0], 1, 10, 1, test[4], -1, -1, 0} &&
+                    test[4] > 0 && test[4] < 128 &&
+                    std::none_of(areas.begin(), areas.end(), [&](auto &a) { return a[0] == test[4]; }))
+                    continue;
+            }
+            bool group = test[1] == 1 && mission.profile == SimulationProfile::Current &&
+                         !targets.count({1, test[3]});
+            if (!((test[0] == 0 || test[0] == 1) && (test[2] == 4 || test[2] == 5) &&
+                  test == Record{test[0], group ? 1 : 2, test[2], test[3], -1, -1, -1, 0} &&
+                  vacant(test[3], group))) {
+                if (report && schedule) {
+                    // Empty groups may have been removed from the runtime copy.
+                    const auto &original = event.triggers;
+                    auto at = std::find(original.begin() + j, original.end(), tests[j]);
+                    (*report)[i] = {Diagnostic::Trigger, size_t(at - original.begin())};
+                }
                 schedule = false;
+            }
         }
         // Expand each order into explicit scene object indices. Resolve
         // "nearest" only when the delay expires, after the actors move.
@@ -376,6 +496,26 @@ EventRuntime::EventRuntime(const Mission &mission)
                 hasVacantOrders = true;
                 return true;
             }
+            // In the range probe both Blue Players modes left the subsequent
+            // individual routes intact. Require an explicit redirect for each
+            // possible squad member. The normal compiler validates each route.
+            if (mission.squadRules() &&
+                (a == Record{0, 3, 28, 1, 5, -1, -1, 0} ||
+                 a == Record{0, 3, 28, 1, 1, -1, -1, 0})) {
+                auto squad = targets.find({1, 1});
+                if (squad == targets.end() || squad->second.empty())
+                    return false;
+                for (auto [index, id] : squad->second) {
+                    if (!life.known(id) || !squadRunner(mission.objects[index]) ||
+                        std::none_of(event.actions.begin() + actionIndex + 1, event.actions.end(),
+                                     [id](const Record &r) {
+                                         return r[4] > 0 && r[4] < 125 &&
+                                                r == Record{0, 19, 0, id, r[4], 0, -1, 0};
+                                     }))
+                        return false;
+                }
+                return true;
+            }
             if ((!groupSpeed && supported(a)) || life.supports(a))
                 return true;
             if (a[1] == 34)
@@ -388,7 +528,7 @@ EventRuntime::EventRuntime(const Mission &mission)
                     return false;
                 for (auto [index, id] : it->second) {
                     const auto &o = mission.objects[index];
-                    if (!life.known(id) || !RouteRuntime::vehicle(o) ||
+                    if (!life.known(id) || !RouteRuntime::vehicle(o, mission.patrolBoatRules()) ||
                         !RouteRuntime::aircraft(o.type))
                         return false;
                     Command cmd{index, id, true};
@@ -435,24 +575,41 @@ EventRuntime::EventRuntime(const Mission &mission)
                 return true;
             if (a[0] || a[6] != -1 || a[7] || a[3] <= 0)
                 return false;
-            // Attach to the nearest emplaced weapon. Only the VBL and
-            // MH-53 sockets have a native gunner implementation so far.
+            // Attach to an emplaced weapon at spawn or after a waypoint visit.
             if (a[1] == 37 && !a[2] && a[4] == -1 && a[5] == -1) {
                 auto it = targets.find({2, a[3]});
                 if (it == targets.end() || it->second.size() != 1 || !life.known(a[3]))
                     return false;
                 auto [index, id] = it->second.front();
                 const auto &gunner = mission.objects[index];
-                if (index < mission.actorStart || actorModel(gunner.type).empty() ||
-                    std::none_of(
-                        mission.objects.begin(), mission.objects.end(),
-                        [&](const auto &obj) {
-                            return (obj.type == 6207 || obj.type == 6284) &&
-                                   std::hypot(obj.x - gunner.x, obj.y - gunner.y,
-                                              obj.z - gunner.z) < 4.;
-                        }))
+                if (index < mission.actorStart || actorModel(gunner.type).empty())
                     return false;
                 Command c{index, id, false};
+                // BH17 sends the gunner to a marker beside the cab. His
+                // starting position is across the street from the pickup.
+                if (mission.profile == SimulationProfile::Current && tests.size() == 1 &&
+                    tests.front() == Record{0, 2, 7, id, tests.front()[4], tests.front()[5], -1, 0}) {
+                    const auto &test = tests.front();
+                    for (const auto &marker : mission.objects) {
+                        if (marker.type != 6005 || marker.route != test[4] || marker.waypoint != test[5])
+                            continue;
+                        for (size_t j = 0; j < mission.objects.size(); ++j) {
+                            const auto &v = mission.objects[j];
+                            if (v.type != 1255 || std::hypot(v.x - marker.x, v.y - marker.y,
+                                                            v.z - marker.z) >= 3.)
+                                continue;
+                            if (c.destination != SIZE_MAX || !life.known(v.id))
+                                return false;
+                            c.destination = j;
+                        }
+                    }
+                }
+                if (c.destination == SIZE_MAX &&
+                    std::none_of(mission.objects.begin(), mission.objects.end(), [&](const auto &obj) {
+                        return (obj.type == 6207 || obj.type == 6284) &&
+                               std::hypot(obj.x - gunner.x, obj.y - gunner.y, obj.z - gunner.z) < 4.;
+                    }))
+                    return false;
                 c.emplace = true;
                 rule.commands.push_back(c);
                 rule.previewVehicleOnly = false;
@@ -501,6 +658,12 @@ EventRuntime::EventRuntime(const Mission &mission)
                 ((a[1] == 3 && ((a[2] == 5 && a[4] == -1) || (a[2] == 15 && a[4] == 0))) ||
                  (a[1] == 4 && !a[2] && a[4] == -1)))
                 return true;
+            // TS04 asks an absent group to take off. An empty order
+            // neither moves the player aircraft nor cancels later actions.
+            if (mission.profile == SimulationProfile::Current &&
+                a == Record{0, 3, 28, a[3], 5, -1, -1, 0} && !targets.count({1, a[3]}) &&
+                vacant(a[3], true))
+                return true;
             // BH10 issues Land to an empty group at rooftop arrival.
             // It has no recipients. Never substitute the player aircraft,
             // or ignore a landing request on an actual group.
@@ -519,13 +682,13 @@ EventRuntime::EventRuntime(const Mission &mission)
                     // route and explicit speeds on the two technicals.
                     // The route starts the engine without a flight command.
                     if (o.type == 1239 && a[1] == 3 && a[4] == 5 && life.known(id) &&
-                        RouteRuntime::vehicle(o) &&
+                        RouteRuntime::vehicle(o, mission.patrolBoatRules()) &&
                         std::any_of(event.actions.begin(), event.actions.end(),
                                     [&](const Record &r) {
                                         return r[1] == 1 && r[3] == a[3] && r[4] > 0 && r[4] < 125;
                                     }))
                         continue;
-                    if (!life.known(id) || !RouteRuntime::vehicle(o) ||
+                    if (!life.known(id) || !RouteRuntime::vehicle(o, mission.patrolBoatRules()) ||
                         !RouteRuntime::transport(o.type))
                         return false;
                     Command cmd{index, id, true};
@@ -562,7 +725,7 @@ EventRuntime::EventRuntime(const Mission &mission)
                     const auto &o = mission.objects[index];
                     if (!life.known(id) || o.type == 6088 || initialCarrier(mission, o) >= 0)
                         return false;
-                    Command warp{index, id, RouteRuntime::vehicle(o)};
+                    Command warp{index, id, RouteRuntime::vehicle(o, mission.patrolBoatRules())};
                     warp.teleport = target->second;
                     rule.commands.push_back(warp);
                 }
@@ -570,7 +733,7 @@ EventRuntime::EventRuntime(const Mission &mission)
                 return true;
             }
             const bool redirect = a[1] == 1 || a[1] == 19;
-            bool footOnly = false;
+            bool footOnly = false, vehicleOnly = false, walkToStart = false;
             const bool velocity = a[1] == 11 || a[1] == 23;
             size_t destination = SIZE_MAX;
             if (redirect && a[4] == 125) {
@@ -594,25 +757,55 @@ EventRuntime::EventRuntime(const Mission &mission)
                     // Retail still latches the BH18 alert and dispatch pair
                     // when the entire path is absent. Leave existing movement
                     // alone. A gap or duplicate in a real path remains invalid.
-                    if (it == waypoints.end() && !a[5] && a[1] == 1 && actionIndex == 1 &&
-                        event.actions.size() == 2 &&
-                        event.actions.front() == Record{0, 3, 5, a[3], -1, -1, -1, 0} &&
-                        life.supports(event.actions.front())) {
+                    // BH04 issues the same order on its own. The range
+                    // probe confirms that the dependent event still fires.
+                    bool alert = actionIndex == 1 && event.actions.size() == 2 &&
+                                 event.actions.front() == Record{0, 3, 5, a[3], -1, -1, -1, 0} &&
+                                 life.supports(event.actions.front());
+                    bool single = mission.profile == SimulationProfile::Current &&
+                                  event.actions.size() == 1 && a[3] > 1 && a[3] < 128;
+                    if (it == waypoints.end() && !a[5] && a[1] == 1 && (alert || single)) {
                         auto first = waypoints.lower_bound({a[4], 0});
                         auto group = targets.find({1, a[3]});
-                        return (first == waypoints.end() || first->first.first != a[4]) &&
-                               group != targets.end() &&
-                               std::all_of(group->second.begin(), group->second.end(),
-                                           [&](auto member) {
-                                               const auto &o = mission.objects[member.first];
-                                               return member.first >= mission.actorStart &&
-                                                      life.known(o.id) && o.type != 1550 &&
-                                                      !actorModel(o.type).empty() &&
-                                                      initialCarrier(mission, o) < 0;
-                                           });
+                        auto soldier = [&](auto member) {
+                            const auto &o = mission.objects[member.first];
+                            return member.first >= mission.actorStart && life.known(o.id) &&
+                                   o.type != 1550 && !actorModel(o.type).empty() &&
+                                   initialCarrier(mission, o) < 0;
+                        };
+                        if ((first == waypoints.end() || first->first.first != a[4]) &&
+                            group != targets.end() && !group->second.empty() &&
+                            std::all_of(group->second.begin(), group->second.end(), soldier))
+                            return true;
+                        // A single vehicle order still has to pass the
+                        // directory and recipient checks below.
+                        if (alert)
+                            return false;
                     }
-                    if (it == waypoints.end() || it->second != 1)
-                        return false;
+                    // BH17 event 68 sends one soldier one past the last
+                    // marker. Retail walks to the original start, even if
+                    // the player moved before the order (probe_foot_orders.py).
+                    if (it == waypoints.end() && a[1] == 19 && a[5] > 0 && a[5] <= 255 &&
+                        mission.profile == SimulationProfile::Current && mission.start.type == 6001 &&
+                        vehicleMarkers[a[4]] == 0) {
+                        auto point = waypoints.lower_bound({a[4], 0});
+                        for (int n = 0; n < a[5]; ++n, ++point)
+                            if (point == waypoints.end() || point->first != std::make_pair(a[4], n) ||
+                                point->second != 1)
+                                return false;
+                        if (point != waypoints.end() && point->first.first == a[4])
+                            return false;
+                        walkToStart = footOnly = true;
+                    } else if (it == waypoints.end()) {
+                        if (!mission.vehiclePathRules() || a[1] != 1 || a[5] ||
+                            !mission.emptyOneWay[a[4]] || !targets.count({1, a[3]}))
+                            return false;
+                        vehicleOnly = true;
+                    } else if (it->second != 1) {
+                        if (a[5] || vehicleMarkers[a[4]] < 3 || vehicleMarkers[a[4]] != it->second)
+                            return false;
+                        vehicleOnly = true;
+                    }
                 } else {
                     auto it = waypoints.lower_bound({a[4], 0});
                     if (it == waypoints.end() || it->first.first != a[4])
@@ -635,6 +828,11 @@ EventRuntime::EventRuntime(const Mission &mission)
             if (it == targets.end()) {
                 // Resolve the destination first. A bad list, waypoint or
                 // follow target is still an invalid order.
+                // Jungle Raid dispatches the player boat and a vacant
+                // escort group together. Keep valid speed orders atomic.
+                if (mission.profile == SimulationProfile::Current && a[1] == 11 &&
+                    a[4] <= 255 && vacant(a[3], true))
+                    return true;
                 if (redirect && a[4] != 125)
                     return vacant(a[3], a[1] == 1);
                 return groupSpeed && supported(a);
@@ -643,8 +841,10 @@ EventRuntime::EventRuntime(const Mission &mission)
                 if (!life.known(id))
                     return false;
                 const auto &o = mission.objects[index];
-                bool vehicle = RouteRuntime::vehicle(o);
-                if (footOnly && vehicle)
+                bool vehicle = RouteRuntime::vehicle(o, mission.patrolBoatRules());
+                if (vehicleOnly && mission.emptyOneWay[a[4]] && !dispatchJeep(o.type))
+                    return false;
+                if ((footOnly && vehicle) || (vehicleOnly && !vehicle))
                     return false;
                 if (!vehicle) {
                     // A numbered foot route may require a safe dismount.
@@ -666,6 +866,7 @@ EventRuntime::EventRuntime(const Mission &mission)
                     if (vehicle && a[4] >= 125)
                         return false;
                     command.destination = destination;
+                    command.walkToStart = walkToStart;
                     command.clearRoute = a[4] == 0;
                     command.route = a[4];
                     command.point = a[5];
@@ -682,6 +883,8 @@ EventRuntime::EventRuntime(const Mission &mission)
         for (size_t j = 0; schedule && j < event.actions.size(); ++j) {
             size_t start = rule.commands.size();
             schedule = compile(j);
+            if (report && !schedule)
+                (*report)[i] = {Diagnostic::Action, j};
             const auto &a = event.actions[j];
             if (hasTransfers && groupCommand(a))
                 for (size_t k = start; k < rule.commands.size(); ++k) {
@@ -717,10 +920,17 @@ EventRuntime::EventRuntime(const Mission &mission)
         ordered[i] = !rule.commands.empty();
         rules.push_back(std::move(rule));
     }
-    // Resolve only complete dependency chains, including forward references.
-    // Missing, unsupported and cyclic prerequisites poison both positive and
-    // negative tests, even if another OR term would otherwise be true.
-    std::vector<std::vector<size_t>> dependents(triggered.size());
+    // BH17 rescue stages guard against the other loss events having fired.
+    // Paired one-shot NOT checks read committed state in file order. Neither
+    // needs the other to run first, but both rules must still be valid.
+    std::set<std::pair<size_t, size_t>> guards;
+    if (mission.profile == SimulationProfile::Current)
+        for (const auto &rule : rules)
+            if (!rule.event.flags && !rule.hasOr)
+                for (const auto &t : rule.event.triggers)
+                    if (t[1] == 3 && t[0] == 1)
+                        guards.emplace(rule.index, t[3]);
+    std::vector<std::vector<size_t>> dependents(triggered.size()), guarded(triggered.size());
     std::vector<size_t> missing(triggered.size()), ready;
     for (auto &rule : rules) {
         for (const auto &t : rule.event.triggers)
@@ -729,6 +939,10 @@ EventRuntime::EventRuntime(const Mission &mission)
                 // approach). The latch is false until the batch commits.
                 if (t[0] == 1 && size_t(t[3]) == rule.index && !rule.event.flags && !rule.hasOr)
                     continue;
+                if (t[0] == 1 && guards.count({rule.index, t[3]}) && guards.count({t[3], rule.index})) {
+                    guarded[t[3]].push_back(rule.index);
+                    continue;
+                }
                 ++missing[rule.index];
                 dependents[t[3]].push_back(rule.index);
             }
@@ -743,6 +957,32 @@ EventRuntime::EventRuntime(const Mission &mission)
             if (!--missing[child])
                 ready.push_back(child);
     }
+    // Reconnect the guard edges for invalidation only. Propagate a missing
+    // actor, positive cycle or blocked terminal through every guarded peer.
+    for (const auto &rule : rules) {
+        auto i = rule.index;
+        dependents[i].insert(dependents[i].end(), guarded[i].begin(), guarded[i].end());
+        if (!implemented[i])
+            ready.insert(ready.end(), guarded[i].begin(), guarded[i].end());
+    }
+    auto invalidate = [&](bool outcome) {
+        while (!ready.empty()) {
+            auto id = ready.back();
+            ready.pop_back();
+            if (!implemented[id])
+                continue;
+            if (report && outcome)
+                (*report)[id] = {Diagnostic::Outcome};
+            implemented[id] = false;
+            for (auto child : dependents[id])
+                ready.push_back(child);
+        }
+    };
+    invalidate(false);
+    if (report)
+        for (const auto &rule : rules)
+            if (!implemented[rule.index])
+                (*report)[rule.index] = {Diagnostic::Dependency};
     // A missing script or actor rule can change the terminal result.
     // Do not award a win from a partial interpretation.
     if (unsupported != isolated ||
@@ -765,20 +1005,19 @@ EventRuntime::EventRuntime(const Mission &mission)
         for (const auto &rule : rules)
             if (terminal(rule))
                 ready.push_back(rule.index);
-        while (!ready.empty()) {
-            auto id = ready.back();
-            ready.pop_back();
-            if (!implemented[id])
-                continue;
-            implemented[id] = false;
-            for (auto child : dependents[id])
-                ready.push_back(child);
-        }
+        invalidate(true);
     }
     auto keep = std::remove_if(rules.begin(), rules.end(),
                                [&](const Rule &r) { return !implemented[r.index]; });
     unsupported += size_t(rules.end() - keep);
     rules.erase(keep, rules.end());
+    // Evaluate launch conditions before the first simulation step can
+    // commit an ordinary delayed action. Keep file order within each set.
+    if (std::any_of(rules.begin(), rules.end(), [](const Rule &r) {
+            return r.event.flags == 2 && !r.event.triggers.empty();
+        }))
+        std::stable_partition(rules.begin(), rules.end(),
+                              [](const Rule &r) { return r.event.flags == 2; });
     ruleIndex.assign(triggered.size(), SIZE_MAX);
     for (size_t n = 0; n < rules.size(); ++n)
         ruleIndex[rules[n].index] = n;
@@ -923,6 +1162,8 @@ void EventRuntime::step(double dt, const Player &player, const Movement *movemen
         }
         return;
     }
+    if (!collectedGroup && !manuals.empty() && movement)
+        collectManual(player, *movement);
     bool outside = hasBoundary && std::none_of(areas.begin(), areas.end(), [&](const Record &a) {
                        return a[7] == 1 && contains(a, player);
                    });
@@ -958,7 +1199,24 @@ void EventRuntime::step(double dt, const Player &player, const Movement *movemen
                 const bool nextOr = (t[0] & 2) != 0;
                 t[0] &= 1;
                 double time = start;
-                const bool pass = matches(t, player, movement);
+                bool pass = matches(t, player, movement);
+                // A later batch cannot see a countdown's effect until it is
+                // scanned. Event and variable watches share this boundary.
+                if (pass && batchSize && !t[0] && (t[1] == 3 || t[1] == 4)) {
+                    size_t source = SIZE_MAX;
+                    if (t[1] == 3)
+                        source = t[3];
+                    else if (auto it = startupWrites.find(t[3]); it != startupWrites.end())
+                        source = it->second;
+                    if (source < startupTimers.size() && startupTimers[source]) {
+                        size_t from = source / batchSize, to = rule.index / batchSize;
+                        size_t scans = (to + 4 - from) % 4;
+                        if (to == from && rule.index < source)
+                            scans = 4;
+                        time = std::max(time, firstTrigger[source] + scans * 16. / 62.);
+                        pass = time <= elapsed + dt + 1e-9;
+                    }
+                }
                 if (observer)
                     observer->predicate(rule.index, predicateIndex++, pass);
                 if (!pass)
@@ -966,14 +1224,19 @@ void EventRuntime::step(double dt, const Player &player, const Movement *movemen
                 else if (t[1] == 7 && t[2] == 36 && !t[0])
                     time = std::max(start, elapsed + dt - awolSeconds + t[3]);
                 else if (t[1] == 3 && !t[0])
-                    time = std::max(start, firstTrigger[t[3]]);
+                    time = std::max(time, firstTrigger[t[3]]);
                 when = joinOr ? std::min(when, time) : std::max(when, time);
                 joinOr = nextOr;
             }
-            if (!std::isfinite(when))
+            // A startup rule samples its conditions once. A late change
+            // cannot arm it, but a matched rule keeps its own action delay.
+            if (!std::isfinite(when) || (e.flags == 2 && when > start)) {
+                if (e.flags == 2)
+                    rule.done = true;
                 continue;
+            }
             rule.pending = true;
-            rule.due = when + e.delay * unit;
+            rule.due = when + rule.delay;
             if (observer)
                 observer->pending(rule.index, rule.due);
         }
@@ -995,8 +1258,15 @@ void EventRuntime::step(double dt, const Player &player, const Movement *movemen
                        !movement->dispatched || !movement->dispatched(rule.index))
                 continue;
         }
-        for (const auto &a : e.actions)
+        for (const auto &a : e.actions) {
             apply(a);
+            if (batchSize && a[1] == 5) {
+                if (startupTimers[rule.index])
+                    startupWrites[a[3]] = rule.index;
+                else
+                    startupWrites.erase(a[3]);
+            }
+        }
         if (!triggered[rule.index])
             firstTrigger[rule.index] =
                 !rule.commands.empty() ? std::max(elapsed, rule.due) : rule.due;

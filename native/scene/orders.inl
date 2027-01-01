@@ -32,8 +32,14 @@ inline bool Scene::Data::issue(Player &p, const Terrain &t,
             const auto &o = routes.objects.at(c.index);
             if (!events.life.alive(o.id))
                 return false;
-            int nearest = emplacements.nearest(world, {o.x, o.y, o.z});
+            int nearest = emplacements.nearest(world, {o.x, o.y, o.z}, c.destination);
             if (nearest < 0 ||
+                (c.destination != SIZE_MAX &&
+                 (!events.life.alive(routes.objects[c.destination].id) ||
+                  std::any_of(gunners.begin(), gunners.end(), [&](auto seat) {
+                      return seat.second == size_t(nearest) && seat.first != c.index &&
+                             events.life.alive(routes.objects[seat.first].id);
+                  }))) ||
                 !occupied.insert(routes.objects[world.objects[nearest].object].id).second)
                 return false;
             assigned.emplace(c.index, size_t(nearest));
@@ -74,11 +80,29 @@ inline bool Scene::Data::issue(Player &p, const Terrain &t,
             movement.push_back(c);
     }
     std::map<size_t, Jump> staged;
+    std::map<size_t, Boarding> overboard;
     std::set<size_t> exiting;
     for (const auto &c : commands) {
         if (!routes.passengers.count(c.id) || !c.route || c.route >= 125 ||
             staged.count(c.index))
             continue;
+        if (harborCrossing && c.route == 19 && passengerBoat.count(c.index) &&
+            world.objects.at(passengerBoat.at(c.index).seat).type == 6252) {
+            // The stern exit runs after the complete foot order commits.
+            continue;
+        }
+        // The RHIB passengers swam to the boat. They have no fixed seat
+        // in the aircraft roster. Reverse their climb once the boat stops.
+        if (rhibLanding && passengerBoat.count(c.index)) {
+            if (!events.life.alive(c.id))
+                continue;
+            auto exit = passengerBoat.at(c.index);
+            if (exit.phase != 1 || exit.exiting || !launchSwimmer(exit, t, int(c.index)))
+                return false;
+            overboard.emplace(c.index, exit);
+            exiting.insert(c.index);
+            continue;
+        }
         int seat = people.passenger(world, c.index);
         if (seat < 0 || !events.life.alive(c.id))
             return false;
@@ -168,6 +192,8 @@ inline bool Scene::Data::issue(Player &p, const Terrain &t,
         gunners[i] = seat;
         routes.passengers[routes.objects[i].id] = routes.objects[world.objects[seat].object].id;
     }
+    for (const auto &[index, path] : overboard)
+        passengerBoat.at(index) = path;
     unloading.merge(boarding);
     for (auto &[i, path] : staged) {
         people.disembark(world, i, combat);
@@ -230,13 +256,19 @@ inline void Scene::Data::vehicles(Player &p, const Terrain &t, double dt) {
                               : unit->alert == Lifecycle::Alert::Yellow ? 1
                                                                         : 0;
         }
-        bool boat = obj.type == 6214 || obj.type == 6324 || obj.type == 1256;
-        if (!boat && !obj.animated() && !RouteRuntime::vehicle(state))
+        bool boat = obj.type == 6214 || obj.type == 6324 || obj.type == 1256 ||
+                    routes.harborBoat(obj.type) || routes.patrolBoat(obj.type);
+        if (obj.animated() && obj.joints.front().kind == Joint::door)
+            continue;
+        if (!boat && !obj.animated() && !routes.controls(obj.object))
             continue;
         double yaw = state.heading * degree;
         double turn = std::remainder(yaw - std::atan2(obj.s, obj.c), 360 * degree);
         double travel = std::hypot(state.x - obj.position.x, state.y - obj.position.y);
-        if (sampled && travel < 1e-6 && std::abs(obj.position.z - state.z) < 1e-6 &&
+        // The route samples the water plane. The rendered RHIB still
+        // rises and falls on waves after horizontal travel has stopped.
+        bool floating = rhibLanding && obj.type == 6324 && t.water > 0;
+        if (sampled && travel < 1e-6 && (floating || std::abs(obj.position.z - state.z) < 1e-6) &&
             std::abs(turn) < 1e-6)
             stationary.insert(obj.object);
         obj.position = {state.x, state.y, state.z};
