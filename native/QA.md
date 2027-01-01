@@ -152,7 +152,11 @@ sh native/capture.sh "$game" /tmp/bhd-transfer --classic --detail TS05 TS06
 
 In TS05 the aircraft stops about two metres above the sea. The native objective changes at about 63 seconds. The retail run showed the new order at 66 seconds. Backing away releases the minigun and restores the M60. The regression turns toward the tail and walks down the ramp into the sea. The final gun heading differed by 18 degrees between runs. Rotor wash, the sky and the underwater view still differ.
 
-In TS06 the ramp starts opening at 47.8 seconds. Three soldiers cross the deck and swim to the RHIB. The regression checks the first twelve events, the boat route and the passengers at 100 seconds. The capture waits another ten seconds before walking to let the squad leave first. It turns toward the bow marker before using the .50 Cal. These checks stop before the island assault.
+In TS06 the ramp starts opening at 47.8 seconds. Three soldiers cross the deck and swim to the RHIB. The regression checks the first twelve events, the boat route and the passengers at 100 seconds. The capture waits another ten seconds before walking to let the squad leave first. It turns toward the bow marker before using the .50 Cal. The capture ends on the boat.
+
+The scene test continues through the landing at 20 Hz. The player covers the approach with the bow gun. A moving RHIB must refuse the exit action. Once it stops, soldiers 264 and 265 leave the boat on foot route 2. At tick 3520 the player releases the gun, uses the board key to climb over the tube and swims around the bow. Turning straight back toward the hull can start another climb.
+
+On Linux and Windows x64 under Wine, the player reached area 16 and the RHIB left on route 65. Event 38 fired at tick 4049 with 46 health left. One squad member survived. The replay stops before the first inland objective.
 
 The Breath gauge drains in about 45 seconds based on short retail clips. The five second recovery and ten health lost per second after depletion are estimates. The aircraft speed, stopping distance, hover clearance and boarding reach are approximate. Emplaced gun assignment covers nearby VBL and MH-53 sockets only.
 

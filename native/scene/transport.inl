@@ -10,6 +10,17 @@ inline bool Scene::Data::clearRail(Boarding path, const Terrain &t, int rider) c
     return true;
 }
 
+inline bool Scene::Data::launchSwimmer(Boarding &path, const Terrain &t, int rider) const {
+    const auto &boat = world.objects.at(path.seat);
+    if (boat.type != 6324 || !boat.visible || !stationary.count(boat.object) || t.water <= 0)
+        return false;
+    auto water = path.finish;
+    water.x = std::copysign(2.25, water.x);
+    water.y = t.water - 1.37 - boat.position.z;
+    path = {path.seat, water, path.finish, 0, true};
+    return clearRail(path, t, rider);
+}
+
 inline bool Scene::Data::board(const Terrain &t, Vertex feet, Vertex direction, Boarding &path,
                                const Object *marker) const {
     for (size_t seat : dynamic) {
@@ -452,6 +463,18 @@ bool Scene::dismount(Player &p, const Terrain &t) {
         return false;
     auto &d = *data;
     auto &obj = d.world.objects.at(d.ride.index);
+    if (d.rhibLanding && obj.type == 6324 && d.walkingDeck) {
+        Data::Boarding path{size_t(d.ride.index), {}, d.ride.feet};
+        if (!d.launchSwimmer(path, t))
+            return false;
+        d.climb = path;
+        d.climbing = true;
+        d.walkingDeck = false;
+        d.ride = {};
+        d.routes.carrier = -1;
+        p.carrier = 0;
+        return true;
+    }
     if (obj.type == 6252 && d.walkingDeck) {
         auto feet = d.ride.feet;
         if (feet.z < -5.25 || feet.z > -3. || std::abs(feet.x) < 1. || t.water <= 0)

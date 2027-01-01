@@ -93,9 +93,10 @@ struct Scene::Data {
                 return hull.point(at);
             }
             // Pull up over the tube before stepping down onto the deck.
-            double u = std::clamp((phase - .25) / .75, 0., 1.);
+            double progress = exiting ? 1. - phase : phase;
+            double u = std::clamp((progress - .25) / .75, 0., 1.);
             auto at = start + (finish - start) * (u * u * (3. - 2. * u));
-            double up = std::min(1., phase / .48), down = std::max(0., (phase - .65) / .35);
+            double up = std::min(1., progress / .48), down = std::max(0., (progress - .65) / .35);
             at.y = start.y + (1.04 - start.y) * up + (finish.y - 1.04) * down;
             return hull.point(at);
         }
@@ -105,7 +106,7 @@ struct Scene::Data {
     LadderGrip grip{};
     bool climbing = false;
     std::set<size_t> swimmers;
-    bool harborCrossing = false;
+    bool harborCrossing = false, rhibLanding = false;
     bool bridgeSteps = false;
 
     struct Line {
@@ -241,6 +242,7 @@ struct Scene::Data {
 
     Data(const std::filesystem::path &root, const Mission &m, const Terrain &terrain);
 
+    bool launchSwimmer(Boarding &path, const Terrain &t, int rider = -1) const;
     bool clearRail(Boarding path, const Terrain &t, int rider = -1) const;
     bool board(const Terrain &t, Vertex feet, Vertex direction, Boarding &path,
                const Object *marker = nullptr) const;

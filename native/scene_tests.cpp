@@ -1,3 +1,4 @@
+#include "kharq_replay.hpp"
 #include "gameplay.hpp"
 #include "hands.hpp"
 #include "carriage.hpp"
@@ -760,58 +761,6 @@ static void islandInsertion(const std::filesystem::path &root, const Mission &m,
     assert(p.alive && !p.carrier && splash && p.z < t.water);
 }
 
-// Replay the insertion with ordinary movement inputs. Wait for the
-// helicopter door, swim to the bow from the side, then stay on the boat.
-static void pavelow(const std::filesystem::path &root, const Mission &m, const Terrain &t) {
-    Scene scene;
-    scene.load(root, m, t);
-    Player p(m.start);
-    auto &events = scene.missionEvents();
-    auto unit = [&](int id) -> const Object & {
-        auto &all = scene.positions();
-        auto it = std::find_if(all.begin(), all.end(), [&](auto &o) { return o.id == id; });
-        assert(it != all.end());
-        return *it;
-    };
-    bool splash = false;
-    for (int tick = 1; tick <= 2000; ++tick) {
-        double f = tick > 1000 && tick <= 1100;
-        if (tick > 1200 && !p.carrier) {
-            double dx = (tick < 1560 ? -1583.2 : -1581.4) - p.x,
-                   dy = (tick < 1560 ? 1152.6 : 1156.7) - p.y;
-            p.heading = std::atan2(dx, dy) * 57.295779513;
-            f = std::hypot(dx, dy) > .25;
-        }
-        scene.move(p, t, .05, f, 0, 0);
-        splash |= p.waterSound == WaterSound::Entry;
-        assert(p.alive);
-        if (tick == 920)
-            assert(events.triggered[5] && !events.triggered[6] && !scene.dismount(p, t));
-        if (tick == 1000) {
-            assert(p.carrier == 1700 && events.triggered[6] && !events.triggered[7]);
-            assert(std::hypot(p.x + 1602.3, p.y - 1140.3) < 2.);
-            assert(std::abs(p.heading - 321) < 2.);
-        }
-        if (tick == 1250) {
-            assert(!p.carrier && splash && events.triggered[8] && !events.triggered[9]);
-            for (auto id : {264, 265, 267})
-                assert(std::abs(unit(id).z - t.water + 1.37) < .1);
-        }
-        if (tick == 1650) {
-            assert(p.carrier == 268);
-            for (auto id : {264, 265, 267})
-                assert(unit(id).z > t.water && unit(id).z < t.water + .7);
-        }
-    }
-    for (int i = 0; i < 12; ++i)
-        assert(events.triggered[i]);
-    auto &boat = unit(268);
-    assert(boat.route == 1 && boat.x > -1500 && p.carrier == 268);
-    for (auto id : {264, 265, 267})
-        assert(std::hypot(unit(id).x - boat.x, unit(id).y - boat.y) < 3.4);
-    assert(scene.toggleBowGun(p) && p.usingGun && scene.equipped() == "ug50cal");
-    assert(scene.toggleBowGun(p) && !p.usingGun && scene.equipped() == m.primary);
-}
 static void fastRopeInsertion(const std::filesystem::path &root, const Mission &m,
                               const Terrain &t) {
     Scene scene;
@@ -983,7 +932,7 @@ int main(int argc, char **argv) {
         if (code == "TS05")
             islandInsertion(root, m, t);
         if (code == "TS06")
-            pavelow(root, m, t);
+            qa::kharqLanding(root, m, t);
         if (primaries.insert(m.primary).second)
             alignment(root, m.primary);
         Rifle rifle(m.primary);
