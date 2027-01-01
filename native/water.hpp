@@ -1,5 +1,5 @@
 #pragma once
-#include "raster.hpp"
+#include "reflection_coverage.hpp"
 #include "current.hpp"
 #include "scene.hpp"
 #include "sky.hpp"
@@ -56,6 +56,7 @@ class Water {
 
   public:
     Current current;
+    ReflectionCoverage coverage;
     float *begin(double level, int width, int height) {
         surface.clear();
         if (level <= 0)
@@ -149,7 +150,9 @@ class Water {
                           view.lighting};
         reflection.clipHeight = t.water;
         if (gpu) reflection.pending = view.pending;
-        geometry(reflection);
+        // Software needs reflected colour immediately. Vulkan samples it
+        // later, so compute the displaced texture coordinates first.
+        if (!gpu) geometry(reflection);
         RenderPool::instance().split(view.h, 16, [&](int first, int last) {
             for (size_t n = std::max(start, size_t(first) * view.w); n < size_t(last) * view.w;
                  ++n) {
@@ -225,7 +228,11 @@ class Water {
                 }
             }
         });
-        if (gpu) view.pending->endMirror(reflection, field.data());
+        if (gpu) {
+            coverage.build(w, h, field);
+            geometry(reflection);
+            view.pending->endMirror(reflection, field.data());
+        }
     }
 };
 } // namespace bhd

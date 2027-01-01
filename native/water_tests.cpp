@@ -44,6 +44,27 @@ static void retail(const std::filesystem::path &root) {
     assert(checked == (sabre ? 5 : 3));
 }
 
+static void coverage() {
+    ReflectionCoverage mask;
+    Raster mirror{161, 101, 80, 50., nullptr, nullptr, {}, {}, {}};
+    auto point = [](int x, int y) { return Vertex{x - 80.5, y - 50., 80}; };
+    assert(mask.visible(mirror, point(0, 0), 1));
+    for (int x = 0; x < mirror.w; ++x) {
+        for (int y : {0, 17, 82, 100}) {
+            mask.build(mirror.w, mirror.h, {{1, x + .75f, y + .5f, 0, 0, 0, 0, 0}});
+            for (int dx : {0, 1})
+                for (int dy : {0, 1})
+                    assert(mask.visible(mirror, point(std::min(160, x + dx), std::min(100, y + dy)), 0));
+        }
+    }
+    mask.build(161, 101, {{1, -15, 123, 0, 0, 0, 0, 0}, {0, 80, 50, 0, 0, 0, 0, 0}});
+    assert(mask.visible(mirror, point(0, 100), 0));
+    assert(!mask.visible(mirror, point(80, 50), 1));
+    assert(mask.visible(mirror, {0, 0, .01}, 1));
+    mask.build(161, 101, {});
+    assert(!mask.visible(mirror, point(0, 100), 0));
+}
+
 static void reflection() {
     Terrain t;
     t.water = 4;
@@ -89,6 +110,7 @@ static void reflection() {
     assert(!water.begin(0, w, h));
 }
 int main(int argc, char **argv) {
+    coverage();
     reflection();
     Terrain sea;
     sea.water = 4;

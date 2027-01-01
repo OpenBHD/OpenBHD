@@ -1544,3 +1544,18 @@ This is an automated native completion, not a retail comparison.
 Linux now advances delayed dialogue after death and uses the same loss
 screen as Windows. After the screen appears, R restarts and Enter returns
 to mission selection or leaves a custom playtest.
+
+## Water reflection coverage
+
+The Vulkan pass builds a list of mirror rows touched by the waves in each
+eight-column strip. The water test checks both bilinear neighbours, clamping,
+odd dimensions and empty strips. Keep animated meshes and objects crossing
+the near plane in the reflection.
+
+Compared against 0e83b8a on Linux x64 with SDL offscreen Vulkan, using the
+installed 1.4.0.20 maps. Load BH02, BH03, TS01, TS03 and TS08 with the editor
+simulation in clear view. Step 60 times at 50 ms. Draw six 803 by 451 frames
+with one more step before each. Turn 45 degrees on every step except the first,
+alternating pitch changes of +9 and -14 degrees starting at +9. All 30 frames
+matched byte for byte. The TS01 frame at tick 60 also matched at 1280 by 720.
+These comparisons check the optimization against the previous renderer.
