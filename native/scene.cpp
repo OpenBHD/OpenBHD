@@ -65,8 +65,18 @@ struct Scene::Data {
         size_t seat;
         Vertex start, finish;
         double phase = 0;
+        bool exiting = false;
         Vertex step(const Instance &hull, double dt) {
             phase = std::min(1., phase + dt);
+            if (hull.type == 6252) {
+                // Eboat2 has a two-metre rail above the water. Climb on
+                // the outside, cross the rail, then drop onto the aft deck.
+                double t = exiting ? 1. - phase : phase;
+                auto at = start + (finish - start) * std::clamp((t - .45) / .35, 0., 1.);
+                at.y = start.y + (2.18 - start.y) * std::min(1., t / .45)
+                       + (finish.y - 2.18) * std::max(0., (t - .8) / .2);
+                return hull.point(at);
+            }
             // Pull up over the tube before stepping down onto the deck.
             double u = std::clamp((phase - .25) / .75, 0., 1.);
             auto at = start + (finish - start) * (u * u * (3. - 2. * u));
@@ -212,7 +222,8 @@ struct Scene::Data {
 
     Data(const std::filesystem::path &root, const Mission &m, const Terrain &terrain);
 
-    bool board(Vertex feet, Vertex direction, Boarding &path,
+    bool clearRail(Boarding path, const Terrain &t) const;
+    bool board(const Terrain &t, Vertex feet, Vertex direction, Boarding &path,
                const Object *marker = nullptr) const;
     static double deck(double z);
     void clearLanding(size_t i, const Terrain &t);

@@ -39,7 +39,7 @@ struct Event {
 
 // V1 journals predate versioned simulation rules. Keep named profiles for
 // deterministic replay of already distributed builds.
-enum class SimulationProfile { Current, Patrol, Campaign, Slots, Departure, Road, Acquisition, Launcher, Recipients, Approach, Groups };
+enum class SimulationProfile { Current, Patrol, Campaign, Slots, Departure, Road, Acquisition, Launcher, Recipients, Approach, Groups, Squad };
 
 struct Mission {
     std::string code, title, terrain;
@@ -61,8 +61,11 @@ struct Mission {
     int saveLimit = 0;
     bool satchels = false;
     SimulationProfile profile = SimulationProfile::Current;
+    bool squadRules() const {
+        return profile == SimulationProfile::Current || profile == SimulationProfile::Squad;
+    }
     bool approachRules() const {
-        return profile == SimulationProfile::Current || profile == SimulationProfile::Groups ||
+        return squadRules() || profile == SimulationProfile::Groups ||
                profile == SimulationProfile::Approach;
     }
     bool recipientRules() const {

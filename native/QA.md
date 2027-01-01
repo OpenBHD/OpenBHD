@@ -937,3 +937,13 @@ Start TS01 with the original G3 and crew. In the 10 Hz scene test, dismount at 6
 The first exit leg now allows the same collision-checked sidesteps as the squad's numbered patrols. In the 20 Hz case, walk on heading 105 for 1.6 seconds and then heading 15 for 2.1 seconds to clear the hull. The direct heading 36 can leave the player against the aircraft at this timestep.
 
 Linux x64 and Windows x64 under Wine reached event 4 at tick 1013 and tick 2026 respectively for 10 and 20 Hz. From 105 seconds walk north for 15 seconds. At 135 seconds both aircraft must have progressed on route 11. All three soldiers must be alive, in Blue Players, following route 126 and within eight metres of the player. Enemy sight and mission scripts remain unchanged. This test stops before the harbor fight.
+
+## Harbor boats
+
+In a TS01 save from retail 1.4.0.20 at tick 981 the pickup boat and both drug boats were within four centimetres of water level 35. Previously the native drug boats were at 29.805. The pickup boat descended to 27.17 on route 16. Pilot 38 stayed at the original pickup location while boat 67 moved.
+
+Run `compare_events --actor 67 --actor 38 --actor 65 --actor 66 GAME SAVE.bmx` with an opening save. At tick 981 the three native hulls were within six centimetres of their retail heights. The pilot differed by 0.392 metres horizontally. The native position is at deck height, about a metre below the retail actor origin. The flotation and boarding motion are estimates.
+
+To board, swim toward either side of the open aft deck. Face the rail and swim forward. To leave, stand beside the same rail and use the boarding control. The scene suite starts a controlled swimmer beside the pickup with only the three hulls, pilot and river markers present. Check the pilot follows the pickup, the player stays aboard through the turn and the exit returns the player to the water. Check older TS01 journals with the checkpoint suite.
+
+An unmodified solo run boarded at the pickup, completed objective one and followed route 16 through point two. The squad missed its boarding deadline in that run. The controlled boat test and this partial replay do not count as mission completion.

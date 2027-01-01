@@ -34,7 +34,8 @@ const std::vector<size_t> *RouteRuntime::targets(bool group, int id) const {
 }
 
 RouteRuntime::RouteRuntime(const Mission &mission)
-    : objects(mission.objects), legacyReplay(mission.slotRules()), activated(mission.events.size()) {
+    : objects(mission.objects), legacyReplay(mission.slotRules()),
+      harborRules(mission.profile == SimulationProfile::Current), activated(mission.events.size()) {
     for (const auto &a : mission.areas)
         if (!areas.emplace(a[0], a).second)
             areas[a[0]] = {};
@@ -284,7 +285,7 @@ void RouteRuntime::advance(size_t index, Driver &driver, double dt) {
             driver.patrol = 0;
         return;
     }
-    bool afloat = water > 0 && (o.type == 6214 || o.type == 6324 || o.type == 1256);
+    bool afloat = water > 0 && (o.type == 6214 || o.type == 6324 || o.type == 1256 || harborBoat(o.type));
     if (afloat)
         o.z = water;
     double remaining = driver.patrol * dt / 3.6;
@@ -570,7 +571,7 @@ bool RouteRuntime::step(double dt, const Player &player, const EventRuntime &eve
     constexpr double tick = 1. / 60.;
     if (water > 0)
         for (auto &[i, driver] : drivers)
-            if (objects[i].type == 1256 || objects[i].type == 6214)
+            if (objects[i].type == 1256 || objects[i].type == 6214 || harborBoat(objects[i].type))
                 objects[i].z = water;
     remainder += dt;
     dispatch(player, events);

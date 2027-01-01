@@ -9,9 +9,10 @@ struct Flotation {
     void step(Instance &obj, Current &field, double level, double time, double dt, double travel) {
         if (level <= 0)
             return;
-        double length = obj.type == 1256 ? 6. : 3., beam = obj.type == 1256 ? 1.6 : .9;
+        const bool large = obj.type == 1256 || obj.type == 6252;
+        double length = large ? 6. : 3., beam = large ? 1.6 : .9;
         // Extents below 45 cm above the waterline measured on eboat01 and rhib.
-        double aft = obj.type == 1256 ? 9.05 : 5.24, width = obj.type == 1256 ? 2.91 : 1.67;
+        double aft = large ? 9.05 : 5.24, width = large ? 2.91 : 1.67;
         double target = 0, foreSlope = 0, sideSlope = 0;
         for (double x : {-beam, beam})
             for (double z : {-length, length}) {

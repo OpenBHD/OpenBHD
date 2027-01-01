@@ -411,7 +411,7 @@ class Patrol {
     }
     explicit Patrol(const Mission &m)
         : dispatched(m.events.size()), count(m.objects.size()),
-          currentRules(m.patrolRules()), squadRules(m.profile == SimulationProfile::Current) {
+          currentRules(m.patrolRules()), squadRules(m.squadRules()) {
         for (const auto &a : m.areas)
             if (!areas.emplace(a[0], a).second)
                 areas[a[0]] = {};

@@ -88,6 +88,8 @@ int main(int argc, char **argv) {
             }
             if (code == "BH03" && a.ssn == 71)
                 assert(a.carrier == 87 && a.model == "tenthmtn");
+            if (code == "TS01" && a.ssn == 38)
+                assert(a.carrier == 67 && a.model == "chosm1");
             if (code == "TS04" && a.ssn == 1033)
                 assert(a.carrier == 58 && a.model == "cdlt04");
             Object moved = o;
@@ -100,7 +102,7 @@ int main(int argc, char **argv) {
     assert(types.size() == (expansion ? 108 : 65));
     assert(rappellers == (expansion ? 38 : 28));
     if (expansion)
-        assert(aboard == 144);
+        assert(aboard == 145);
     std::cout << codes.size() << " missions, " << count << " actors, " << models.size()
               << " GPP meshes, " << aboard << " initial passengers\n";
 }

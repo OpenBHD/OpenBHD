@@ -198,8 +198,10 @@ int main(int argc, char **argv) {
             previousMovement(root, m, terrain, SimulationProfile::Recipients);
         if (code == "BH17" && !exchange)
             previousMovement(root, m, terrain, SimulationProfile::Launcher);
-        if (code == "TS01" && !exchange)
+        if (code == "TS01" && !exchange) {
+            previousMovement(root, m, terrain, SimulationProfile::Squad);
             previousMovement(root, m, terrain, SimulationProfile::Slots);
+        }
         if (code == "BH02" && !exchange) {
             previousMovement(root, m, terrain, SimulationProfile::Campaign);
             crossing(root, m, terrain);

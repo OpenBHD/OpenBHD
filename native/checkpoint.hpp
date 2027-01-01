@@ -167,6 +167,15 @@ inline Session restore(std::string_view payload, Journal &history, const std::fi
         }
         return stateDigest(next) == expected;
     };
+    auto priorBoats = [&] {
+        if (std::none_of(map.objects.begin(), map.objects.end(), [](const Object &o) {
+                return o.type == 6252 || o.type == 6283;
+            }))
+            return false;
+        Mission prior = map;
+        prior.profile = SimulationProfile::Squad;
+        return replay(prior);
+    };
     auto priorSquad = [&] {
         if (std::none_of(map.objects.begin(), map.objects.end(), squadRunner))
             return false;
@@ -225,7 +234,8 @@ inline Session restore(std::string_view payload, Journal &history, const std::fi
         prior.profile = SimulationProfile::Patrol;
         return replay(prior);
     };
-    if (!replay(map) && !priorSquad() && !priorGroups() && !priorApproach() && !priorRecipients() && !priorLauncher() && !originalConvoy()) {
+    if (!replay(map) && !priorBoats() && !priorSquad() && !priorGroups() &&
+        !priorApproach() && !priorRecipients() && !priorLauncher() && !originalConvoy()) {
         // Retry each earlier profile at most once, with the same validated
         // input records. Only a full state match can replace the live scene.
         Mission prior = map;

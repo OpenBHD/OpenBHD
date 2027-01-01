@@ -76,7 +76,11 @@ void Scene::move(Player &p, const Terrain &t, double dt, double f, double s, dou
         p.x = at.x;
         p.y = at.y;
         p.z = at.z;
-        if (d.climb.phase == 1) {
+        if (!hull.visible || (d.climb.exiting && d.climb.phase == 1)) {
+            d.climbing = false;
+            d.immersion.grounded = false;
+            d.velocity = 0;
+        } else if (d.climb.phase == 1) {
             d.climbing = false;
             d.ride.index = int(d.climb.seat);
             d.ride.feet = d.climb.finish;
@@ -185,7 +189,7 @@ void Scene::move(Player &p, const Terrain &t, double dt, double f, double s, dou
             p.y += b;
         };
         if (!p.carrier && p.z < t.water && p.z + p.eyeHeight() > t.water && (dx || dy) &&
-            d.board({x, y, p.z}, {dx, dy, 0}, d.climb)) {
+            d.board(t, {x, y, p.z}, {dx, dy, 0}, d.climb)) {
             d.climbing = true;
             dx = dy = 0;
         }
@@ -205,7 +209,8 @@ void Scene::move(Player &p, const Terrain &t, double dt, double f, double s, dou
         // boat turns and allow the player to walk or fall off either side.
         if ((d.immersion.grounded || (d.walkingDeck && d.routes.carrier == support)) &&
             support >= 0 &&
-            (d.routes.objects[support].type == 6214 || d.routes.objects[support].type == 6324) &&
+            (d.routes.objects[support].type == 6214 || d.routes.objects[support].type == 6324 ||
+             (d.routes.objects[support].type == 6252 && d.routes.harborBoat(6252))) &&
             floor > t.water) {
             for (auto index : d.dynamic) {
                 auto &hull = d.world.objects[index];

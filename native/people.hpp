@@ -330,8 +330,8 @@ class People {
                 const auto &v = w.objects[carrier];
                 local = v.local(pos - v.position);
                 yaw -= m.objects[v.object].heading;
-                if (v.type == 6214 && terrain.water > 0) {
-                    // Some RHIBs are authored on the seabed. Their crew
+                if ((v.type == 6214 || v.type == 6252) && terrain.water > 0) {
+                    // Some boats are authored on the seabed. Their crew
                     // positions use sea level, even before the first tick.
                     double deck = -INFINITY;
                     for (auto &tri : *v.mesh) {

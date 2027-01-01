@@ -230,7 +230,8 @@ inline void Scene::Data::vehicles(Player &p, const Terrain &t, double dt) {
                               : unit->alert == Lifecycle::Alert::Yellow ? 1
                                                                         : 0;
         }
-        bool boat = obj.type == 6214 || obj.type == 6324 || obj.type == 1256;
+        bool boat = obj.type == 6214 || obj.type == 6324 || obj.type == 1256 ||
+                    routes.harborBoat(obj.type);
         if (!boat && !obj.animated() && !RouteRuntime::vehicle(state))
             continue;
         double yaw = state.heading * degree;

@@ -918,9 +918,11 @@ int main(int argc, char **argv) {
             Player rider(test.start);
             campTransfer(insertion, t, rider, [](auto &&...) {});
         }
-        if (code == "TS01")
+        if (code == "TS01") {
+            qa::harborPickup(root, m, t);
             for (int hz : {10, 20})
                 qa::harborInsertion(root, m, t, hz);
+        }
         if (code == "BH03" || code == "TS01" || code == "TS11") {
             auto test = m;
             for (auto &o : test.objects)

@@ -1,8 +1,39 @@
 namespace bhd {
-inline bool Scene::Data::board(Vertex feet, Vertex direction, Boarding &path,
+inline bool Scene::Data::clearRail(Boarding path, const Terrain &t) const {
+    const auto &hull = world.objects[path.seat];
+    for (int n = 0; n <= 20; ++n) {
+        auto foot = path.step(hull, n ? .05 : 0.);
+        if (t.height(foot.x, foot.y) > foot.z + .05 ||
+            trace(foot + Vertex{0, 0, .08}, {0, 0, 1}, 1.65) < 1.65)
+            return false;
+    }
+    return true;
+}
+
+inline bool Scene::Data::board(const Terrain &t, Vertex feet, Vertex direction, Boarding &path,
                                const Object *marker) const {
     for (size_t seat : dynamic) {
         const auto &hull = world.objects[seat];
+        // Only the open aft deck is accessible. Face the side rail from
+        // the water and require an actual deck beneath the landing point.
+        if (hull.type == 6252 && routes.harborBoat(hull.type) && hull.visible && !marker) {
+            auto start = hull.local(feet - hull.position);
+            if (std::abs(start.x) < 3.25 || std::abs(start.x) > 4.1 ||
+                start.z < -5.25 || start.z > -3. || start.y < -1.85 || start.y > 0 ||
+                hull.local(direction).x * start.x >= -.001)
+                continue;
+            Vertex finish{std::copysign(1.8, start.x), 1.5, start.z};
+            double drop = 1.;
+            for (const auto &tri : *hull.mesh)
+                drop = std::min(drop, intersect(finish, {0, -1, 0}, tri));
+            if (drop < .1 || drop > .6)
+                continue;
+            finish.y -= drop;
+            path = {seat, start, finish};
+            if (clearRail(path, t))
+                return true;
+            continue;
+        }
         if (hull.type != 6324 || !hull.visible)
             continue;
         auto here = hull.local(feet - hull.position);
@@ -216,7 +247,7 @@ inline void Scene::Data::passengers(double dt, const Terrain &t) {
         auto &o = routes.objects[i];
         auto last = patrol.lastPoint(routes.objects, i);
         Boarding path;
-        if (!last || !events.life.alive(o.id) || !board({o.x, o.y, o.z}, {}, path, last)) {
+        if (!last || !events.life.alive(o.id) || !board(t, {o.x, o.y, o.z}, {}, path, last)) {
             ++it;
             continue;
         }
@@ -335,6 +366,22 @@ bool Scene::dismount(Player &p, const Terrain &t) {
         return false;
     auto &d = *data;
     auto &obj = d.world.objects.at(d.ride.index);
+    if (obj.type == 6252 && d.walkingDeck) {
+        auto feet = d.ride.feet;
+        if (feet.z < -5.25 || feet.z > -3. || std::abs(feet.x) < 1. || t.water <= 0)
+            return false;
+        Data::Boarding path{size_t(d.ride.index), {std::copysign(3.9, feet.x), -1.37, feet.z},
+                            feet, 0, true};
+        if (!d.clearRail(path, t))
+            return false;
+        d.climb = path;
+        d.climbing = true;
+        d.walkingDeck = false;
+        d.ride = {};
+        d.routes.carrier = -1;
+        p.carrier = 0;
+        return true;
+    }
     if (obj.type == 6284)
         return false; // Walk out through the open cargo door.
     if (RouteRuntime::transport(obj.type) && !d.stationary.count(obj.object))

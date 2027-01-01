@@ -379,7 +379,7 @@ EventRuntime::EventRuntime(const Mission &mission)
             // In the range probe both Blue Players modes left the subsequent
             // individual routes intact. Require an explicit redirect for each
             // possible squad member. The normal compiler validates each route.
-            if (mission.profile == SimulationProfile::Current &&
+            if (mission.squadRules() &&
                 (a == Record{0, 3, 28, 1, 5, -1, -1, 0} ||
                  a == Record{0, 3, 28, 1, 1, -1, -1, 0})) {
                 auto squad = targets.find({1, 1});
