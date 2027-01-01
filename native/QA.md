@@ -1453,3 +1453,9 @@ Linux x64 and Windows x64 under Wine both triggered the barrel ambush, credited 
 Continue the convoy replay on the original BH04 map. The M16 needs a fresh press to start each burst. The player circles the western building for objective two, crouches through the low garage entrance and clears seven defenders for objective three. A charge goes beside vehicle 4214. Reload and take cover while the reinforcement vehicles arrive.
 
 The replay reached event 109 after 2134 more steps at 10 Hz with 46 health and one unused charge. It checks the vehicle transfers, all five credits and the protection change after event 108. The last objective must still be pending. No actors were moved by the test and no WAC variables were injected.
+
+## Gasoline Alley demolition
+
+The isolated scene test moves the start inside the garage, disables enemy sight and runs just the original group 56 protection order four seconds after spawn. Place a charge beside 4214 twice and move clear before each detonation. The first blast must leave all five targets alive. The second must destroy 4214 while the other four survive. Linux x64 and Windows x64 under Wine passed. The 100 health value and blast falloff are provisional.
+
+In a separate unmodified Linux run, detonation after event 109 destroyed 4214 and left 2504 at 55 health. The player retained 46 health. Boarding was still required for the sixth objective.

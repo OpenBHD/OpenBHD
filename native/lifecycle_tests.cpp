@@ -144,7 +144,25 @@ static void antiAircraftGun() {
     assert(!protectedGun.damageStructure(gun.id, 100) && protectedGun.alive(gun.id));
 }
 
+static void garageTargets() {
+    Mission m;
+    for (int type : {2119, 2120, 2135}) {
+        m.objects = {{type, 50, 0, 0, 0, 0, "", 56}};
+        m.objects.front().attributes = 1u << 21;
+        Lifecycle life(m);
+        assert(!life.damageStructure(50, 150));
+        assert(life.apply({0, 3, 43, 56, 0, -1, -1, 0}));
+        assert(life.damageStructure(50, 99) && life.alive(50));
+        assert(life.damageStructure(50, 1) && !life.alive(50));
+        auto legacy = m;
+        legacy.profile = SimulationProfile::Patrol;
+        legacy.objects.front().attributes = 0;
+        assert(!Lifecycle(legacy).damageStructure(50, 150));
+    }
+}
+
 int main(int argc, char **argv) {
+    garageTargets();
     antiAircraftGun();
     engagementOrders();
     gunshipOrders();

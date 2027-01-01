@@ -13,6 +13,12 @@ inline bool demolitionTarget(int type, bool current = true) {
            (current && (type == 6283 || type == 6274 || type == 6333 || type == 6334));
 }
 
+// Parked technicals. Event 108 removes the garage group's protection
+// only after a charge is planted and the extraction convoy arrives.
+inline bool parkedTechnical(int type) {
+    return type == 2119 || type == 2120 || type == 2135;
+}
+
 // Attribute bits checked with one-hot bmsi_attributes in MED 2.06b,
 // item properties and the corresponding v17 binary export. Blind does
 // not mean hidden. A unit removed by Vaporize has no known death result.
@@ -55,7 +61,7 @@ class Lifecycle {
             u.group = o.group;
             u.type = m.profile == SimulationProfile::Current ? o.type : 0;
             u.gunship = o.type == 1232;
-            if (u.type == 1272)
+            if (u.type == 1272 || parkedTechnical(u.type))
                 u.structureHealth = 100;
             else if (armedHumvee(o.type) || o.type == 1216)
                 u.structureHealth = armedHumvee(o.type) ? 100 : 200;
