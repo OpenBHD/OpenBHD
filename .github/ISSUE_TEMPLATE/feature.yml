@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest a change to the client or tools.
+description: Suggest a change to the campaign or engine.
 body:
   - type: textarea
     id: need

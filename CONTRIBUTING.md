@@ -1,6 +1,18 @@
 # Contributing to OpenBHD
 
-Branch from `master`. Keep each pull request focused on one change and use a short Conventional Commit title such as `fix: restore the map after loading a checkpoint`.
+## Pick an issue
+
+Check [open issues](https://github.com/OpenBHD/OpenBHD/issues) and [pull requests](https://github.com/OpenBHD/OpenBHD/pulls) for related work. Comment on the issue before starting so others can coordinate. If nothing matches, [open a report](https://github.com/OpenBHD/OpenBHD/issues/new/choose). Report security problems privately through [security advisories](https://github.com/OpenBHD/OpenBHD/security/advisories/new).
+
+## Submit a change
+
+1. Create a branch from the latest `master` in your fork. Include the issue number in the branch name.
+2. Keep the change focused. Record the mission ID, build, platform and first divergent tick where relevant.
+3. Open a pull request against `master`. Include the checks you ran and anything you could not verify. Use `Closes #123` for a complete fix or `Refs #123` for partial progress. Replace 123 with the issue number.
+
+## Project checks
+
+Use a short Conventional Commit title such as `fix: restore the map after loading a checkpoint`.
 
 ## Test locally
 
