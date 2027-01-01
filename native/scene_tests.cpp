@@ -4,6 +4,7 @@
 #include "hud.hpp"
 #include "raster.hpp"
 #include "scene.hpp"
+#include "stair_tests.hpp"
 #include "mile_replay.hpp"
 #include "platform_replay.hpp"
 #include "transport_replay.hpp"
@@ -902,6 +903,7 @@ int main(int argc, char **argv) {
         if (code == "BH00" || code == "BH08")
             powerCut(root, m, t);
         if (code == "BH08") {
+            qa::stairwell(root, m, t);
             squadClearance(root, m, t);
             proneRoll(root, m, t);
             rollAgainstWall(root, m, t);
