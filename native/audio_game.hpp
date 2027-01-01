@@ -24,14 +24,18 @@ template <class Game>
 MusicRequest missionCue(const Game &game, std::string_view code) {
     if (code.empty())
         return code;
-    if (!game.ended()) {
+    const auto &events = game.scene.missionEvents();
+    // A downed participant can still spectate or be revived. Only the
+    // shared result ends the score while the match is running.
+    if (events.result == EventRuntime::Result::Running &&
+        (game.player.alive || !events.members.empty())) {
         MusicRequest cue{code};
-        for (const auto &zone : game.scene.missionEvents().musicZones)
+        for (const auto &zone : events.musicZones)
             if (contains(zone, game.player))
                 cue.zone = zone[0];
         return cue;
     }
-    bool won = game.scene.missionEvents().result == EventRuntime::Result::BlueWin;
+    bool won = events.result == EventRuntime::Result::BlueWin;
     return {code, won ? ScoreState::Victory : ScoreState::Defeat};
 }
 

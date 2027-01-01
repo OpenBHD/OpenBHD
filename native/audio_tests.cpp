@@ -419,7 +419,30 @@ static bool verifyTrace(const std::filesystem::path &root, std::string_view code
     return true;
 }
 
+static void teamMusic() {
+    Mission mission;
+    struct SceneState {
+        EventRuntime events;
+        const EventRuntime &missionEvents() const { return events; }
+    };
+    struct Listener {
+        SceneState scene;
+        Player player;
+    } listener{{EventRuntime(mission)}, Player(mission.start)};
+    auto &events = listener.scene.events;
+    listener.player.alive = false;
+    assert(missionCue(listener, "BH01").state == ScoreState::Defeat);
+    Player teammate(mission.start);
+    events.members = {&listener.player, &teammate};
+    assert(missionCue(listener, "BH01").state == ScoreState::Opening);
+    events.result = EventRuntime::Result::BlueWin;
+    assert(missionCue(listener, "BH01").state == ScoreState::Victory);
+    events.result = EventRuntime::Result::RedWin;
+    assert(missionCue(listener, "BH01").state == ScoreState::Defeat);
+}
+
 int main(int argc, char **argv) {
+    teamMusic();
     if (argc == 5)
         return verifyTrace(argv[1], argv[2], argv[3], argv[4]) ? 0 : 1;
     scoreTables();
