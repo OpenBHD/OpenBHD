@@ -22,6 +22,7 @@ Use the [build instructions](README.md#build-on-windows). On Linux the following
 python3 -B .github/scripts/audit.py
 sh native/test.sh
 sh network/test.sh
+sh native/fuzz/run.sh
 ```
 
 For campaign changes, run `sh native/test.sh "$game"` with the path to your installation. On Windows run `py -3 native\check.py dist\native\BHD64.exe "C:\Games\Delta Force Black Hawk Down"`. Include your compiler, OS, mission ID, inputs and the first observable difference. Identify Wine and any changes to mission state. A forced trigger tests only that trigger.
@@ -43,3 +44,7 @@ A maintainer can push a version tag such as `v0.1.0` on a tested commit from `ma
 Start with one unchecked item in the [roadmap](TODO.md). A useful first comparison is a single objective in BH01. Record the installed version, mission, difficulty, roster, input sequence, first divergent event and expected outcome. Include a small synthetic regression test where possible. A successful map load counts only as an opening check.
 
 Before submitting a workflow or reporting change, run `node .github/workflow-policy.mjs` and `sh .github/test-crash.sh native client` on Linux. Keep live crash submissions out of tests.
+
+## Workflow dependencies
+
+Check `renovate.json` with `renovate-config-validator --strict renovate.json`. Run `renovate --platform=local --dry-run=lookup` for a local check. GitHub lookups may require a read-only token. Keep actions pinned to full commit hashes and review upstream changes before merging. Renovate is limited to GitHub Actions with automatic merging disabled.

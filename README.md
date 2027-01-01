@@ -62,7 +62,6 @@ Open **x64 Native Tools Command Prompt for VS 2022** and run
 git clone https://github.com/OpenBHD/OpenBHD.git
 git clone https://github.com/OpenBHD/OpenBHD-Renderer.git
 cd OpenBHD
-py -3 -m pip install Pillow
 py -3 native\fetch_vulkan_msvc.py
 set BHD_VULKAN=1
 build.cmd
@@ -78,7 +77,7 @@ Run the SDK download once. Keep `SDL3.dll` and `SDL3-LICENSE.txt` beside `BHD64.
 On Ubuntu 26.04, install a Vulkan driver for your GPU. Then install the build tools and clone both repositories into the same directory.
 
 ```sh
-sudo apt install git g++ make pkg-config python3-pil libsdl3-dev libcurl4-openssl-dev glslang-tools
+sudo apt install git g++ make pkg-config python3 libsdl3-dev libcurl4-openssl-dev glslang-tools
 git clone https://github.com/OpenBHD/OpenBHD.git
 git clone https://github.com/OpenBHD/OpenBHD-Renderer.git
 cd OpenBHD

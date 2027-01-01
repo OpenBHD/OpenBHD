@@ -29,7 +29,6 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
-      - run: "python -m pip install --only-binary=:all: --disable-pip-version-check --require-hashes -r .github/requirements.txt"
       - run: python -B native/fetch_vulkan_msvc.py
       - name: Compile with MSVC
         shell: cmd
@@ -66,14 +65,13 @@ jobs:
             github.com:443 api.github.com:443 uploads.github.com:443
             codeload.github.com:443 objects.githubusercontent.com:443
             release-assets.githubusercontent.com:443 *.actions.githubusercontent.com:443
-            *.blob.core.windows.net:443 pypi.org:443 files.pythonhosted.org:443
+            *.blob.core.windows.net:443
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
-      - run: "python -m pip install --only-binary=:all: --disable-pip-version-check --require-hashes -r .github/requirements.txt"
       - run: python -B .github/scripts/audit.py
       - run: sh network/test.sh
       - run: sh native/test.sh
@@ -101,7 +99,6 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
-      - run: "python -m pip install --only-binary=:all: --disable-pip-version-check --require-hashes -r .github/requirements.txt"
       - name: Build and check the Windows x64 Vulkan client
         if: matrix.target == 'windows'
         run: |
@@ -130,6 +127,7 @@ jobs:
         if: matrix.target == 'linux'
         run: |
           OPENBHD_RENDERER="$PWD/renderer" BHD_VULKAN=1 sh native/build_linux.sh
+          echo '781d7c26969327442a5927f32e5e54dafbd741d07a237dacc1d69f678ee1add8  dist/native/finishes.bin' | sha256sum -c -
           file dist/native/BHD64 | grep 'ELF 64-bit'
           ldd dist/native/BHD64 | grep 'libSDL3.so.0 => /'
           python -B native/package_client.py dist/release --platform linux
@@ -157,7 +155,7 @@ jobs:
             github.com:443 api.github.com:443 uploads.github.com:443
             codeload.github.com:443 objects.githubusercontent.com:443
             release-assets.githubusercontent.com:443 *.actions.githubusercontent.com:443
-            *.blob.core.windows.net:443 pypi.org:443 files.pythonhosted.org:443
+            *.blob.core.windows.net:443
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: package-*

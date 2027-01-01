@@ -1,6 +1,6 @@
 # Building the x64 client and LAN discovery tool
 
-Run these commands from the repository root. See [prerequisites](../README.md#build-on-windows) for the compiler, Python and Pillow. Both scripts default to `release`. Set `BHD_BUILD=debug` to keep symbols and enable easier stepping. Each invocation rebuilds the selected target.
+Run these commands from the repository root. See [prerequisites](../README.md#build-on-windows) for the compiler and Python. Both scripts default to `release`. Set `BHD_BUILD=debug` to keep symbols and enable easier stepping. Each invocation rebuilds the selected target.
 
 ## Visual Studio
 
