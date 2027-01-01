@@ -36,8 +36,12 @@ void Scene::Data::deathView(const Terrain &t, Player &camera, double &pitch, dou
     auto behind = facing(camera.heading) * -1.;
     const double lower = std::clamp((age - (mounted ? .55 : 1.85)) / .65, 0., 1.);
     Vertex centre = feet + Vertex{0, 0, 1.15 - .9 * std::min(1., fall * 1.35)};
+    // The ejection clip has its own vertical translation above the hatch.
+    // Aim at the torso and keep the carrier from shortening the camera arm.
+    if (mounted) centre.z += 1.4 * (1. - lower);
+    const int exclude = mounted && ride.active() ? world.objects.at(ride.index).object : -1;
     const double reach = mounted ? 3.2 : 4.4 - 1.55 * std::min(1., age);
-    const double distance = std::max(.1, trace(centre, behind, reach, nullptr, -1, nullptr, true) - .1);
+    const double distance = std::max(.1, trace(centre, behind, reach, nullptr, exclude, nullptr, true) - .1);
     Vertex eyePoint = centre + behind * distance;
     eyePoint.z = std::max(t.height(eyePoint.x, eyePoint.y) + .25,
                           feet.z + 1.5 - 1.13 * lower + (mounted ? 2. * (1. - lower) : 0.));

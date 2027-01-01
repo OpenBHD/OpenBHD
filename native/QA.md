@@ -1559,3 +1559,22 @@ with one more step before each. Turn 45 degrees on every step except the first,
 alternating pitch changes of +9 and -14 degrees starting at +9. All 30 frames
 matched byte for byte. The TS01 frame at tick 60 also matched at 1280 by 720.
 These comparisons check the optimization against the previous renderer.
+
+## Solo death camera
+
+Use a private 1.4.0.20 installation. Record a 1024 by 768 window at 15 frames
+per second. Leave the BH01 gunner idle. For the on-foot check use a blank
+range with an alert enemy seven metres ahead, facing the player. Restart
+once to check the same shot with a different delay before the hit.
+
+Measure from the first exterior frame. In the first range run the cut was
+at 4.4 seconds, the top bar reached black at 5.9 and the loss page appeared
+at 8.9. The second run and the mounted capture also showed a white fade
+inside the bars. The opening pose, camera distance and descent are fitted
+to those views. Other vehicles, slopes and death directions still need
+comparison. A surviving player who fails an objective keeps the existing
+mission failure timing.
+
+Run the scene and debrief tests with the game directory. They check the
+letterbox, fade, transition boundary, frozen player position and delayed
+speech. The editor simulation test covers a mounted death during playtest.
