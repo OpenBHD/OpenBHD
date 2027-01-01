@@ -824,10 +824,17 @@ EventRuntime::EventRuntime(const Mission &mission)
         ordered[i] = !rule.commands.empty();
         rules.push_back(std::move(rule));
     }
-    // Resolve only complete dependency chains, including forward references.
-    // Missing, unsupported and cyclic prerequisites poison both positive and
-    // negative tests, even if another OR term would otherwise be true.
-    std::vector<std::vector<size_t>> dependents(triggered.size());
+    // BH17 rescue stages guard against the other loss events having fired.
+    // Paired one-shot NOT checks read committed state in file order. Neither
+    // needs the other to run first, but both rules must still be valid.
+    std::set<std::pair<size_t, size_t>> guards;
+    if (mission.profile == SimulationProfile::Current)
+        for (const auto &rule : rules)
+            if (!rule.event.flags && !rule.hasOr)
+                for (const auto &t : rule.event.triggers)
+                    if (t[1] == 3 && t[0] == 1)
+                        guards.emplace(rule.index, t[3]);
+    std::vector<std::vector<size_t>> dependents(triggered.size()), guarded(triggered.size());
     std::vector<size_t> missing(triggered.size()), ready;
     for (auto &rule : rules) {
         for (const auto &t : rule.event.triggers)
@@ -836,6 +843,10 @@ EventRuntime::EventRuntime(const Mission &mission)
                 // approach). The latch is false until the batch commits.
                 if (t[0] == 1 && size_t(t[3]) == rule.index && !rule.event.flags && !rule.hasOr)
                     continue;
+                if (t[0] == 1 && guards.count({rule.index, t[3]}) && guards.count({t[3], rule.index})) {
+                    guarded[t[3]].push_back(rule.index);
+                    continue;
+                }
                 ++missing[rule.index];
                 dependents[t[3]].push_back(rule.index);
             }
@@ -850,6 +861,26 @@ EventRuntime::EventRuntime(const Mission &mission)
             if (!--missing[child])
                 ready.push_back(child);
     }
+    // Reconnect the guard edges for invalidation only. Propagate a missing
+    // actor, positive cycle or blocked terminal through every guarded peer.
+    for (const auto &rule : rules) {
+        auto i = rule.index;
+        dependents[i].insert(dependents[i].end(), guarded[i].begin(), guarded[i].end());
+        if (!implemented[i])
+            ready.insert(ready.end(), guarded[i].begin(), guarded[i].end());
+    }
+    auto invalidate = [&] {
+        while (!ready.empty()) {
+            auto id = ready.back();
+            ready.pop_back();
+            if (!implemented[id])
+                continue;
+            implemented[id] = false;
+            for (auto child : dependents[id])
+                ready.push_back(child);
+        }
+    };
+    invalidate();
     // A missing script or actor rule can change the terminal result.
     // Do not award a win from a partial interpretation.
     if (unsupported != isolated ||
@@ -872,15 +903,7 @@ EventRuntime::EventRuntime(const Mission &mission)
         for (const auto &rule : rules)
             if (terminal(rule))
                 ready.push_back(rule.index);
-        while (!ready.empty()) {
-            auto id = ready.back();
-            ready.pop_back();
-            if (!implemented[id])
-                continue;
-            implemented[id] = false;
-            for (auto child : dependents[id])
-                ready.push_back(child);
-        }
+        invalidate();
     }
     auto keep = std::remove_if(rules.begin(), rules.end(),
                                [&](const Rule &r) { return !implemented[r.index]; });

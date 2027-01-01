@@ -905,7 +905,75 @@ static void campClearance() {
     blocked({truck, squad, vacant});
 }
 
+static void eventGuards() {
+    const Record mark{0, 5, 1, 11, 1, -1, -1, 0};
+    const Record left{1, 3, 0, 0, -1, -1, -1, 0}, right{1, 3, 0, 1, -1, -1, -1, 0};
+    Mission m;
+    m.events = {{{right}, {mark}}, {{left}, {mark}}};
+    Player player(m.start);
+    EventRuntime pair(m);
+    pair.step(0, player);
+    assert(!pair.unsupported && pair.triggered[0] && !pair.triggered[1]);
+
+    auto blocked = [](Mission test) {
+        EventRuntime runtime(test);
+        assert(runtime.unsupported == test.events.size());
+    };
+    auto prior = m;
+    prior.profile = SimulationProfile::Squad;
+    blocked(prior);
+    auto repeat = m;
+    repeat.events[1].flags = repeat.events[1].interval = 1;
+    blocked(repeat);
+    auto positive = m;
+    positive.events[1].triggers.front()[0] = 0;
+    blocked(positive);
+    positive.events[0].triggers.front()[0] = 0;
+    blocked(positive);
+    auto broken = m;
+    broken.events[1].actions.front()[1] = 999;
+    blocked(broken);
+    // A separate positive cycle invalidates both guards and their downstream watcher.
+    m.events[1].triggers.push_back({0, 3, 0, 2, -1, -1, -1, 0});
+    m.events.push_back({{{0, 3, 0, 2, -1, -1, -1, 0}}, {mark}});
+    m.events.push_back({{left}, {mark}});
+    blocked(m);
+}
+
+static void rescueLosses(const Mission &source) {
+    // Isolate the five loss rules with a controlled roster and stage markers.
+    // No other actions, WAC effects or extraction results are supplied.
+    for (int stage = 0; stage <= 4; ++stage) {
+        Mission m;
+        m.code = source.code;
+        m.events.resize(135);
+        for (int i = 130; i <= 134; ++i)
+            m.events[i] = source.events.at(i);
+        int count = m.events[130 + stage].triggers.front()[4];
+        for (int i = 0; i < count; ++i)
+            m.objects.push_back({1745, 100 + i, 0, 0, 0, 0, "", 1});
+        int index = 0;
+        for (int id : {18, 54, 86, 105, 119}) {
+            auto &marker = m.events[id];
+            marker.actions.push_back({0, 5, 1, 12, 1, -1, -1, 0});
+            if (index++ >= stage)
+                marker.triggers.push_back({0, 4, 1, 15, 1, -1, -1, 0});
+        }
+        EventRuntime e(m);
+        Player p(m.start);
+        for (int i = 0; i < count; ++i)
+            assert(e.life.kill(100 + i));
+        e.step(1.99, p);
+        assert(e.result == EventRuntime::Result::Running && e.latched(130 + stage));
+        e.step(.01, p);
+        assert(e.result == EventRuntime::Result::RedWin);
+        for (int i = 0; i <= 4; ++i)
+            assert(e.triggered[130 + i] == (i == stage));
+    }
+}
+
 int main(int argc, char **argv) {
+    eventGuards();
     emptyGroups();
     campClearance();
     repeatFlags();
@@ -982,6 +1050,7 @@ int main(int argc, char **argv) {
                     assert(startup.implemented[id] && !startup.latched(id));
             }
             if (code == "BH17") {
+                rescueLosses(mission);
                 assert(runtime.triggered[0] && runtime.latched(72) && !runtime.triggered[72]);
                 runtime.step(.99, player);
                 assert(!runtime.triggered[72]);

@@ -1289,3 +1289,9 @@ Run the scene suite with the combined 1.4.0.20 installation. The BH17 replay use
 Linux and Windows x64 under Wine reached the first stop at tick 318 and the upstairs room at tick 1,065. At tick 2,085 both had three completed objectives, 10 health and an empty rifle. Soldier 120 died during the Linux approach. Soldier 125 remained near the first pickup. Joining the squad does not prove a soldier reached extraction.
 
 The fourth pickup and extraction still use controlled zone visits in the group order test. Event 119 remains unavailable while the script has unresolved rules. This run does not count as a completion.
+
+## Mutually exclusive event guards
+
+Run the event suite against the combined 1.4.0.20 archives. In the BH17 fixture only the five squad loss events retain their original conditions, delay and actions. Controlled rosters and stage markers put each event at its casualty threshold. Only the matching stage may end the mission after two seconds. Invalid actors, positive cycles and invalid actions must still block dependent events.
+
+The full BH17 map still has unresolved triggers and orders. In particular, event 68 asks actor 4235 to reach point 12 on list 23, which ends at point 11. Do not infer a win from the isolated test. Linux and Windows x64 under Wine agreed on the event reports and the three rescue replay.

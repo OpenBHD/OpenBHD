@@ -12,7 +12,7 @@ The reference is the 32-bit game with Team Sabre installed. Compare the default 
 | Native co-op automated completions by roster size | 15 of 81 | 18.5% |
 | Campaign Co-op start markers read | 109 of 109 | 100.0% |
 | Opening checkpoints exchanged between Linux x64 and Windows x64 under Wine | 28 of 28 | 100.0% |
-| BMS rules accepted | 2,815 of 3,197 | 88.1% |
+| BMS rules accepted | 2,829 of 3,197 | 88.5% |
 | WAC blocks enabled | 1,382 of 1,397 | 98.9% |
 | Campaign missions completed by the automated player | 5 of 27 | 18.5% |
 | Full campaign missions verified against retail from start to finish | 0 of 27 | 0.0% |
@@ -27,8 +27,8 @@ BMS coverage measures the share of nonempty event rules accepted at load time. A
 | --- | --- | ---: | ---: | ---: | --- |
 | BH00 | Weapons Range South | 85.0% | 3 | 0 | Walk across each boundary and return before each warning. Check the save count after leaving. |
 | BH01 | Marka Breakdown | 92.0% | 13 | 0 | Check event 115, the first casualty and event 35 in the ambush. |
-| BH02 | Bandit's Crossing | 91.5% | 15 | 0 | Check group 59 after its last marker and the truck turn after tick 5592. |
-| BH03 | River Raid | 68.0% | 47 | 1 | Trace each boat and passenger order through dismount and extraction. |
+| BH02 | Bandit's Crossing | 93.8% | 11 | 0 | Check group 59 after its last marker and the truck turn after tick 5592. |
+| BH03 | River Raid | 72.1% | 41 | 1 | Trace each boat and passenger order through dismount and extraction. |
 | BH04 | Gasoline Alley | 95.9% | 6 | 0 | Compare the Humvee ambush, vehicle damage and squad regrouping. |
 | BH06 | Besieged | 87.2% | 15 | 0 | Survive the opening ride with normal enemy sight. Record civilian losses. |
 | BH08 | Radio Aidid | 100.0% | 0 | 0 | Compare ladder speed, tower damage and extraction timing with retail. |
@@ -37,7 +37,7 @@ BMS coverage measures the share of nonempty event rules accepted at load time. A
 | BH13 | Diplomatic Immunity | 83.2% | 17 | 0 | Check the escort turn at tick 2538, the player death at 59 seconds and embassy pickups. |
 | BH14 | Shore Patrol | 83.0% | 28 | 0 | Compare the minefield directive, mortar impacts and follow-up triggers. |
 | BH15 | Irene | 80.4% | 19 | 0 | Compare the airfield orders and flashbang timing at the breach. |
-| BH16 | Lost Convoy | 87.8% | 16 | 1 | Record a complete convoy route with a disabled vehicle. |
+| BH16 | Lost Convoy | 90.8% | 12 | 1 | Record a complete convoy route with a disabled vehicle. |
 | BH17 | Valiant Soldiers | 89.8% | 13 | 0 | Reach the fourth pickup with combat, check squad survival and resolve the blocked win at event 119. |
 | BH18 | Last Stand | 99.4% | 1 | 0 | Compare the convoy arrival and delayed fifth objective with a full retail run. |
 | BH19 | Mogadishu Mile | 100.0% | 0 | 0 | Repeat the automated finish manually. Compare squad survival and scoring. |
