@@ -1026,9 +1026,9 @@ The three-player Radio Aidid squad takes a short detour past the roadblock on th
 
 | Players | Radio Aidid | Last Stand with final credit | Mogadishu Mile | Drug Smuggling Harbor | Attempted Arrest |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2 | 2,448 ticks | 2,699 ticks | 4,199 ticks | 7,340 ticks | 5,600 ticks |
-| 3 | 2,420 ticks | 2,666 ticks | 4,194 ticks | 7,336 ticks | 5,617 ticks |
-| 4 | 2,419 ticks | 2,615 ticks | 4,198 ticks | 7,337 ticks | 5,626 ticks |
+| 2 | 2,448 ticks | 2,699 ticks | 4,199 ticks | 7,346 ticks | 5,600 ticks |
+| 3 | 2,420 ticks | 2,666 ticks | 4,194 ticks | 7,340 ticks | 5,617 ticks |
+| 4 | 2,419 ticks | 2,615 ticks | 4,198 ticks | 7,338 ticks | 5,626 ticks |
 
 The final reports matched between Linux x64 and Windows x64 under Wine in all fifteen sessions. One player died in the three-player Last Stand run and one in the two-player escort. Each mission still requires every peer to report the same outcome. These runs do not test a retail client or a remote network.
 
