@@ -54,7 +54,8 @@ inline bool exposedBody(const World &world, size_t index, Vertex eye, Vertex &ai
 // Choose aim and movement together for the next 100 ms of gameplay.
 inline Control combatFrame(const Session &session, size_t actors, double heading, bool run,
                            bool checkBody = false, double range = 160.,
-                           const Terrain *terrain = nullptr, bool highAim = false) {
+                           const Terrain *terrain = nullptr, bool highAim = false,
+                           const std::vector<Vertex> *previous = nullptr) {
     const auto &s = session.scene;
     const auto &p = session.player;
     const auto &rifle = session.rifle;
@@ -83,6 +84,13 @@ inline Control combatFrame(const Session &session, size_t actors, double heading
         Vertex eye{p.x, p.y, p.z + 1.68}, at{f.x, f.y, f.z + 1.25};
         if (checkBody && !exposedBody(*s.world(), i, eye, at, f.z, highAim))
             continue;
+        // The simulation moves the target before it resolves the shot.
+        // Use one frame of observed motion and ignore teleports.
+        if (previous && previous->size() == objects.size()) {
+            auto step = Vertex{f.x, f.y, f.z} - (*previous)[i];
+            if (dot(step, step) < 1.)
+                at = at + step;
+        }
         auto ray = at - eye;
         double length = std::sqrt(dot(ray, ray));
         // At the foot of a building the closest rooftop target can be

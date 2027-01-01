@@ -147,10 +147,15 @@ inline void kharqLanding(const std::filesystem::path &root, const Mission &m, co
 
     // Take the southern approach. Stop to shoot and move during reloads.
     int steps = 0;
-    while (!events.triggered[58] && !run.ended() && steps < 800) {
-        double dx = -157 - p.x, dy = -336 - p.y;
+    std::vector<Vertex> previous;
+    auto advance = [&](double x, double y) {
+        double dx = x - p.x, dy = y - p.y;
         double heading = std::atan2(dx, dy) * 57.2957795;
-        auto c = combatFrame(run, m.actorStart, heading, false, true, 100, &t, true);
+        auto c = combatFrame(run, m.actorStart, heading, false, true, 140, &t, true, &previous);
+        auto &objects = scene.positions();
+        previous.resize(objects.size());
+        for (size_t i = m.actorStart; i < objects.size(); ++i)
+            previous[i] = {objects[i].x, objects[i].y, objects[i].z};
         if (!c.held || run.rifle.reload || !run.rifle.magazine) {
             c.heading = heading;
             c.forward = std::hypot(dx, dy) > 2;
@@ -159,7 +164,9 @@ inline void kharqLanding(const std::filesystem::path &root, const Mission &m, co
             run.apply(t, run.input(Action::Reload));
         run.apply(t, c);
         ++steps;
-    }
+    };
+    while (!events.triggered[58] && !run.ended() && steps < 800)
+        advance(-157, -336);
     assert(!run.ended() && events.triggered[58] && events.triggered[59]);
     assert(!events.triggered[57] && !events.triggered[143] && events.life.alive(265));
     auto dispatched = [&](int group, int route, int count) {
@@ -171,11 +178,24 @@ inline void kharqLanding(const std::filesystem::path &root, const Mission &m, co
             }
         assert(assigned == count);
     };
-    dispatched(13, 11, 6);
-    dispatched(21, 17, 6);
+    dispatched(13, 11, 5);
+    dispatched(21, 17, 5);
     dispatched(39, 60, 3);
     dispatched(4, 31, 3);
     assert(unit(2050).route == 61);
+    while (!events.triggered[62] && !run.ended() && steps < 1300)
+        advance(-60, -209);
+    assert(events.triggered[61] && events.triggered[62] && !events.completed[0]);
+    assert(!events.life.alive(2051) && !events.life.alive(2050));
+    int cleared = steps;
+    while (!events.triggered[63] && !run.ended() && steps < cleared + 610) {
+        auto wait = run.input(Action::Frame, .1);
+        wait.held = wait.pressed = false;
+        run.apply(t, wait);
+        ++steps;
+    }
+    std::cout << "TS06 area cleared " << cleared << " credit " << steps << std::endl;
+    assert(steps - cleared == 600 && !run.ended() && events.triggered[63] && events.completed[0]);
     std::cout << "TS06 inland steps " << steps << " health " << p.health
               << " ammo " << run.rifle.ammoText() << '\n';
 }

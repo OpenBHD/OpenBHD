@@ -158,7 +158,9 @@ The scene test continues through the landing at 20 Hz. The player covers the app
 
 From tick 3840 the player covers the last swimmer against fire from the patrol boat. The RHIB leaves on route 65 after the player reaches area 16. Event 38 fires at tick 4049 with 64 health left.
 
-The replay switches to 10 Hz and heads south of the ridge, stopping to fire and moving during reloads. After 732 more steps the player reaches area 6 with 46 health and 90 rounds. Events 58 and 59 assign routes to 18 members of four groups and vehicle 2050. Soldier 265 must survive. The test checks route assignment, not arrival at the last waypoint. Objective one still requires clearing the defenders in area 13.
+The replay switches to 10 Hz and heads south of the ridge, stopping to fire and moving during reloads. It estimates the next position of a moving defender from two consecutive observations. At area 6, events 58 and 59 assign routes to 16 surviving members of four groups and jeep 2050. Soldier 265 must survive.
+
+The loss of gunner 2051 triggers event 61 and destroys the jeep. After 1,153 inland steps the player reaches area 13 with groups 14, 15 and 39 cleared. Objective one stays pending until event 63 fires 600 steps later. Linux and Windows x64 under Wine both finished this check with 64 health and 29 rounds. The three targets in group 44 remain intact.
 
 The Breath gauge drains in about 45 seconds based on short retail clips. The five second recovery and ten health lost per second after depletion are estimates. The aircraft speed, stopping distance, hover clearance and boarding reach are approximate. Emplaced gun assignment covers nearby VBL and MH-53 sockets only.
 
