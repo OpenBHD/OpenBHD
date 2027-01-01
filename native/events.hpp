@@ -90,6 +90,7 @@ class EventRuntime {
     };
     std::map<int, Group> groups;
     std::map<int, int> variables;
+    std::vector<Record> musicZones;
     std::vector<int> particleRequests, dialogueRequests, closingRequests;
 
   private:

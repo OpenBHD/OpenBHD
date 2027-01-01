@@ -298,6 +298,7 @@ bool EventRuntime::matches(const Record &t, const Player &player, const Movement
 EventRuntime::EventRuntime(const Mission &mission, std::vector<Diagnostic> *report)
     : life(mission), triggered(mission.events.size()), implemented(mission.events.size()),
       ordered(mission.events.size()), areas(mission.areas), firstTrigger(mission.events.size()) {
+    musicZones = mission.musicZones;
     if (mission.batchedStartup && mission.profile == SimulationProfile::Current) {
         batchSize = mission.batchSize();
         startupTimers.resize(mission.events.size());

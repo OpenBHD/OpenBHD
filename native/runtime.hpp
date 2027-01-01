@@ -54,6 +54,7 @@ struct Mission {
     std::string script;
     std::string primary;
     std::vector<Record> areas;
+    std::vector<Record> musicZones;
     int waterLevel = 0;
     std::string environment;
     std::string tileAtlas;

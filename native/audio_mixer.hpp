@@ -43,14 +43,18 @@ class Mixer {
     Music music;
     size_t musicFrame = 0;
     unsigned phase = 0;
-    bool repeatMusic = false;
+    size_t loopFrame = 0;
+    Music queued;
+    size_t nextLoop = 0, transition = 0;
+    bool switching = false;
     // Integer phase keeps the 22050 Hz track locked to the output clock.
     void mixMusic(float *buffer, int n) {
         const float gain = float(opts.music) / (100.f * 32768.f);
         for (size_t i = 0; i < framesPerBlock && musicFrame < music->size(); ++i) {
             const auto &a = (*music)[musicFrame];
-            const auto &b = musicFrame + 1 < music->size() ? (*music)[musicFrame + 1]
-                             : repeatMusic ? music->front() : a;
+            const auto &b = switching && musicFrame + 1 == transition ? queued->front()
+                            : musicFrame + 1 < music->size() ? (*music)[musicFrame + 1]
+                            : loopFrame < music->size() ? (*music)[loopFrame] : a;
             for (int c = 0; c < 2; ++c) {
                 float s = a[c] + (b[c] - a[c]) * (float(phase) / sampleRate);
                 buffer[i * n + (n == 1 ? 0 : c)] += gain * s * (n == 1 ? .5f : 1.f);
@@ -58,8 +62,16 @@ class Mixer {
             phase += 22050;
             if (phase >= sampleRate) {
                 phase -= sampleRate;
-                if (++musicFrame == music->size() && repeatMusic)
+                ++musicFrame;
+                if (switching && musicFrame == transition) {
+                    // Keep the old buffer alive until the game thread takes it.
+                    music.swap(queued);
+                    switching = false;
                     musicFrame = 0;
+                    loopFrame = nextLoop;
+                } else if (musicFrame == music->size() && loopFrame < music->size()) {
+                    musicFrame = loopFrame;
+                }
             }
         }
     }
@@ -298,17 +310,46 @@ class Mixer {
             if (v.bus == bus)
                 v = {};
     }
-    void soundtrack(Music track, bool repeat) {
+    void soundtrack(Music track, size_t loopStart) {
         std::lock_guard<std::mutex> guard(lock);
         music = std::move(track);
         musicFrame = phase = 0;
-        repeatMusic = repeat;
+        loopFrame = loopStart;
+        switching = false;
+        queued.reset();
+    }
+    size_t musicCursor() {
+        std::lock_guard<std::mutex> guard(lock);
+        return musicFrame;
+    }
+    bool queueMusic(Music track, size_t loopStart, size_t boundary) {
+        std::lock_guard<std::mutex> guard(lock);
+        if (!track || track->empty() || !music || switching || boundary > music->size())
+            return false;
+        if (boundary == loopFrame && boundary <= musicFrame)
+            boundary = music->size();
+        if (boundary <= musicFrame && boundary <= loopFrame)
+            return false;
+        queued = std::move(track);
+        nextLoop = loopStart;
+        transition = boundary;
+        switching = true;
+        return true;
+    }
+    bool musicTransitioned() {
+        std::lock_guard<std::mutex> guard(lock);
+        if (switching || !queued)
+            return false;
+        queued.reset();
+        return true;
     }
     void reset() {
         std::lock_guard<std::mutex> guard(lock);
         resetRoom();
         voices = {};
         music.reset();
+        switching = false;
+        queued.reset();
     }
     // Caller provides space for 512 frames in the configured channel layout.
     bool render(Block &out) {
