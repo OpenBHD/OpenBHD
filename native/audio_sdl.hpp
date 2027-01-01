@@ -19,7 +19,11 @@ class SDLDevice {
     }
 
   public:
-    ~SDLDevice() { close(); }
+    ~SDLDevice() {
+        close();
+        if (ready)
+            SDL_QuitSubSystem(SDL_INIT_AUDIO);
+    }
     void close() {
         if (stream)
             SDL_DestroyAudioStream(stream);

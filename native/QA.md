@@ -279,7 +279,7 @@ A separate flat test scene uses the retail esomal01 mesh. A ridge blocks fire in
 
 MED group action 48 favors the named group while allowing other visible targets. Action 49 limits fire to that group until cleared. In BH11 the first minute now includes events 4, 5, 6 and 14. SSN 109 acquires the player aircraft after event 4. This checks target selection only. SSN condition 6 counts actual hit points lost by an actor. It ignores blocked shots, scripted health assignments and excess damage on a fatal hit. The corresponding vehicle health condition remains disabled.
 
-Only armed actors on foot acquire targets, normally within 240 metres of the player. Scripted attack distances can extend the radius to 450 metres. Accuracy reduces aim spread linearly, pending retail measurements. Shots use provisional spread, timing and damage. Allies do not hurt one another. The gun sounds approximate weapon choice by team. Enemy type 1698 fires a single moving RPG with positional launch and impact sounds. Guided variants remain unsupported. Health tint, flash intensity and the estimated NPC muzzle position need retail comparisons. Passengers share the standing death animation. Combat does not yet include vehicle damage, suppression, player explosives, medical care or squad tactics.
+Only armed actors on foot acquire targets, normally within 240 metres of the player. Scripted attack distances can extend the radius to 450 metres. Accuracy reduces aim spread linearly, pending retail measurements. Shots use provisional spread, timing and damage. AI fire and co-op shots retain ally protection. The gun sounds approximate weapon choice by team. Enemy type 1698 fires a single moving RPG with positional launch and impact sounds. Guided variants remain unsupported. Health tint, flash intensity and the estimated NPC muzzle position need retail comparisons. Passengers share the standing death animation. Combat does not yet include vehicle damage, suppression, player explosives, medical care or squad tactics.
 
 ### RPG fire
 
@@ -1523,3 +1523,24 @@ In Jungle Raid the scan rejects action two in events 1 and 2. Both use opcode 48
 Run the combat test with the 1.4.0.20 game directory. It reads TS09 event 47 and applies the original orders for infantry 39 and 25 using controlled positions and visibility. Before the fix both kept targeting the nearer player on the first update after the order. They now select Black Hawk 60, fall back when it is hidden, friendly or out of range, and drop the order when cleared. The test does not simulate vehicle shooter 58.
 
 BH01 event 15 already selected Humvee 5 through the convoy rules. The same checks cover it as a regression. Both fixtures passed on Linux x64 and Windows x64 under Wine. The cabin aim point is an estimate. These checks establish target selection and do not measure retail hit rates.
+
+
+## Solo friendly fire and failure
+
+Use the combined 1.4.0.20 installation with the installed scene tests.
+The controlled BH01 encounter places a friendly five metres ahead of a CAR15.
+The original native build ignored the first shot. The new test expects 66, 32
+and 0 health, then a failed mission with the player still alive. The loss
+threshold follows a player report. Damage values and retail death camera
+timing are unverified. The checkpoint test repeats the first hit under both
+sets of rules and restores the journal.
+
+The BH01 convoy replay used to hit allies 2490 and 564 with the mounted gun.
+The automated gunner now keeps one metre clear of friendly positions along
+the predicted shot. Linux x64 with Clang sanitizers finished this replay
+aboard aircraft 245 with 28 health after 6,149 frames following dismount.
+This is an automated native completion, not a retail comparison.
+
+Linux now advances delayed dialogue after death and uses the same loss
+screen as Windows. After the screen appears, R restarts and Enter returns
+to mission selection or leaves a custom playtest.

@@ -105,6 +105,28 @@ void previousLauncher(const fs::path &root) {
     flat.sectors = {1};
     flat.depths.resize(1024 * 1024);
     previousVehiclePaths(root, flat, false);
+    // A shot through an ally in an older journal never cost that ally health.
+    Mission ally;
+    ally.code = "BH01";
+    ally.primary = "WPN_CAR15AUTO";
+    ally.objects = {{1696, 9, 0, 5, 0, 180, "", 0}};
+    ally.objects[0].team = 1;
+    for (bool legacy : {false, true}) {
+        auto rules = ally;
+        rules.legacyAllyProtection = legacy;
+        Session shooter;
+        shooter.begin(root, rules, flat, false);
+        cp::Journal shots;
+        auto frame = shooter.input(Action::Frame, .05);
+        frame.pitch = -5;
+        frame.pressed = true;
+        shots.record(frame);
+        assert(shooter.apply(flat, frame));
+        assert(shooter.scene.health(9) == (legacy ? 100 : 66));
+        auto payload = cp::save(shooter, shots, ally, root);
+        shooter = cp::restore(payload, shots, root, ally, flat, false);
+        assert(cp::save(shooter, shots, ally, root) == payload);
+    }
     // Exercise both generations of the roster rules on the same map.
     Mission squad = m;
     squad.events = {{{}, {{0, 17, 0, 4, 1, -1, -1, 0}}}};

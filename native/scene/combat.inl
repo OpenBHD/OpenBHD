@@ -1,6 +1,6 @@
 namespace bhd {
 inline bool Scene::Data::strike(int index, Vertex point, Vertex normal, int points, int team,
-                                bool explosive, int weaponSource) {
+                                bool explosive, int weaponSource, bool playerAttack) {
     if (index >= 0) {
         const auto &obj = routes.objects[index];
         // Provisional hull armour. Rifle fire chips a Humvee but cannot
@@ -31,14 +31,22 @@ inline bool Scene::Data::strike(int index, Vertex point, Vertex normal, int poin
         if (obj.type == 2151 || obj.type == 2152)
             return true;
         if (size_t(index) >= actorStart) {
-            if (range || obj.team == team || !events.life.alive(obj.id) ||
+            // Only a solo player's own shot or charge can cause a team kill.
+            const bool friendly = obj.team == team;
+            if (range || (friendly && (!playerAttack || !events.members.empty() || legacyAllyProtection)) ||
+                !events.life.alive(obj.id) ||
                 events.life.indestructible(obj.id))
                 return false;
             int before = combat.health(index);
             bool killed = combat.damage(index, points);
             events.healthLoss(obj.id, before, combat.health(index));
-            if (killed)
+            if (killed) {
                 events.life.kill(obj.id);
+                if (friendly) {
+                    routes.objects[index].alive = false;
+                    events.result = EventRuntime::Result::RedWin;
+                }
+            }
             return true;
         }
     }
@@ -128,11 +136,11 @@ inline void Scene::Data::burst(Player &p, const Terrain &t, Vertex center, int s
     }
     for (size_t i = actorStart; i < routes.objects.size(); ++i) {
         auto &o = routes.objects[i];
-        if (o.team == team || !events.life.alive(o.id))
+        if ((!satchel && o.team == team) || !events.life.alive(o.id))
             continue;
         int damage = exposed({o.x, o.y, o.z + 1}, int(i));
         if (damage)
-            strike(int(i), point, ray * (-1), damage, team);
+            strike(int(i), point, ray * (-1), damage, team, true, 0, satchel);
     }
 }
 

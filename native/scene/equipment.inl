@@ -211,7 +211,7 @@ bool Scene::fire(const Terrain &t, const Player &p, double pitch) {
                                              : 34;
     if (index >= 0 && end < 800 && index != d.routes.carrier)
         d.events.contact(EventRuntime::Contact::Hit, 10000, d.routes.objects[index].id);
-    if (end >= 800 || !d.strike(index, o + ray * end, normal, damage, 1))
+    if (end >= 800 || !d.strike(index, o + ray * end, normal, damage, 1, false, 0, true))
         return false;
     ++d.hits;
     return true;

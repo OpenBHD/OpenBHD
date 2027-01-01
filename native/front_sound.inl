@@ -9,6 +9,8 @@ void adjustSound(int delta) {
         value = std::clamp(value + delta * 5, 0, 100);
     } else if (focus == 6)
         s.night = !s.night;
+    else if (focus == 7)
+        s.music = std::clamp(s.music + delta * 5, 0, 100);
 }
 std::string soundValue(int focus) const {
     const auto &s = audio::settings();
@@ -17,5 +19,7 @@ std::string soundValue(int focus) const {
         return audio::modeNames[s.mode];
     if (focus <= 5)
         return std::to_string(values[focus - 1]) + "%";
+    if (focus == 7)
+        return std::to_string(s.music) + "%";
     return focus == 6 ? (s.night ? "On" : "Off") : "";
 }

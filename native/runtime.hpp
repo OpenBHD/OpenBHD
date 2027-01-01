@@ -68,6 +68,7 @@ struct Mission {
     SimulationProfile profile = SimulationProfile::Current;
     std::array<bool, 125> emptyOneWay{};
     bool legacyPatrolBoats = false;
+    bool legacyAllyProtection = false;
     bool patrolBoatRules() const {
         return profile == SimulationProfile::Current && !legacyPatrolBoats;
     }

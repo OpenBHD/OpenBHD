@@ -14,6 +14,17 @@ int main() {
     assert(shadows.shade({-1.3, .84, 0}, true) > .38);
     assert(shadows.shade({32, 0, 0}, true) == 0);
     assert(shadows.shade({-31.99, 0, 0}, true) == 0);
+    // A transparent texel crossing a strip boundary must still cut a hole.
+    auto texture = std::make_shared<Bytes>(Bytes{'R','G','B','A',1,0,0,0,1,0,0,0,0,0,0,0});
+    mesh->front().texture = texture;
+    mesh->front().cutout = true;
+    world.objects[0].position.x = 1.3;
+    shadows.build(world, {}, weather, false);
+    assert(shadows.shade({0, .84, 0}) == 0);
+    mesh->front().cutout = false;
+    shadows.build(world, {}, weather, false);
+    assert(shadows.shade({-.09, .84, 0}) > .38 && shadows.shade({.09, .84, 0}) > .38);
+    world.objects[0].position.x = 0;
     Terrain terrain;
     terrain.hasHeight = true;
     terrain.side = 1;

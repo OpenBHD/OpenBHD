@@ -26,7 +26,7 @@ inline void Scene::Data::shake(Player &camera, double &pitch) const {
 
 void Scene::draw(const Terrain &t, const Player &p, double pitch, double zoom, int w, int h,
                  uint32_t *pixels, double reload, bool observer, std::vector<uint8_t> *skyMask,
-                 DrawTimes *profile, bool magnifyNight, MeshSink *meshes) {
+                 DrawTimes *profile, bool magnifyNight, MeshSink *meshes, bool clearPreview) {
     if (!data || w <= 0 || h <= 0)
         return;
     using Clock = std::chrono::steady_clock;
@@ -94,22 +94,25 @@ void Scene::draw(const Terrain &t, const Player &p, double pitch, double zoom, i
     auto f = facing(camera.heading);
     double aim = std::clamp((zoom - 1) / .6, 0., 1.);
     WeaponPose pose(d.primary, aim, 0, (1 - aim) * d.stride, d.gait, d.kick);
-    Lighting light(d.wac.weather);
+    // The editor can inspect distant geometry without changing WAC or AI visibility.
+    auto weather = d.wac.weather;
+    if (clearPreview && weather.fogDistance > 0)
+        weather.fogDistance = std::max(weather.fogDistance, 1100.);
+    Lighting light(weather);
     if (d.enhanced)
         d.smooth.prepare(d.world, eye(camera, t));
-    d.shadows.build(d.world, eye(camera, t), d.wac.weather, d.evening);
+    d.shadows.build(d.world, eye(camera, t), weather, d.evening);
     auto upright = [&](int width, int height, double focal, uint32_t *out, float *depth) {
         double horizon = height * .5 + focal * std::tan(pitch * degree);
         mark(&DrawTimes::setup);
         auto wet = d.water.begin(t.water, width, height);
-        groundFrame(t, camera, width, height, out, horizon, focal, depth, d.wac.weather, &d.sky,
+        groundFrame(t, camera, width, height, out, horizon, focal, depth, weather, &d.sky,
                     d.elapsed, wet, false, &d.shadows, d.enhanced, meshes);
         mark(&DrawTimes::ground);
         Raster raster{width, height, focal, horizon, out, depth, eye(camera, t), {f.y, -f.x, 0}, f};
         raster.lighting = &light;
         raster.pending = meshes;
         raster.sun = raster.direction(unitNormal({d.evening ? -1.12 : .65, -.42, 1}));
-        auto &weather = d.wac.weather;
         raster.sunlight =
             std::clamp((weather.sun[0] + weather.sun[1] + weather.sun[2]) / 670. *
                            (weather.sunIntensity < 0 ? 1. : weather.sunIntensity * .01),
@@ -126,6 +129,9 @@ void Scene::draw(const Terrain &t, const Player &p, double pitch, double zoom, i
                        right = (last - pass.w * .5) / pass.focal;
                 double nl = std::hypot(1., left), nr = std::hypot(1., right);
 
+                const double upper = -pass.horizon / pass.focal;
+                const double lower = (pass.h - pass.horizon) / pass.focal;
+                const double nu = std::hypot(1., upper), nd = std::hypot(1., lower);
                 for (const auto &obj : d.world.objects) {
                     if (!obj.visible)
                         continue;
@@ -133,6 +139,7 @@ void Scene::draw(const Terrain &t, const Player &p, double pitch, double zoom, i
                     double radius = obj.visual ? obj.visualRadius : obj.radius;
                     if (c.z + radius < .035 || c.z - radius > 1250 ||
                         c.x - left * c.z < -radius * nl || c.x - right * c.z > radius * nr ||
+                        c.y - upper * c.z < -radius * nu || c.y - lower * c.z > radius * nd ||
                         obj.position.z + radius < pass.clipHeight ||
                         std::abs(c.x) > radius + (c.z + radius) * pass.w * .5 / pass.focal)
                         continue;
@@ -218,7 +225,7 @@ void Scene::draw(const Terrain &t, const Player &p, double pitch, double zoom, i
                 ambientOcclusion(raster);
             mark(&DrawTimes::occlusion);
         }
-        d.water.draw(t, camera, raster, d.wac.weather, d.sky, d.elapsed, geometry);
+        d.water.draw(t, camera, raster, weather, d.sky, d.elapsed, geometry);
         if (raster.eye.z > t.water)
             d.water.current.spray(raster);
         mark(&DrawTimes::water);

@@ -9,6 +9,7 @@ struct MissionScore {
     int completed = 0, objectives = 0, destroyed = 0, enemies = 0, friendlies = 0, civilians = 0;
 
     int unused = 0;
+    MissionScore() = default;
     MissionScore(const Mission &mission, const Briefing &info, const EventRuntime &events, int used = 0)
         : unused(std::max(0, mission.saveLimit - used)) {
         for (size_t i = 0; i < info.objectives.size(); ++i) {

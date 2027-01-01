@@ -33,7 +33,7 @@ class FrontMenu {
         if (page == Page::Sound)
             return {{"OUTPUT", A::None},     {"MASTER", A::None},   {"EFFECTS", A::None},
                     {"VOICE", A::None},      {"AMBIENCE", A::None}, {"REVERB", A::None},
-                    {"NIGHT MODE", A::None}, {"BACK", A::None}};
+                    {"NIGHT MODE", A::None}, {"MUSIC", A::None}, {"BACK", A::None}};
         if (page == Page::Main)
             return {{"SINGLE PLAYER", A::None},
                     {"MULTIPLAYER", A::None},
@@ -92,6 +92,9 @@ class FrontMenu {
             throw std::runtime_error("No missions available");
     }
     bool open() const { return page != Page::Closed; }
+    bool titleMusic() const {
+        return open() && page != Page::Pause && !(page == Page::Sound && previous == Page::Pause);
+    }
     bool picker() const { return page == Page::Missions; }
     void show(Page next) {
         if (next == Page::Sound)
@@ -146,7 +149,7 @@ class FrontMenu {
         if (picker())
             return Action::Start;
         if (page == Page::Sound) {
-            if (focus == 7)
+            if (focus == 8)
                 return back();
             adjustSound(1);
             return Action::None;
@@ -211,7 +214,7 @@ class FrontMenu {
         focus = index;
         if (field())
             return Action::None;
-        if (click && page == Page::Sound && focus != 7) {
+        if (click && page == Page::Sound && focus != 8) {
             adjustSound(x < left + wide / 2 ? -1 : 1);
             return Action::None;
         }
@@ -249,7 +252,7 @@ class FrontMenu {
             int k = i + first, y = top + i * step;
             panel(left, y, wide, 42, k == focus ? 0x893c12 : 0x241f0e);
             std::string text = items[k].name;
-            if (page == Page::Sound && k != 7)
+            if (page == Page::Sound && k != 8)
                 text += "     " + soundValue(k);
             auto value = extraValue(k);
             if (!value.empty())
@@ -257,7 +260,7 @@ class FrontMenu {
             label.label(f, cx, y + 7, text, k == focus ? 0xffcd73 : 0xf5f0d9);
         }
         if (page == Page::Sound)
-            label.label(f, cx, top + 8 * step, "Left and Right to adjust", 0xffe0a3);
+            label.label(f, cx, top + 9 * step, "Left and Right to adjust", 0xffe0a3);
         if (!notice.empty()) {
             panel(35, 674, 950, 43, 0x151508);
             label.label(f, 510, 681, notice.substr(0, 60), 0xfad47c);

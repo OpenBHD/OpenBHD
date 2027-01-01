@@ -234,6 +234,7 @@ struct Viewer : Session {
                     } else
                         begin(root, map, *terrain, enhanced);
                     equipmentAudio();
+                    gunfire.sync(GetForegroundWindow() != window);
                     speak();
                     loaded = true;
                     if (!lan) startFilm(false);
@@ -270,6 +271,7 @@ struct Viewer : Session {
                 next.title = info.title;
             briefing = false;
             releaseMouse();
+            gunfire.reset();
             dialogue.stop();
             narration.stop();
             if (lan) film = std::move(lan->film);
@@ -326,7 +328,9 @@ struct Viewer : Session {
     }
 #include "view_coop.inl"
     void tick() {
-        gunfire.sync(front.open() || saves.has_value() || !hasFocus());
+        gunfire.frame(root, test || !loaded ? std::string_view{} : audio::missionCue(*this, map.code),
+                      front.titleMusic(), front.titleMusic() ? GetForegroundWindow() != window
+                                                           : saves.has_value() || !hasFocus());
         auto now = Clock::now();
         const auto previousTick = last;
         double dt = std::min(.1, std::chrono::duration<double>(now - last).count());

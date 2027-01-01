@@ -1,5 +1,6 @@
 #include "front_menu.hpp"
 #include "briefing.hpp"
+#include "debrief.hpp"
 #include "coop.hpp"
 #include "hud.hpp"
 #include "linux_display.hpp"
@@ -48,6 +49,21 @@ struct Game {
     Session game;
     checkpoint::Journal history;
     int saves = 0;
+    std::optional<Debrief> failure;
+    double endAge = 0;
+    bool results() const { return failure && endAge >= failure->reveal(); }
+    void advanceEnd(double dt) {
+        // Death rules may trigger speech several ticks after the fatal hit.
+        game.scene.move(game.player, ground, dt, 0, 0, 0);
+        if (!endAge && game.scene.missionEvents().result != EventRuntime::Result::BlueWin) {
+            try {
+                failure.emplace(root, false);
+            } catch (const std::exception &e) {
+                std::cerr << "Cannot load failure screen: " << e.what() << '\n';
+            }
+        }
+        endAge += dt;
+    }
     std::optional<Hud> hud;
     std::vector<uint32_t> scenePixels;
     std::string equipped;
@@ -189,6 +205,12 @@ int view(const fs::path &root, const std::vector<std::string> &codes, size_t ini
         state = std::move(next);
         audio.reset();
         audio.equip(root, state->game.rifle.profile);
+        // Session::begin emits time-zero dialogue before the first live tick clears it.
+        if (!slot && !lan) {
+            audio.sync(SDL_GetKeyboardFocus() != window);
+            const auto &s = state->game;
+            audio.speak(s.player, s.scene.positions(), s.scene.voices());
+        }
         display.resetMeshes();
         current = index;
         mapView = held = pressed = sight = false;
@@ -207,6 +229,8 @@ int view(const fs::path &root, const std::vector<std::string> &codes, size_t ini
     }
     else change(initial);
     auto command = [&](Action action) {
+        if (!lan && state->game.ended())
+            return;
         if (lan)
             lan->actions |= 1u << unsigned(action);
         else {
@@ -245,7 +269,20 @@ int view(const fs::path &root, const std::vector<std::string> &codes, size_t ini
                 }
                 if (k == SDL_SCANCODE_F11)
                     SDL_SetWindowFullscreen(window, full = !full);
-                if (!lan && k == SDL_SCANCODE_F) {
+                if (!lan && state->results()) {
+                    if (k == SDL_SCANCODE_R) {
+                        change(current);
+                        continue;
+                    }
+                    if (k == SDL_SCANCODE_RETURN || k == SDL_SCANCODE_KP_ENTER) {
+                        if (test) return 0;
+                        front.show(FrontMenu::Page::Missions);
+                        front.focus = current;
+                        capture();
+                        continue;
+                    }
+                }
+                if (!lan && !state->game.ended() && k == SDL_SCANCODE_F) {
                     mapView = !mapView;
                     held = pressed = sight = false;
                     command(Action::Release);
@@ -282,7 +319,7 @@ int view(const fs::path &root, const std::vector<std::string> &codes, size_t ini
                 if (!mapView && a != Action::View)
                     command(a);
             }
-            if (mapView || SDL_GetKeyboardFocus() != window)
+            if (mapView || (!lan && state->game.ended()) || SDL_GetKeyboardFocus() != window)
                 continue;
             auto &s = state->game;
             if (e.type == SDL_EVENT_MOUSE_MOTION && SDL_GetWindowRelativeMouseMode(window)) {
@@ -304,7 +341,9 @@ int view(const fs::path &root, const std::vector<std::string> &codes, size_t ini
                 }
             }
         }
-        audio.sync(front.open() || mapView || SDL_GetKeyboardFocus() != window);
+        audio.frame(root, test ? std::string_view{} : audio::missionCue(state->game, state->map.code),
+                    front.titleMusic(), (front.open() && !front.titleMusic()) || mapView ||
+                                            SDL_GetKeyboardFocus() != window);
         if (front.open() && !lan) {
             menuDraw();
             if (!SDL_WaitEvent(nullptr)) throw std::runtime_error(SDL_GetError());
@@ -338,7 +377,8 @@ int view(const fs::path &root, const std::vector<std::string> &codes, size_t ini
                 continue;
             }
         } else if (!lan && s.ended()) {
-            s.advanceVictory(state->ground, dt);
+            state->advanceEnd(dt);
+            audio.speak(s.player, s.scene.positions(), s.scene.voices());
         } else if (!lan && !mapView) {
             auto c = s.input(Action::Frame, dt, f, r, turn, lean);
             c.held = held;
@@ -371,6 +411,13 @@ int view(const fs::path &root, const std::vector<std::string> &codes, size_t ini
         w = std::max(1, int(w / ratio));
         h = std::max(1, int(h / ratio));
         pixels.resize(size_t(w) * h);
+        if (!lan && state->results()) {
+            display.beginFrame();
+            state->failure->draw(pixels.data(), w, h, MissionScore{}, state->endAge);
+            display.present(pixels.data(), w, h, false);
+            SDL_Delay(12);
+            continue;
+        }
         bool filter = front.edgeFilter && !mapView;
         display.beginFrame();
         state->render(pixels.data(), w, h, mapView, filter, display);
@@ -381,7 +428,7 @@ int view(const fs::path &root, const std::vector<std::string> &codes, size_t ini
                                         !lan->players[lan->local].player.alive))
                 state->hud->scoreboard(pixels.data(), w, h, *lan);
         }
-        else if (s.ended())
+        else if (s.ended() && !state->failure)
             state->hud->caption(pixels.data(), w, h, 0,
                                 s.scene.missionEvents().result == EventRuntime::Result::BlueWin
                                     ? "Mission complete    PgDn  Next mission"

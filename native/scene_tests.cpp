@@ -216,6 +216,16 @@ static void encounter(const std::filesystem::path &root) {
     std::fill(t.depths.begin(), t.depths.end(), 0);
     assert(scene.friendlyInSight(t, p, -5));
     assert(!scene.friendlyInSight(t, p, 25));
+    for (int health : {66, 32, 0}) {
+        assert(scene.fire(t, p, -5) && scene.health(9) == health);
+        assert(scene.missionEvents().result ==
+               (health ? EventRuntime::Result::Running : EventRuntime::Result::RedWin));
+    }
+    assert(!scene.missionEvents().life.alive(9) && p.alive);
+    assert(!scene.fire(t, p, -5));
+    allied.legacyAllyProtection = true;
+    scene.load(root, allied, t);
+    step(1);
     assert(!scene.fire(t, p, -5) && scene.health(9) == 100);
     p.heading = 40;
     assert(!scene.friendlyInSight(t, p, -5));
