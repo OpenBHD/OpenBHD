@@ -341,7 +341,57 @@ static void aircraftOrders() {
     assert(acquire(-1, 101) == -1);
 }
 
+static void alleyTarget() {
+    Mission m;
+    m.actorStart = 1;
+    m.objects = {{4300, 4577, 0, 30, 3, 0, ""},
+                 {1697, 4576, 0, 0, 0, 0, ""}};
+    m.objects[0].attributes = 1u << 21;
+    m.objects[1].team = 2;
+    m.objects[1].attackDistance = 90;
+    Record target{0, 43, 0, 4576, 4577, -1, -1, 0};
+    for (bool flag : {false, true}) {
+        m.objects[0].team = 0;
+        Lifecycle life(m);
+        Combat combat(m);
+        combat.arm(1);
+        Player p(m.start);
+        assert(life.apply(target));
+        if (flag)
+            assert(life.apply({0, 21, 45, 4576, 1, -1, -1, 0}));
+        assert(life.find(4576)->firing == flag);
+        int fired = 0;
+        auto step = [&] {
+            for (int i = 0; i < 80; ++i)
+                combat.step(
+                    .05, p, {1, 10, 1}, m.objects, [&](size_t j) { return life.alive(m.objects[j].id); },
+                    [](int, int, Vertex, Vertex) { return true; },
+                    [&](int, Vertex, Vertex, double, bool player) {
+                        assert(!player && combat.target(1) == 0);
+                        ++fired;
+                        return false;
+                    }, &life);
+        };
+        step();
+        assert(!fired);
+        assert(life.apply({0, 24, 0, 4577, 1, -1, -1, 0}));
+        m.objects[0].team = life.find(4577)->team;
+        step();
+        assert(fired);
+        int count = fired;
+        assert(life.apply({0, 20, 0, 4576, -1, -1, -1, 0}));
+        step();
+        assert(fired == count);
+    }
+    m.objects[0].attributes = 0;
+    assert(!Lifecycle(m).supports(target));
+    m.objects[0].attributes = 1u << 21;
+    m.profile = SimulationProfile::Squad;
+    assert(!Lifecycle(m).supports(target));
+}
+
 int main() {
+    alleyTarget();
     aircraftOrders();
     launcherCadence(SimulationProfile::Current);
     launcherCadence(SimulationProfile::Acquisition);

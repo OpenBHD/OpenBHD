@@ -218,6 +218,9 @@ class Lifecycle {
             if (a[1] == 47 && starts.count(a[4]))
                 return true;
             auto target = find(a[4]);
+            // BH04 assigns a protected barrel to Blue before the ambush.
+            if (a[1] == 43 && target && target->type == 4300 && target->indestructible)
+                return true;
             return a[4] == 10000 || actor(a[4]) || (target && armedHumvee(target->type));
         }
         // MED 48 and 49 address two groups. A source needs real AI
@@ -258,6 +261,10 @@ class Lifecycle {
             }
             return shooter;
         }
+        // Both riflemen fired in the range probe, with and without
+        // the fire flag. Keep it separate from automatic acquisition.
+        if (a[1] == 21 && a[2] == 45 && find(a[3])->type == 1697)
+            return a[4] == 0 || a[4] == 1;
         if (a[1] == 21 && find(a[3])->gunship) {
             if (a[2] == 45)
                 return a[4] == 0 || a[4] == 1;
@@ -304,7 +311,7 @@ class Lifecycle {
             } else if (a[2] == 2)
                 u.guarding = a[4];
             else if (a[2] == 45)
-                u.firing = (u.gunship || u.type == 6305) && a[4];
+                u.firing = (u.gunship || u.type == 6305 || u.type == 1697) && a[4];
             else if (a[2] == 46)
                 u.firingAngle = a[4];
             else if (a[2] == 28) {

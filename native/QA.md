@@ -1422,4 +1422,14 @@ compare_events --map "$probe/spbhd_00.bms" "$game" "$copy"/0spbhd_00?.bmx
 
 At ticks 425 and 875, the empty route order and its dependent event both fired. Pickup group 61 was absent. Route 2 had points 1 and 3 but no point 2. Both positive tests stayed false and both negated tests fired. The native player position differed by 0.868 m. The range probe checks event state only. It does not show how a moving soldier reacts to the empty route.
 
-These cases cover BH04 events 67, 98 and 129. The exclusive target and fire order at event 131 still blocks the two terminal rules.
+These cases cover BH04 events 67, 98 and 129. The next check covers the exclusive target and fire order at event 131.
+
+## Gasoline Alley fuel drum
+
+Event 130 changes the team of a protected drum. Event 131 directs a rifleman to fire exclusively at it. Event 52 later kills the shooter. Use `python3 -B native/probe_alley_fire.py "$game" "$probe"` to build a separate range map. Save in Instant Action and use the comparison command above with the new map.
+
+On version 1.4.0.20 at tick 530, both ordered riflemen saw, targeted and hit their drums. Neither targeted a closer soldier or the player. Only one received the extra fire command. The control shooter had no exclusive target.
+
+Linux x64 and Windows x64 under Wine each matched 25 of 28 flags. Event 17 recorded a stray hit on the nearby group only in retail. The control shooter saw the player and hit its drum only in OpenBHD, events 21 and 25. The test checks acquisition separately from shot dispersion. The native combat suite checks neutral scenery, the team change, both fire settings and removal of the shooter.
+
+The original BH04 mission still needs its WAC effects validated before either terminal rule can run.

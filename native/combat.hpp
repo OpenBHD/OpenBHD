@@ -42,6 +42,10 @@ class Combat {
         timedLauncher(m.launcherRules()), airTargets(m.profile == SimulationProfile::Current) {
         for (size_t i = 0; i < begin; ++i) {
             const auto &o = m.objects[i];
+            if (airTargets && o.type == 4300 && (o.attributes & (1u << 21))) {
+                vehicles.push_back(i);
+                continue;
+            }
             // In addition to ordinary convoy targets, MED can explicitly
             // name aircraft (BH11 and BH16) and technicals (BH04, TS05).
             if ((o.group > 0 || (airTargets && armedHumvee(o.type))) &&
@@ -171,6 +175,13 @@ class Combat {
             // ahead of the player also draw fire when in sight.
             for (size_t j : vehicles) {
                 const auto &other = objects[j];
+                // A protected drum becomes a target after a team change.
+                // Neutral scenery must not compete with live opponents.
+                if (other.type == 4300) {
+                    if (other.team == 3 - o.team && active(j))
+                        candidate(int(j), {other.x, other.y, other.z + .5});
+                    continue;
+                }
                 // Ungrouped Humvees in TS07 are named individually.
                 if (other.group <= 0 && !(order && order->directOrder && requested == other.id))
                     continue;
