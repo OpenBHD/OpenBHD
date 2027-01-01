@@ -1,5 +1,6 @@
 #include "coop.hpp"
 #include "coop_arrest.hpp"
+#include "coop_valiant.hpp"
 #include <iostream>
 #include <thread>
 
@@ -236,7 +237,8 @@ int main(int argc, char **argv) try {
     bool ambush = args.back() == "--ambush";
     bool landing = args.back() == "--landing";
     bool rescue = args.back() == "--rescue";
-    if (fixture || closing || ambush || landing || rescue) args.pop_back();
+    bool valiant = args.back() == "--valiant";
+    if (fixture || closing || ambush || landing || rescue || valiant) args.pop_back();
     if (host && enabled) args.emplace_back("--revive");
     Match game(root, host, args, true);
     std::cout << "loading " << game.local << std::endl;
@@ -255,6 +257,10 @@ int main(int argc, char **argv) try {
         game.map.events[46].delay = 0;
     }
     game.begin(root, terrain);
+    if (valiant) {
+        qa::valiantFinish(game, terrain);
+        return 0;
+    }
     if (rescue) {
         qa::arrestRescue(game, terrain);
         return 0;

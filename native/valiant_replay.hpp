@@ -1,5 +1,6 @@
 #pragma once
 #include "replay_combat.hpp"
+#include "valiant_route.hpp"
 #include <cassert>
 #include <iostream>
 
@@ -68,7 +69,7 @@ inline void valiantRescue(const std::filesystem::path &root, const Mission &m, c
         s.apply(t, c);
         ++tick;
     };
-    auto walk = [&](std::initializer_list<std::pair<double, double>> route, double radius = .8) {
+    auto walk = [&](const auto &route, double radius = .8) {
         for (auto [x, y] : route) {
             const int deadline = tick + 180;
             while (!s.ended() && tick < deadline && std::hypot(x - p.x, y - p.y) >= radius)
@@ -87,11 +88,9 @@ inline void valiantRescue(const std::filesystem::path &root, const Mission &m, c
     };
 
     // Stop at the southern intersection to clear the approach to area 6.
-    walk({{902.67, -2390}, {902.67, -2418.5}, {902, -2419.17}, {899.67, -2419.33},
-          {891.17, -2419}, {871.17, -2417.17}, {866.5, -2411.17}, {860.83, -2407.83}});
+    walk(valiant::intersection);
     defend(30);
-    walk({{859.17, -2407.83}, {855.67, -2401.83}, {855.33, -2395.17}, {846.83, -2387.5},
-          {845.83, -2382.67}, {845.5, -2370.5}, {844.17, -2368.83}, {842.17, -2368.83}});
+    walk(valiant::firstRescue);
     assert(events.triggered.at(18) && events.completed.at(0) && !events.triggered.at(22));
     const int first = tick;
     defend(160);
@@ -99,21 +98,14 @@ inline void valiantRescue(const std::filesystem::path &root, const Mission &m, c
     assert(events.triggered.at(22) && events.variables.at(99) == 1);
 
     // Cross the streets to the south entrance of the second building.
-    walk({{840.83, -2370.5}, {840.67, -2374}, {839.83, -2375.5}, {830.83, -2377.33},
-          {830.33, -2377.83}, {829, -2377.83}, {827.67, -2377.5}, {827.5, -2377.33},
-          {823.33, -2363.33}, {806.67, -2346.67}, {805.33, -2330.33}, {798.33, -2326.17},
-          {797.17, -2326}, {796.33, -2325.67}, {785.83, -2292.33}, {773.67, -2280.17},
-          {771.33, -2272.83}, {771.17, -2269.67}, {771.33, -2259.5}, {769.33, -2257.67},
-          {764.5, -2257.67}, {761.67, -2238.83}, {751, -2228.17}, {746.67, -2228.17},
-          {746.33, -2227.83}, {741.5, -2210.83}});
+    walk(valiant::approach);
     defend(62);
-    walk({{737.33, -2206.67}, {737.83, -2180.5},
-          {740.67, -2177.67}, {742.45, -2172}});
+    walk(valiant::entrance);
     // The trigger is upstairs. Check the landing before taking the second flight.
     assert(!events.latched(54) && p.z < 36);
-    walk({{745, -2172}, {745, -2175.6}}, .32);
+    walk(valiant::lowerStairs, .32);
     assert(p.z > 37 && p.z < 38);
-    walk({{747, -2175.6}, {747, -2169}, {743.5, -2165}, {743.5, -2163.67}, {745.5, -2159.17}}, .32);
+    walk(valiant::upperStairs, .32);
     assert(p.z >= 40 && !events.triggered.at(54));
     const int upstairs = tick;
     defend(30);
@@ -125,27 +117,14 @@ inline void valiantRescue(const std::filesystem::path &root, const Mission &m, c
     rescued(124);
 
     // Descend the same stairwell and approach the third rescue along the side street.
-    walk({{743.5, -2163.67}, {743.5, -2165}, {747, -2169}, {747, -2175.6},
-          {745, -2175.6}, {745, -2172}, {742.45, -2172}, {740.3, -2178}}, .32);
+    walk(valiant::descent, .32);
     assert(p.z < 36);
-    walk({{710, -2206.33}, {709.5, -2206.33}, {709.17, -2206.83}, {709.17, -2207.33},
-          {697, -2220}, {694.67, -2281.33}, {694.17, -2284.33}, {692.83, -2286.5},
-          {685, -2289.17}, {668.17, -2292.5}, {667.33, -2292.5}, {654, -2290.17},
-          {651, -2290.17}, {647.5, -2286}, {641.33, -2283.17}, {629, -2275.83},
-          {629, -2271.83}, {631.83, -2270.17}, {637.17, -2270.17}, {642.83, -2269.67},
-          {645, -2267.83}});
+    walk(valiant::ammunition);
     // Collect ammunition before crossing the reinforcement route.
     assert(events.triggered.at(68) && s.rifle.reserve > 250);
-    walk({{642.83, -2269.67}, {629.17, -2271.67}, {630.17, -2331.33}, {632.17, -2333.33},
-          {632.83, -2346.33}});
+    walk(valiant::crossing);
     defend(8);
-    walk({{631.83, -2346.67}, {627.33, -2347},
-          {611.17, -2346.17}, {607.33, -2343.17}, {607, -2332}, {604.83, -2330.17},
-          {603, -2312.33}, {604.83, -2330.17}, {607, -2332}, {607, -2343.33},
-          {603.5, -2371.17}, {599.67, -2384.83}, {599.5, -2385.17}, {598.67, -2386},
-          {597.83, -2386.33}, {596.5, -2386.67}, {593.5, -2386.5}, {591.33, -2384.33},
-          {589.17, -2384.33}, {588.67, -2385.17}, {588.67, -2386.17}, {588.5, -2386.33},
-          {585.5, -2386.33}});
+    walk(valiant::thirdRescue);
     defend(50);
     assert(events.triggered.at(86) && events.completed.at(2) && events.variables.at(99) == 3);
     rescued(122);
@@ -153,17 +132,14 @@ inline void valiantRescue(const std::filesystem::path &root, const Mission &m, c
     const int third = tick;
 
     // Reload behind cover before turning into the street below the rooftops.
-    walk({{586, -2386.33}, {581.67, -2386.33}, {581.5, -2386.17}, {581, -2384.5},
-          {580.83, -2384.33}, {579, -2384.33}, {565.17, -2398.33}});
+    walk(valiant::corner);
     reloadBelow = 11;
-    walk({{565.17, -2408.5}, {564.17, -2409.33}, {563.67, -2409.5}});
+    walk(valiant::cover);
     highAim = true;
-    walk({{552.17, -2409.67}, {551.17, -2410.67}, {549.5, -2410.67}, {548.5, -2409.67},
-          {545.5, -2409.83}, {542.83, -2411}, {533, -2364.83}, {530.17, -2342.5},
-          {530, -2342.33}, {526.33, -2342.33}, {521.17, -2335.17}, {521, -2334}});
+    walk(valiant::rooftops);
     assert(events.triggered.at(89) && events.triggered.at(96) && events.triggered.at(97));
     range = 25;
-    walk({{518, -2309}, {518, -2299}, {518, -2293.68}, {523, -2293.68}});
+    walk(valiant::house);
     assert(events.triggered.at(102) && events.triggered.at(104) && events.latched(105) && !events.triggered.at(105));
     assert(events.life.alive(119) && events.variables.at(99) == 3);
     range = 40;
@@ -174,24 +150,16 @@ inline void valiantRescue(const std::filesystem::path &root, const Mission &m, c
     const int fourth = tick;
     // Resupply inside, then return through the open door.
     defend(20);
-    walk({{526.7, -2295.4}, {522, -2293.65}, {518, -2293.65}});
+    walk(valiant::resupply);
     assert(s.rifle.reserve > 250);
     range = 160;
-    walk({{490, -2293.83}, {478, -2286}, {454.5, -2262.5}, {454.33, -2262.5},
-          {445, -2255.17}, {444.67, -2254.83}, {444.67, -2253.33}, {446.17, -2251.83},
-          {447.17, -2251.83}, {448, -2252.67}, {449.17, -2254.5}, {451.17, -2256.17},
-          {455.67, -2259.5}, {456.67, -2259.5}, {457.83, -2258.17}, {465, -2249.33},
-          {465.67, -2248.67}, {466.83, -2248.67}, {467.33, -2249.17}, {469.33, -2250.67},
-          {469.67, -2250.83}, {470.67, -2250.83}, {471.33, -2250.17}, {475.5, -2244.83}});
+    walk(valiant::counterattack);
     assert(events.triggered.at(113) && events.triggered.at(114) && !events.triggered.at(115));
 
     // Turn into the cross street to engage group 14 before entering the pickup zone.
-    walk({{476, -2251}, {482, -2244}, {476, -2251}, {475.5, -2244.83},
-          {475.83, -2244.17}, {475.83, -2243.33}, {471.5, -2239.67}, {470, -2239.67},
-          {469.33, -2240.33}, {468.33, -2240.33}, {468.17, -2240.17}, {468, -2240.17},
-          {467.83, -2240}});
+    walk(valiant::street);
     assert(events.triggered.at(115) && !events.triggered.at(117));
-    walk({{460, -2226}});
+    walk(valiant::extraction);
     assert(events.triggered.at(117) && !events.triggered.at(119));
     for (int i = 0; i < 60 && !s.ended(); ++i)
         frame(p.heading, false);

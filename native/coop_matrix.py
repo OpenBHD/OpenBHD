@@ -29,7 +29,7 @@ def run(case):
             launch("join", "127.0.0.1")
         rows = []
         for process in processes:
-            output = process.communicate(timeout=420 if fixture == "--rescue" else 90)[0]
+            output = process.communicate(timeout=420 if fixture in ("--rescue", "--valiant") else 90)[0]
             if process.returncode:
                 raise RuntimeError(output.strip())
             rows.append(output.splitlines()[-1])
@@ -40,11 +40,11 @@ def run(case):
             prefix = f"ambush {count} "
         if fixture == "--landing":
             prefix = f"landing {count} "
-        if fixture == "--rescue":
-            prefix = f"rescue {count} "
+        if fixture in ("--rescue", "--valiant"):
+            prefix = f"{fixture[2:]} {count} "
         if len(set(rows)) != 1 or not rows[0].startswith(prefix):
             raise RuntimeError(str(rows))
-        if fixture == "--rescue":
+        if fixture in ("--rescue", "--valiant"):
             if " pickup " not in rows[0] or " events " not in rows[0]:
                 raise RuntimeError("Incomplete rescue report")
             return True, rows[0]
@@ -73,6 +73,9 @@ def main():
                  for rule in ("--casualty-off", "--casualty-on"))
     cases.extend((args.program.resolve(), args.game.resolve(), "BH00", count, mode)
                  for mode in ("--closing", "--closing-legacy") for count in range(2, 5))
+    if "BH17" in codes and (args.game / "CampaignCoop/LAN/ccbh17.bms").is_file():
+        cases.extend((args.program.resolve(), args.game.resolve(), "BH17", count, "--valiant")
+                     for count in range(2, 5))
     if "TS04" in codes:
         cases.extend((args.program.resolve(), args.game.resolve(), "TS04", count, "--ambush")
                      for count in range(2, 5))

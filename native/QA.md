@@ -1355,3 +1355,19 @@ The scene suite checks a partially open door through a checkpoint restore, passa
 Run the scene suite against the combined installation. After all four rescues the player takes ammunition inside the generator house, exits through the hinged door and follows the street to the extraction zone. Events 113 and 114 start the counterattack. The replay turns back to clear group 14 before entering area 1. It checks events 115, 117, 118 and 119 in order and requires a live player and a blue victory.
 
 Linux and Windows x64 under Wine finished at tick 3,295 with 10 health. Soldiers 120 and 122 died. Some survivors remained near earlier objectives. Compare squad movement and losses with the original game before treating that result as retail parity.
+
+## Valiant Soldiers over LAN
+
+With Campaign Co-op installed, run `sh native/coop_test.sh "$game" BH17 --jobs 3`. The three full runs need `CampaignCoop/LAN/ccbh17.bms`. Without that file the matrix runs only the opening and shared regression cases.
+
+Each process steers one player from the campaign start. The players cover the first building for 20 seconds before the rescue. Leaving too soon led to a squad loss at tick 828. The test checks all five objectives, the rescue count, the counterattack and the delayed victory. All players must be alive within four metres of the pickup. The peers compare the extraction tick, fired events and each player's position, health and ammunition.
+
+| Linux players | Extraction tick | Health at extraction |
+| --- | ---: | --- |
+| 2 | 3,481 | 46, 100 |
+| 3 | 3,463 | 82, 100, 100 |
+| 4 | 3,467 | 82, 82, 64, 100 |
+
+These runs use separate processes on loopback. The two player guest finished with an empty rifle. Players follow the same route and can overlap. The test does not measure latency or packet loss.
+
+A Linux x64 host and Windows x64 guest under Wine also finished together at tick 3,481. Their reports matched the two player Linux run. This checks the native builds together. It does not establish compatibility with the original 32-bit network protocol.
