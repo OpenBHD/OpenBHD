@@ -156,6 +156,8 @@ struct Scene::Data {
     Lamps lamps;
 
     RouteRuntime routes;
+    std::vector<Socket> truckSeats;
+    Vertex truckEntry{};
     Carriage ride, returnSeat;
     bool boardingCabin = false;
     bool walkingDeck = false;

@@ -448,9 +448,59 @@ bool Scene::reboard(const Player &p, const Terrain &t) {
         return false;
     auto &d = *data;
     const auto &seat = d.returnSeat;
-    if (!seat.active() || d.ride.active() || d.climbing || d.roll || !d.immersion.grounded ||
+    if (d.ride.active() || d.climbing || d.roll || !d.immersion.grounded ||
         d.jump.time < d.jump.duration || d.selected != Slot::Primary ||
         d.events.result != EventRuntime::Result::Running)
+        return false;
+    // The five-ton truck uses a shared rear entry and six bench sockets.
+    // Reserve the destination now, but keep meride false during the climb.
+    if (!d.truckSeats.empty()) {
+        Vertex feet{p.x, p.y, p.z};
+        for (size_t index : d.dynamic) {
+            const auto &truck = d.world.objects[index];
+            if (truck.type != 1290 || !truck.visible || !d.stationary.count(truck.object))
+                continue;
+            const auto &state = d.routes.objects[truck.object];
+            auto here = truck.local(feet - truck.position);
+            if (state.team != 1 || !d.events.life.alive(state.id) ||
+                std::abs(here.x - d.truckEntry.x) > 1.4 ||
+                std::abs(here.z - d.truckEntry.z) > 1.65 || std::abs(here.y) > .65)
+                continue;
+            for (const auto &socket : d.truckSeats) {
+                bool taken = false;
+                for (size_t j = 0; j < d.team.size(); ++j) {
+                    if (j == d.current || !d.events.members[j]->alive)
+                        continue;
+                    const auto &peer = d.team[j];
+                    const auto &other = peer.boardingCabin ? peer.returnSeat : peer.ride;
+                    if (other.index == int(index) &&
+                        std::hypot(other.feet.x - socket.position.x,
+                                   other.feet.z - socket.position.z) < .75)
+                        taken = true;
+                }
+                if (taken)
+                    continue;
+                auto end = truck.point(socket.position);
+                Vertex start = feet + Vertex{0, 0, .9};
+                auto delta = end - start;
+                double length = std::sqrt(dot(delta, delta));
+                if (length < .5 || length > 9 ||
+                    d.trace(start, delta * (1. / length), length, nullptr,
+                            truck.object, nullptr, true) < length)
+                    continue;
+                d.returnSeat = {};
+                d.returnSeat.index = int(index);
+                d.returnSeat.ssn = state.id;
+                d.returnSeat.feet = socket.position;
+                d.returnSeat.seated = true;
+                d.returnSeat.eyeHeight = .59;
+                d.jump = {feet, end, .85};
+                d.boardingCabin = true;
+                return true;
+            }
+        }
+    }
+    if (!seat.active())
         return false;
     const auto &hull = d.world.objects.at(seat.index);
     if (!hull.visible || !d.stationary.count(hull.object) || !d.routes.landing.count(hull.object))
@@ -527,6 +577,19 @@ bool Scene::dismount(Player &p, const Terrain &t) {
         }
         return false;
     };
+    if (obj.type == 1290 && d.ride.seated) {
+        if (!d.stationary.count(obj.object))
+            return false;
+        Data::Jump jump;
+        auto exit = obj.point(d.truckEntry);
+        if (!d.safeExit(t, obj, {p.x, p.y, p.z}, exit, jump) || occupied(jump.to))
+            return false;
+        d.jump = jump;
+        d.ride = {};
+        d.routes.carrier = -1;
+        p.carrier = 0;
+        return true;
+    }
     // Search both sides for clear ground. Never eject a player at altitude
     // or into an adjacent vehicle, a building or deep water.
     for (double side : {1., -1.}) {

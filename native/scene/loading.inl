@@ -82,6 +82,25 @@ inline Scene::Data::Data(const std::filesystem::path &root, const Mission &m, co
     wildlife.load(root, m, world);
     grass.load(root, m);
     indexWorld();
+    if (m.profile == SimulationProfile::Current &&
+        std::any_of(dynamic.begin(), dynamic.end(),
+                    [&](size_t i) { return world.objects[i].type == 1290; })) {
+        bool entry = false;
+        for (const auto &pt : sockets(root, "f5tond.3di")) {
+            if (pt.name == "e1") {
+                truckEntry = pt.position;
+                entry = true;
+            }
+            if (pt.name.size() == 2 && pt.name[0] == 's' &&
+                pt.name[1] >= '1' && pt.name[1] <= '6')
+                truckSeats.push_back(pt);
+        }
+        if (!entry || truckSeats.size() != 6)
+            truckSeats.clear();
+        std::sort(truckSeats.begin(), truckSeats.end(), [](const Socket &a, const Socket &b) {
+            return a.position.z < b.position.z;
+        });
+    }
     if (m.profile == SimulationProfile::Current) {
         for (size_t i = 0; i < world.objects.size(); ++i) {
             const auto &obj = world.objects[i];

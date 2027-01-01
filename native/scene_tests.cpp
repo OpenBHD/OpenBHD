@@ -18,6 +18,7 @@
 #include "arrest_replay.hpp"
 #include "alley_replay.hpp"
 #include "alley_demolition.hpp"
+#include "alley_truck.hpp"
 #include "valiant_replay.hpp"
 #include "generator_door_tests.hpp"
 #include "arrest_approach.hpp"
@@ -928,6 +929,7 @@ int main(int argc, char **argv) {
         if (code == "BH04") {
             qa::alleyGunRun(root, m, t);
             qa::alleyDemolition(root, m, t);
+            qa::alleyTruck(root, m, t);
             Session convoy;
             qa::alleyConvoy(root, m, t, convoy);
             qa::alleyGarage(m, t, convoy);

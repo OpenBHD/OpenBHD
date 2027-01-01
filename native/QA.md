@@ -1459,3 +1459,9 @@ The replay reached event 109 after 2134 more steps at 10 Hz with 46 health and o
 The isolated scene test moves the start inside the garage, disables enemy sight and runs just the original group 56 protection order four seconds after spawn. Place a charge beside 4214 twice and move clear before each detonation. The first blast must leave all five targets alive. The second must destroy 4214 while the other four survive. Linux x64 and Windows x64 under Wine passed. The 100 health value and blast falloff are provisional.
 
 In a separate unmodified Linux run, detonation after event 109 destroyed 4214 and left 2504 at 55 health. The player retained 46 health. Boarding was still required for the sixth objective.
+
+## Gasoline Alley rear seats
+
+On the combined 1.4.0.20 installation, BH04 has two five-ton trucks at extraction. The native board action previously required a remembered helicopter seat. The scene test isolates truck 4564 on level ground with scripts and enemy sight disabled. Two players enter through the rear on the same tick. Neither counts as aboard after eight 100 ms frames. On frame nine each occupies a different bench. The second passenger must wait for the first to clear the step before leaving. Front entry fails.
+
+Linux x64 and Windows x64 under Wine passed this controlled test. The 850 ms climb and entry tolerances still need a retail timing comparison. Run the scene suite with the combined game directory.
