@@ -8,6 +8,7 @@
 #include "mile_replay.hpp"
 #include "last_stand_replay.hpp"
 #include "radio_tests.hpp"
+#include "ladder_tests.hpp"
 #include "platform_replay.hpp"
 #include "transport_replay.hpp"
 #include "weapon.hpp"
@@ -908,6 +909,7 @@ int main(int argc, char **argv) {
             qa::radioDemolition(root, m, t);
             qa::stairwell(root, m, t);
             squadClearance(root, m, t);
+            qa::roofAccess(root, m, t);
             proneRoll(root, m, t);
             rollAgainstWall(root, m, t);
         }

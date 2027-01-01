@@ -178,6 +178,14 @@ The capture follows the impact points with an observer camera. Each mortar sampl
 
 The BH19 script test supplies variable 1 for each of the four passes. It checks all twenty target positions and times, including simultaneous explosions. This does not test the helicopter orders that set the variable during play. The BH17 test supplies variable 98 for the first barrage. The BH14 test places the player in overlapping areas and checks both strike orders.
 
+## Radio station ladders
+
+Run `sh native/test.sh "$game"` against Black Hawk Down 1.4.0.20 with Team Sabre. Before this change the player could walk up to the west ladder at (493.64, -1710.72, 49.45) but forward input never reached the roof at 54.65.
+
+The BH08 fixture places players at both ladder feet with enemy vision disabled. Check ascent, stopping, backing down and descent at 100 ms per frame. Repeat with the building rotated 90 degrees at 16 ms per frame. A second participant holds position on a ladder, then continues independently. Another check covers one opening in a private mesh and verifies that only the unobstructed ladder remains usable.
+
+This tests the two built-in ladders on the radio building. The climb speed of two metres per second is provisional. The fixture does not count as a campaign finish.
+
 ## Little Bird and generator checks
 
 ```sh

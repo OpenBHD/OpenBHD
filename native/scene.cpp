@@ -1,4 +1,5 @@
 #include "scene.hpp"
+#include "ladder.hpp"
 #include "gameplay.hpp"
 #include "banked_view.hpp"
 #include "briefing.hpp"
@@ -50,6 +51,8 @@ struct Scene::Data {
     WacRuntime wac;
     EventDialogue dialogue;
     World world;
+    std::vector<RoofLadder> ladders;
+    bool useLadder(Player &, double dt, double forward, double turn);
     People people;
 
     FastRope cable;
@@ -77,6 +80,7 @@ struct Scene::Data {
     };
     std::map<size_t, Boarding> passengerBoat;
     Boarding climb{};
+    LadderGrip grip{};
     bool climbing = false;
     std::set<size_t> swimmers;
 
@@ -187,6 +191,7 @@ struct Scene::Data {
         int carrier = -1, roll = 0;
         bool walkingDeck = false, boardingCabin = false, climbing = false;
         Boarding climb{};
+        LadderGrip grip{};
         Jump jump{};
         Immersion immersion;
         double velocity = 0, kick = 0, gait = 0, stride = 0, fired = -10;
@@ -273,5 +278,6 @@ const std::vector<Object> &Scene::positions() const { return data->routes.object
 #include "scene/collision.inl"
 #include "scene/combat.inl"
 #include "scene/equipment.inl"
+#include "scene/ladder.inl"
 #include "scene/simulation.inl"
 #include "scene/render.inl"

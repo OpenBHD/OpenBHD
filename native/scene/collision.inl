@@ -44,9 +44,11 @@ inline bool Scene::Data::stairStep(Player &p, Vertex direction, double distance,
 
 inline void Scene::Data::indexWorld() {
     cells.clear();
+    ladders.clear();
     dynamic.clear();
     for (size_t i = 0; i < world.objects.size(); ++i) {
         const auto &obj = world.objects[i];
+        RoofLadder::collect(ladders, i, obj);
         double r = obj.radius + 2;
         if (size_t(obj.object) >= actorStart ||
             RouteRuntime::vehicle(routes.objects[obj.object]) || r > 70) {
