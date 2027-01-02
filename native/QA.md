@@ -1601,3 +1601,7 @@ events. Timings below use 100 ms steps.
   stuck together on the approach. The full replay crosses the eastern
   shoulder of the ridge and completes six objectives at tick 7233 with
   64 health.
+* **Kharq Island**. The former approach could trigger objective three
+  while gunner 1090 was still alive. Taking the east flank after the last
+  detonation also triggers event 114. The test still requires both gunner
+  events, the landing sequence, all three objectives and a blue win.
