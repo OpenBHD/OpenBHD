@@ -34,6 +34,7 @@ struct Triangle {
     std::array<Vertex, 3> normals{};
     std::shared_ptr<const Surface> surface{};
     bool vehicleGlass = false;
+    bool head = false;
 };
 uint32_t texel(const Bytes &, double, double, bool cutout = false);
 struct Joint {

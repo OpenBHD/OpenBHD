@@ -66,6 +66,9 @@ int main(int argc, char **argv) {
     auto rig = loadRig(root, "delta01.3di");
     near(rig.mesh.front().normals[0], {-.6689721, -.5940983, -.4466805});
     assert(rig.bones.size() == 21 && rig.vertices.size() == 1737 && rig.mesh.size() == 1815);
+    assert(!rig.mesh.front().head);
+    auto heads = std::count_if(rig.mesh.begin(), rig.mesh.end(), [](const Triangle &tri) { return tri.head; });
+    assert(heads > 0 && size_t(heads) < rig.mesh.size() / 2);
     assert(rig.bones[0].parent == -1 && rig.bones[15].parent == 10);
     assert(rig.vertices[0].bone[0] == 7 && rig.vertices[1057].bone[0] == 4 &&
            rig.vertices[1495].bone[0] == 13);

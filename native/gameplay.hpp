@@ -13,6 +13,18 @@ struct RifleProfile {
     const char *archive = "localres.pff";
     const char *loop = nullptr, *tail = nullptr;
     double interval = .09, recoil = 1.12;
+    // Direct personnel hits only. The mounted and peer rules are separate.
+    int actorDamage() const {
+        if (primary == "WPN_M21")
+            return 105;
+        if (primary == "WPN_MP5")
+            return 40;
+        if (primary == "WPN_Barret")
+            return 451;
+        if (primary == "WPN_M60" || primary == "WPN_G3AUTO")
+            return 115;
+        return 51;
+    }
     bool mounted() const { return capacity == 0; }
 };
 

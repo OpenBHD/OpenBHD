@@ -25,8 +25,29 @@ class Combat {
     std::vector<size_t> vehicles;
     double time = 0;
     size_t begin;
-    bool limitHumveeAcquisition, timedLauncher, airTargets;
+    bool limitHumveeAcquisition, timedLauncher, airTargets, retailDamage;
     static double angle(Vertex a) { return std::fmod(360. + std::atan2(a.x, a.y) / radians, 360.); }
+    // Signed health in the retail BMX actor record. See DAMAGE.md.
+    static int startingHealth(int type) {
+        if ((type >= 1696 && type <= 1704) || type == 1716)
+            return 40;
+        if (type == 1667 || type == 1752 || type == 1754 || type == 1772 || type == 4514)
+            return 500;
+        if ((type >= 6200 && type <= 6202) || type == 6217 || type == 6218)
+            return 450;
+        if (type == 1656)
+            return 250;
+        if (type == 1709)
+            return 300;
+        if ((type >= 1658 && type <= 1661) || type == 1711 || type == 1712 ||
+            (type >= 1755 && type <= 1757) || type == 1761 || type == 1762 ||
+            type == 1765 || type == 1766 || type == 4516 || type == 4517 ||
+            type == 4521 || type == 4523 || type == 4524 || type == 6186 || type == 6199 ||
+            type == 6204 || (type >= 6237 && type <= 6243) || (type >= 6246 && type <= 6249) ||
+            type == 6305 || type == 6356 || type == 6357 || type == 6368)
+            return 2;
+        return 100;
+    }
     static void hurt(Player &p, int damage, Vertex source) {
         if (!p.alive)
             return;
@@ -39,7 +60,8 @@ class Combat {
   public:
     explicit Combat(const Mission &m) : units(m.objects.size()), begin(m.actorStart),
         limitHumveeAcquisition(m.acquisitionRules()),
-        timedLauncher(m.launcherRules()), airTargets(m.profile == SimulationProfile::Current) {
+        timedLauncher(m.launcherRules()), airTargets(m.profile == SimulationProfile::Current),
+        retailDamage(m.retailDamage()) {
         for (size_t i = 0; i < begin; ++i) {
             const auto &o = m.objects[i];
             if (airTargets && o.type == 4300 && (o.attributes & (1u << 21))) {
@@ -55,6 +77,8 @@ class Combat {
                 vehicles.push_back(i);
         }
         for (size_t i = begin; i < units.size(); ++i) {
+            if (retailDamage)
+                units[i].hp = startingHealth(m.objects[i].type);
             units[i].rng = uint32_t(m.objects[i].id + 1) * 2654435761u;
             units[i].next = .2 + .4 * units[i].random();
         }
@@ -266,7 +290,7 @@ class Combat {
                               std::abs(delta.z) < .52;
             u.fired = time;
             if (shot(int(i), origin, direction, distance, intersects) && intersects)
-                hurt(*victim, 18, origin);
+                hurt(*victim, retailDamage && o.type == 1696 ? 15 : 18, origin);
             if (o.type == Rockets::soldier) {
                 u.burst = 0;
                 u.next = time + (timedLauncher ? .23 : Rockets::legacyInterval);

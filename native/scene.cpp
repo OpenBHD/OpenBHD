@@ -209,7 +209,7 @@ struct Scene::Data {
     bool enhanced = false;
     SmoothActors smooth;
     Rigid rigid;
-    bool range, legacyAllyProtection;
+    bool range, legacyAllyProtection, retailDamage;
     std::vector<float> depth;
     int hits = 0, shots = 0;
     double velocity = 0, kick = 0, gait = 0, stride = 0;
@@ -233,6 +233,10 @@ struct Scene::Data {
     bool competitive = false, teamDeathmatch = false;
     bool shootPeer(Vertex origin, Vertex ray, double limit, int damage);
     Rig soldier;
+    Instance casualty{-1, 0, {}, 1, 0, 2, {}};
+    bool attemptedDeathRig = false;
+    double lastFall = -1;
+    void deathView(const Terrain &, Player &, double &, double);
     Motion idlePose, runPose, kneelPose, seatedPose, fallenPose;
     std::optional<Held> held;
     void poseTeam();
@@ -262,9 +266,9 @@ struct Scene::Data {
     void indexWorld();
     bool stairStep(Player &p, Vertex direction, double distance, double head, int obstacle) const;
     double trace(Vertex origin, Vertex ray, double limit, int *index = nullptr, int exclude = -1,
-                 Vertex *normal = nullptr, bool sceneryOnly = false) const;
+                 Vertex *normal = nullptr, bool sceneryOnly = false, bool *head = nullptr) const;
     double cast(const Terrain &t, Vertex o, Vertex ray, double limit, int source, int &index,
-                Vertex *normal = nullptr) const;
+                Vertex *normal = nullptr, bool *head = nullptr) const;
 
     bool strike(int index, Vertex point, Vertex normal, int points, int team,
                 bool explosive = false, int weaponSource = 0, bool playerAttack = false);
@@ -310,4 +314,5 @@ const std::vector<Object> &Scene::positions() const { return data->routes.object
 #include "scene/equipment.inl"
 #include "scene/ladder.inl"
 #include "scene/simulation.inl"
+#include "scene/death.inl"
 #include "scene/render.inl"

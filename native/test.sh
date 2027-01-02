@@ -9,6 +9,7 @@ make -r -s -f check.mk -j "${BHD_TEST_JOBS:-3}" out="$out"
 if [ "$#" -gt 0 ]; then
     python3 -B check.py "$out/check" "$1"
 fi
+python3 -B probe_damage_tests.py
 python3 -B tools/test_mission_check.py "$out/mission_check" "$@"
 "$out/tests" "$@"
 for name in $(sed -n 's/^units := //p' check.mk) checkpoint scene; do

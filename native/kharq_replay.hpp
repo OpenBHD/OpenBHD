@@ -262,6 +262,9 @@ inline void kharqLanding(const std::filesystem::path &root, const Mission &m, co
     approach(215, -130, 2, 75);
     detonate(832, p.x, p.y);
     assert(events.triggered[78] && events.completed[1] && scene.charges() == 1);
+    // Take the east flank first to get a clear shot on the second gunner
+    // before the landing zone objective can end the mission.
+    approach(288, -159, 2, 220);
     // Cover the two landing zones, then swing east around the wall
     // that blocks a direct approach to the last defender.
     approach(174, -155, 2, 185);

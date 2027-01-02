@@ -1,4 +1,5 @@
 #pragma once
+#include "audio_score.hpp"
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -13,8 +14,11 @@ namespace bhd::audio {
 using MusicFrames = std::vector<std::array<int16_t, 2>>;
 using Music = std::shared_ptr<const MusicFrames>;
 
-inline Music readMusic(std::istream &stream, std::string_view cue, bool sections) {
-    constexpr size_t stride = 4104, maxBytes = 8 * 1024 * 1024;
+inline Music readMusic(std::istream &stream, std::string_view cue, bool sections,
+                       const MusicPlan &plan = {}, size_t *loopFrame = nullptr,
+                       std::vector<size_t> *boundaries = nullptr) {
+    const auto &order = plan.order;
+    constexpr size_t stride = 4104, maxBytes = 12 * 1024 * 1024;
     std::array<uint8_t, stride> block{};
     auto read = [&](size_t count) {
         return bool(stream.read(reinterpret_cast<char *>(block.data()), std::streamsize(count)));
@@ -30,78 +34,99 @@ inline Music readMusic(std::istream &stream, std::string_view cue, bool sections
         word(16) != 24 || word(20) > 4096)
         return {};
     const size_t count = word(20);
-    size_t offset = 0, bytes = 0;
+    struct Range {
+        size_t start, amount;
+    };
+    std::vector<Range> ranges;
+    size_t bytes = 0;
+    if (order.size() > 64)
+        return {};
     char suffix = 'a';
-    for (size_t i = 0; i < count; ++i) {
+    for (size_t i = 0; i < (order.empty() ? count : order.size()); ++i) {
+        if (!order.empty()) {
+            if (order[i] >= count)
+                return {};
+            stream.seekg(std::streamoff(24 + order[i] * 32));
+        }
         if (!read(32))
             return {};
         std::string_view name(reinterpret_cast<char *>(block.data()), 16);
         name = name.substr(0, name.find('\0'));
-        if (sections ? (name.size() != cue.size() + 1 || name.back() != suffix ||
-                        name.substr(0, cue.size()) != cue)
-                     : name != cue) {
+        if (order.empty() && (sections ? (name.size() != cue.size() + 1 || name.back() != suffix ||
+                                          name.substr(0, cue.size()) != cue)
+                                       : name != cue)) {
             if (bytes)
                 break;
             continue;
         }
         const size_t start = word(16), amount = word(20);
         if (word(24) != stride || !amount || amount % stride || amount > maxBytes - bytes ||
-            start < 24 + 32 * count || (bytes && start != offset + bytes) ||
+            start < 24 + 32 * count ||
+            (order.empty() && bytes && start != ranges.front().start + bytes) ||
             start + amount > uint64_t(length))
             return {};
-        if (!bytes)
-            offset = start;
+        ranges.push_back({start, amount});
         bytes += amount;
+        if (!order.empty())
+            continue;
         if (!sections || suffix == 'z')
             break;
         ++suffix;
     }
     if (!bytes)
         return {};
-    stream.seekg(std::streamoff(offset));
     auto frames = std::make_shared<MusicFrames>();
     frames->reserve(bytes / 2);
-    for (size_t i = 0; i < bytes; i += stride) {
-        if (!read(stride))
-            return {};
-        size_t n = word(0);
-        if (!n || n % 2 || n > stride - 8 || block[4] > 7 || block[5] > 7)
-            return {};
-        for (size_t j = 8; j < n + 8; j += 2)
-            frames->push_back({int16_t((int(block[j]) - 128) * (256 >> block[4])),
-                               int16_t((int(block[j + 1]) - 128) * (256 >> block[5]))});
+    for (size_t section = 0; section < ranges.size(); ++section) {
+        const auto &range = ranges[section];
+        if (boundaries)
+            boundaries->push_back(frames->size());
+        if (loopFrame && plan.loop == section)
+            *loopFrame = frames->size();
+        stream.seekg(std::streamoff(range.start));
+        for (size_t i = 0; i < range.amount; i += stride) {
+            if (!read(stride))
+                return {};
+            size_t n = word(0);
+            if (!n || n % 2 || n > stride - 8 || block[4] > 7 || block[5] > 7)
+                return {};
+            for (size_t j = 8; j < n + 8; j += 2)
+                frames->push_back({int16_t((int(block[j]) - 128) * (256 >> block[4])),
+                                   int16_t((int(block[j + 1]) - 128) * (256 >> block[5]))});
+        }
     }
+    if (boundaries)
+        boundaries->push_back(frames->size());
     return frames;
 }
 
-inline Music loadMusic(const std::filesystem::path &root, std::string_view code) {
-    if (code == "FAIL_1" || code == "WIN_4" || code == "colofail" || code == "colosucc" ||
-        code == "iranfail" || code == "iransucc") {
-        std::ifstream stream(root / (code == "FAIL_1" || code == "WIN_4" ? "gamemus.sbf" : "EXP1.sbf"),
-                             std::ios::binary);
-        return readMusic(stream, code, false);
+inline Music loadMusic(const std::filesystem::path &root, MusicRequest cue, size_t &loopFrame,
+                       MusicPlan *current = nullptr, const MusicBranch *branch = nullptr) {
+    loopFrame = 0;
+    if (current)
+        *current = {};
+    if (cue.code == "MENU") {
+        std::ifstream stream(root / "menumus.sbf", std::ios::binary);
+        return readMusic(stream, "MENU101", true);
     }
-    struct Entry {
-        std::string_view mission, cue;
-    };
-    static constexpr Entry entries[] = {
-        {"MENU", "MENU101"}, {"BH01", "MARKA001"},  {"BH02", "BANDIT01"}, {"BH03", "RIVER001"},
-        {"BH04", "GASA001"}, {"BH06", "BE001"},     {"BH08", "RADIO01"},  {"BH10", "RUSS01"},
-        {"BH11", "SHAT01"},  {"BH13", "DIPIM001"},  {"BH14", "SHORE01"},  {"BH15", "IRENE01"},
-        {"BH16", "LOST01"},  {"BH17", "VALIANT01"}, {"BH18", "STAND01"},  {"BH19", "MOG01"},
-        {"TS01", "m1a010"},  {"TS02", "m2a010"},    {"TS03", "m3a010"},   {"TS04", "m4a030"},
-        {"TS05", "m5a010"},  {"TS06", "m6a020"},    {"TS07", "m7a010"},   {"TS08", "m8a010"},
-        {"TS09", "m9a010"},  {"TS10", "m10a010"},   {"TS11", "m11a010"}};
-    for (auto entry : entries) {
-        if (entry.mission != code)
-            continue;
-        const bool expansion = code.front() == 'T';
-        auto file = root / (expansion        ? "EXP1.sbf"
-                            : code == "MENU" ? "menumus.sbf"
-                                             : "gamemus.sbf");
-        std::ifstream stream(file, std::ios::binary);
-        return readMusic(stream, entry.cue, expansion || code == "MENU");
+    if (cue.code.empty())
+        return {};
+    const bool expansion = cue.code.substr(0, 2) == "TS";
+    try {
+        auto plan = musicPlan(member(root / (expansion ? "EXP1.PFF" : "localres.pff"),
+                                     expansion ? "exp1.bin" : "gamemus.bin"),
+                              cue, branch);
+        if (plan.order.empty())
+            return {};
+        std::ifstream stream(root / (expansion ? "EXP1.sbf" : "gamemus.sbf"), std::ios::binary);
+        auto track = readMusic(stream, {}, false, plan, &loopFrame, &plan.boundaries);
+        if (track && !plan.loop)
+            loopFrame = track->size();
+        if (track && current)
+            *current = std::move(plan);
+        return track;
+    } catch (const std::runtime_error &) {
+        return {};
     }
-    return {};
 }
 } // namespace bhd::audio

@@ -26,6 +26,10 @@ int main(int argc, char **argv) {
     assert(score.friendlies == 1 && score.civilians == 1);
     if (argc < 2)
         return 0;
+    Debrief death(argv[1], false, true), failure(argv[1], false);
+    assert(death.stage(4.49) < 0 && death.stage(4.5) == 0);
+    assert(death.stage(5.4) == 1 && death.stage(8.) == 6);
+    assert(failure.stage(4.5) < 0 && failure.stage(6.) == 0);
     auto last = load(argv[1], "BH18");
     EventRuntime events(last);
     MissionScore initial(last, loadBriefing(argv[1], last), events);

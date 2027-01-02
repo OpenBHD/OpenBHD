@@ -26,7 +26,8 @@ inline void Scene::Data::shake(Player &camera, double &pitch) const {
 
 void Scene::draw(const Terrain &t, const Player &p, double pitch, double zoom, int w, int h,
                  uint32_t *pixels, double reload, bool observer, std::vector<uint8_t> *skyMask,
-                 DrawTimes *profile, bool magnifyNight, MeshSink *meshes, bool clearPreview) {
+                 DrawTimes *profile, bool magnifyNight, MeshSink *meshes, bool clearPreview,
+                 double deathAge) {
     if (!data || w <= 0 || h <= 0)
         return;
     using Clock = std::chrono::steady_clock;
@@ -87,6 +88,8 @@ void Scene::draw(const Terrain &t, const Player &p, double pitch, double zoom, i
     }
     d.depth.assign(size_t(w) * h, 0);
     Player camera = observer ? p : d.camera(p);
+    const bool death = observer && !p.alive && d.team.empty() && deathAge >= 0;
+    if (death) d.deathView(t, camera, pitch, deathAge);
     if (!camera.carrier && t.water > 0 && camera.z < t.water)
         camera.carrier = -1;
     if (!observer)
@@ -183,9 +186,9 @@ void Scene::draw(const Terrain &t, const Player &p, double pitch, double zoom, i
                     }
                     pass.instance = nullptr;
                 }
-                for (size_t i = 0; i < d.team.size(); ++i) {
-                    const auto &obj = d.team[i].body;
-                    if (i == d.current || !obj.visible || !obj.mesh)
+                for (size_t i = 0; i < (death ? 1 : d.team.size()); ++i) {
+                    const auto &obj = death ? d.casualty : d.team[i].body;
+                    if ((!death && i == d.current) || !obj.visible || !obj.mesh)
                         continue;
                     pass.instance = &obj;
                     for (const auto &tri : *obj.mesh)

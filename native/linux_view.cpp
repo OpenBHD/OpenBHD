@@ -57,7 +57,7 @@ struct Game {
         game.scene.move(game.player, ground, dt, 0, 0, 0);
         if (!endAge && game.scene.missionEvents().result != EventRuntime::Result::BlueWin) {
             try {
-                failure.emplace(root, false);
+                failure.emplace(root, false, !game.player.alive);
             } catch (const std::exception &e) {
                 std::cerr << "Cannot load failure screen: " << e.what() << '\n';
             }
@@ -411,9 +411,11 @@ int view(const fs::path &root, const std::vector<std::string> &codes, size_t ini
         w = std::max(1, int(w / ratio));
         h = std::max(1, int(h / ratio));
         pixels.resize(size_t(w) * h);
-        if (!lan && state->results()) {
+        if (!lan && state->failure && (state->results() || !s.player.alive)) {
             display.beginFrame();
-            state->failure->draw(pixels.data(), w, h, MissionScore{}, state->endAge);
+            if (!state->failure->closing(s.scene, state->ground, state->map, state->endAge,
+                                         w, h, pixels.data(), &s.player))
+                state->failure->draw(pixels.data(), w, h, MissionScore{}, state->endAge);
             display.present(pixels.data(), w, h, false);
             SDL_Delay(12);
             continue;

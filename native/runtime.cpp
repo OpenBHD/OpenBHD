@@ -352,6 +352,16 @@ Mission parse(const Bytes &d, const std::string &code, MapMode mode) {
         size_t base = p + 12 + 24 * n, tail = base + (nt + na) * 32;
         require(n == u32(d, 180) && tail + 4 <= d.size() && d.size() - tail == 4 + 36ull * u32(d, tail),
                 "Invalid BMS event index");
+        // The trailing BMS location records store min XYZ then max XYZ.
+        // Type 6 is a music volume. Keep these separate from event areas,
+        // whose IDs can overlap and whose axis order differs.
+        for (size_t row = tail + 4; row + 36 <= d.size(); row += 36) {
+            if (u32(d, row + 24) != 6 || u32(d, row + 28) > 255)
+                continue;
+            auto coord = [&](size_t off) { return int32_t(u32(d, row + off)); };
+            m.musicZones.push_back({coord(28), coord(0), coord(12), coord(4), coord(16),
+                                    coord(8), coord(20), 2});
+        }
         for (size_t j = end + 20096; j + 32 <= p; j += 32) {
             Record area{};
             for (size_t k = 0; k < 8; k++)

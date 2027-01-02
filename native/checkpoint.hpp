@@ -269,7 +269,15 @@ inline Session restore(std::string_view payload, Journal &history, const std::fi
             return false;
         return replay(map);
     };
-    if (!replay(map, false) && !priorAllyProtection() && !priorPatrolBoats() && !priorClock() &&
+    auto priorDamage = [&] {
+        if (!map.retailDamage() || map.actorStart >= map.objects.size())
+            return false;
+        Mission prior = map;
+        prior.legacyDamage = true;
+        return replay(prior, false);
+    };
+    if (!replay(map, false) && !priorDamage() && !priorAllyProtection() &&
+        !priorPatrolBoats() && !priorClock() &&
         !priorPaths() && !priorBoats() && !priorSquad() &&
         !priorGroups() && !priorApproach() && !priorRecipients() && !priorLauncher() && !originalConvoy()) {
         // Retry each earlier profile at most once, with the same validated

@@ -212,6 +212,19 @@ inline Rig decode(const std::filesystem::path &root, const Bytes &b) {
         }
     }
     check(!rig.mesh.empty());
+    // Tag the human head in bind space so the hit region follows every
+    // pose, including crouching. Exclude arm, animal and vehicle rigs.
+    if ((nb == 20 || nb == 21) && rig.bones[14].parent == 13 && rig.bones[13].parent == 2) {
+        for (size_t i = 0; i < rig.mesh.size(); ++i) {
+            float total = 0;
+            for (auto index : rig.indices[i]) {
+                const auto &v = rig.vertices[index];
+                for (size_t k = 0; k < 4; ++k)
+                    if (v.bone[k] == 14) total += v.weight[k];
+            }
+            rig.mesh[i].head = total > 1.5f;
+        }
+    }
     if (MaterialLoad::current && (nb == 38 || nb == 24 || nb == 20 || nb == 21)) {
         // First-person arms, crocodiles and human bodies have 38, 24
         // and 20 to 21 bones respectively. Cap shifts in metres.

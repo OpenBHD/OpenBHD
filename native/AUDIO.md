@@ -22,7 +22,9 @@ Surround routes sound around a horizontal speaker ring. Non-positional dialogue 
 
 The client reads the title theme from `menumus.sbf`, Black Hawk Down cues from `gamemus.sbf` and Team Sabre cues from `EXP1.sbf`. Keep these files in your own installation. Missing banks leave other audio working. Set Music to zero to disable playback.
 
-The title loops. Missions play one opening cue and an outcome cue. BH00 and BH20 have no assigned opening cue. These choices follow the installed bank names. Adaptive score transitions and exact timing still need comparison with the original game. A loaded save restarts the opening cue.
+The title loops. The two campaigns use the score tables in the installed archives. Entering a music zone queues a change at a section boundary. The score repeats its current loop until a change is available. Victory and defeat replace it with a one-time ending. Weapons Range South has no campaign score. Loading a save restarts the opening cue.
+
+The client reads type 6 locations from the end of each mission file. These are separate from the areas used for objectives. It reads the opening, zone branches and endings from the music tables without running external code. A missing or invalid table leaves that score silent.
 
 ## Verification
 
@@ -34,4 +36,16 @@ make -f check.mk out="$out" "$out/audio"
 "$out/audio"
 ```
 
-Pass the path to your game installation as the only argument to check additional weapon clips from installed archives. The tests check levels, speaker routing, headphone timing, resampling, looping, pause, reverb, limiting and concurrent mixer updates. Physical speaker placement and listening quality require a separate listening test.
+Pass the path to your game installation as the only argument to check weapon clips, opening cues, zone transitions and both endings from installed archives. The tests check levels, speaker routing, headphone timing, resampling, looping, pause, reverb, limiting and concurrent mixer updates. Physical speaker placement and listening quality require a separate listening test.
+
+### Retail comparison
+
+For a private Wine session, record only bank file access with `strace -f -ttt -yy -s 0 -e trace=lseek -P "$copy/gamemus.sbf" -o "$trace"` before the launch command. Use `EXP1.sbf` for Team Sabre. Start a fresh mission, stay in the opening area and let the ending play. Keep the trace outside the repository.
+
+```sh
+"$out/audio" "$game" BH01 loss "$trace"
+```
+
+Use `win` or `loss` to choose the expected ending. This comparison accepts an opening interrupted by a complete ending. It checks the order of bank seeks. A run that changes music zones needs a separate comparison.
+
+In Marka Breakdown on version 1.4.0.20 under Wine, the original game read a second opening section where the previous client stopped. The recorded loss matched both opening reads and both ending reads. The same trace failed the victory check. Linux sanitizer tests and Windows x64 tests under Wine decoded 27 campaign scores and 103 distinct zone changes from the installed data. These checks do not establish audible timing, the priority of overlapping zones or the effect of entering several zones before a section ends.

@@ -33,13 +33,15 @@ inline bool Scene::Data::strike(int index, Vertex point, Vertex normal, int poin
         if (size_t(index) >= actorStart) {
             // Only a solo player's own shot or charge can cause a team kill.
             const bool friendly = obj.team == team;
-            if (range || (friendly && (!playerAttack || !events.members.empty() || legacyAllyProtection)) ||
+            if ((range && !(retailDamage && playerAttack)) ||
+                (friendly && (!playerAttack || !events.members.empty() || legacyAllyProtection)) ||
                 !events.life.alive(obj.id) ||
                 events.life.indestructible(obj.id))
                 return false;
             int before = combat.health(index);
             bool killed = combat.damage(index, points);
-            events.healthLoss(obj.id, before, combat.health(index));
+            // SSN condition 6 counts the entire hit, including overkill.
+            events.healthLoss(obj.id, retailDamage ? points : before - combat.health(index));
             if (killed) {
                 events.life.kill(obj.id);
                 if (friendly) {

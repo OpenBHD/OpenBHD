@@ -21,23 +21,73 @@ inline Clip load(const std::filesystem::path &archive, const char *name) {
 }
 
 template <class Game>
-std::string_view missionCue(const Game &game, std::string_view code) {
-    if (code.empty() || !game.ended())
+MusicRequest missionCue(const Game &game, std::string_view code) {
+    if (code.empty())
         return code;
-    bool won = game.scene.missionEvents().result == EventRuntime::Result::BlueWin;
-    if (code.substr(0, 2) == "BH")
-        return won ? "WIN_4" : "FAIL_1";
-    if (code.substr(0, 2) != "TS")
-        return {};
-    if (code <= "TS05")
-        return won ? "colosucc" : "colofail";
-    return won ? "iransucc" : "iranfail";
+    const auto &events = game.scene.missionEvents();
+    // A downed participant can still spectate or be revived. Only the
+    // shared result ends the score while the match is running.
+    if (events.result == EventRuntime::Result::Running &&
+        (game.player.alive || !events.members.empty())) {
+        MusicRequest cue{code};
+        for (const auto &zone : events.musicZones)
+            if (contains(zone, game.player))
+                cue.zone = zone[0];
+        return cue;
+    }
+    bool won = events.result == EventRuntime::Result::BlueWin;
+    return {code, won ? ScoreState::Victory : ScoreState::Defeat};
 }
 
 template <class Output> class GameAudio {
     Mixer mixer;
     std::string musicCode;
+    ScoreState musicState = ScoreState::Opening;
     bool inTitle = false;
+    MusicPlan current, upcoming;
+    int lastZone = 0, waitingZone = 0;
+    void updateZone(const std::filesystem::path &root, MusicRequest cue) {
+        if (cue.zone && cue.zone != lastZone) {
+            waitingZone = cue.zone;
+            lastZone = cue.zone;
+        }
+        if (!upcoming.order.empty()) {
+            if (!mixer.musicTransitioned())
+                return;
+            current = std::move(upcoming);
+            upcoming = {};
+        }
+        if (!waitingZone || current.branches.empty())
+            return;
+        const auto cursor = mixer.musicCursor();
+        const bool finished = !current.loop && cursor == current.boundaries.back();
+        const MusicBranch *selected = nullptr;
+        for (const auto &branch : current.branches) {
+            if (branch.zone != unsigned(waitingZone) || branch.section >= current.boundaries.size())
+                continue;
+            if (current.boundaries[branch.section] > cursor ||
+                (finished && current.boundaries[branch.section] == cursor)) {
+                selected = &branch;
+                break;
+            }
+            if (!selected && current.loop && branch.section >= *current.loop)
+                selected = &branch;
+        }
+        waitingZone = 0;
+        if (!selected)
+            return;
+        size_t loop = 0;
+        auto track = loadMusic(root, cue, loop, &upcoming, selected);
+        if (finished && track) {
+            mixer.soundtrack(std::move(track), loop);
+            current = std::move(upcoming);
+            upcoming = {};
+            if (actual)
+                device.wake();
+        } else if (!mixer.queueMusic(std::move(track), loop, current.boundaries[selected->section])) {
+            upcoming = {};
+        }
+    }
     Output device;
     const bool enabled = !muted();
     std::array<Clip, 16> sounds{};
@@ -90,7 +140,10 @@ template <class Output> class GameAudio {
         for (size_t i = 0; i < sounds.size(); ++i)
             sounds[i] = load(root / "localres.pff", files[i]);
     }
-    void frame(const std::filesystem::path &root, std::string_view code, bool title,
+    void frame(const std::filesystem::path &root, std::string_view id, bool title, bool pause) {
+        frame(root, MusicRequest{id}, title, pause);
+    }
+    void frame(const std::filesystem::path &root, MusicRequest cue, bool title,
                bool pause) {
         if (!enabled)
             return;
@@ -98,18 +151,25 @@ template <class Output> class GameAudio {
             reset();
         inTitle = title;
         if (title)
-            code = "MENU";
+            cue = {"MENU"};
         if (!settings().music)
-            code = {};
-        if (musicCode != code) {
-            musicCode = code;
-            auto track = loadMusic(root, code);
+            cue = {std::string_view{}};
+        if (musicCode != cue.code || musicState != cue.state) {
+            musicCode = cue.code;
+            musicState = cue.state;
+            size_t loopFrame = 0;
+            auto track = loadMusic(root, cue, loopFrame, &current);
+            upcoming = {};
+            lastZone = cue.zone;
+            waitingZone = 0;
             if (track && !requested)
                 configure();
-            mixer.soundtrack(std::move(track), title);
+            mixer.soundtrack(std::move(track), loopFrame);
             if (actual && !pause)
                 device.wake();
         }
+        if (!pause && cue.state == ScoreState::Opening)
+            updateZone(root, cue);
         sync(pause);
     }
     void sync(bool pause = false) {
@@ -130,6 +190,9 @@ template <class Output> class GameAudio {
         mixer.reset();
         inTitle = false;
         musicCode.clear();
+        current = {};
+        upcoming = {};
+        waitingZone = lastZone = 0;
         looping = false;
         step = 0;
     }
