@@ -108,9 +108,9 @@ inline void harborCrossing(const std::filesystem::path &root, Mission m, const T
         {-995.5, -653.5}, {-991.5, -649.5}, {-991, -648}, {-991, -646.5},
         {-993.5, -643}, {-993.5, -629}, {-1000, -607}, {-1003.5, -597},
         {-1005, -595.5}, {-1030, -584}, {-1041, -579}, {-1046, -579}};
-    auto step = [&](double yaw, bool run, bool approach) {
+    auto step = [&](double yaw, bool run, bool approach, double range = 160.) {
         auto frame = approach ? game.input(Action::Frame, .1, 1)
-                              : combatFrame(game, m.actorStart, yaw, run, true);
+                              : combatFrame(game, m.actorStart, yaw, run, true, range);
         if (approach) {
             frame.heading = yaw;
             frame.held = frame.sight = false;
@@ -125,7 +125,9 @@ inline void harborCrossing(const std::filesystem::path &root, Mission m, const T
         for (int tick = 0; !p.carrier && std::hypot(x - p.x, y - p.y) > .8; ++tick) {
             if (tick > 260)
                 throw std::runtime_error("TS01 approach stalled at " + std::to_string(i));
-            step(std::atan2(x - p.x, y - p.y) * 57.2957795, true, i < 3);
+            // Cover nearby threats while moving through the narrow approach.
+            // Take longer shots once the squad reaches the clearing.
+            step(std::atan2(x - p.x, y - p.y) * 57.2957795, true, i < 3, i < 7 ? 58. : 160.);
         }
     }
     assert(p.carrier == 67);

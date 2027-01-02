@@ -1581,3 +1581,23 @@ mission failure timing.
 Run the scene and debrief tests with the game directory. They check the
 letterbox, fade, transition boundary, frozen player position and delayed
 speech. The editor simulation test covers a mounted death during playtest.
+
+## Replays after damage calibration
+
+Run the installed scene suite with the combined 1.4.0.20 archives. These
+are native solo checks. A replay supplies player input and checks mission
+events. Timings below use 100 ms steps.
+
+* **Gasoline Alley**. The player dismounted at tick 1141 with 67 health.
+  The replay reached the garage charge in 521 steps. It now waits for
+  event 109 before leaving cover. Extraction followed at step 2190 with
+  34 health and all six objectives.
+* **Last Stand**. The courtyard route now passes closer to the ammunition
+  pickup. All five objectives completed and the player had 100 health
+  at extraction.
+* **Drug Smuggling Harbor**. The short river test covers nearby attackers
+  first. All three squad members boarded and the separate controlled exit
+  reached shore. Taking longer shots too early can still leave soldiers
+  stuck together on the approach. The full replay crosses the eastern
+  shoulder of the ridge and completes six objectives at tick 7233 with
+  64 health.
