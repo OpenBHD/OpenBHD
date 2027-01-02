@@ -19,6 +19,15 @@ The reference is the 32-bit game with Team Sabre installed. Compare the default 
 
 Weapons Range South is a training map. The 27 campaign missions include 16 in Black Hawk Down and 11 in Team Sabre. Automated players finished Gasoline Alley, Radio Aidid, Valiant Soldiers, Last Stand, Mogadishu Mile, Drug Smuggling Harbor, Attempted Arrest and Kharq Island Infiltration solo and with two, three and four native LAN players. Marka Breakdown also passed solo. No overall parity percentage is available.
 
+## Gameplay checks
+
+These results supplement the ten progress checks above. They do not change the score.
+
+- **Weapon damage**. We measured hits from all 11 campaign primary weapons at six metres and checked starting health for 58 actor types. Head hits with the CAR15 and G3 did triple damage. Longer ranges and other difficulty settings still need testing.
+- **Solo deaths**. The camera follows the player to the ground before the results screen appears. We checked an on-foot death at the training range and a mounted death in Marka Breakdown. Camera angles and timing on other vehicles still need checking.
+- **Campaign music**. Tests covered all 27 mission scores and 103 zone transitions. In Marka Breakdown, the opening and defeat cues loaded in the same order as in the original game. Exact playback timing is still under review.
+- **Saves and playtests**. Checkpoints restored on all 28 maps. All 28 maps also opened in the editor. A separate mounted death test checked that the captured frame matched the playtest.
+
 ## Campaigns
 
 BMS coverage measures the share of nonempty event rules accepted at load time. A rule can load and still wait forever for a missing actor or order. The WAC column counts disabled script blocks. Both figures are checked against the test log.
@@ -42,12 +51,12 @@ BMS coverage measures the share of nonempty event rules accepted at load time. A
 | BH18 | Last Stand | 100.0% | 0 | 0 | Compare the convoy arrival and delayed fifth objective with a full retail run. |
 | BH19 | Mogadishu Mile | 100.0% | 0 | 0 | Repeat the automated finish manually. Compare squad survival and scoring. |
 | BH20 | Aidid Takedown | 90.0% | 7 | 1 | Verify the truck exit, alley approach and final extraction orders. |
-| TS01 | Drug Smuggling Harbor | 100.0% | 0 | 0 | Compare squad survival, landing and extraction timing with retail. |
+| TS01 | Drug Smuggling Harbor | 100.0% | 0 | 0 | Check why squadmates can get stuck on the approach to the pier when the player takes longer shots. |
 | TS02 | Jungle Airfield Takedown | 84.2% | 16 | 0 | Clear the camp on foot and destroy both radios without moving the player by script. |
 | TS03 | Jungle Raid | 83.0% | 9 | 0 | Compare the river turn at tick 2383, the landing and both voice ranges with retail. |
 | TS04 | Attempted Arrest | 100.0% | 0 | 0 | Compare player separation, bridge crossing and pilot pickup with retail. |
 | TS05 | Island Villa Assault | 73.5% | 13 | 2 | Check the landing order, release from the minigun and rear ramp exit. |
-| TS06 | Kharq Island Infiltration | 100.0% | 0 | 0 | Compare squad survival at 10 and 20 Hz on the final approach. Check the reinforcement flights against retail. |
+| TS06 | Kharq Island Infiltration | 100.0% | 0 | 0 | Check whether the landing zone objective can finish while the second gunner is alive in the original game. |
 | TS07 | Kharq Island Oil Terminal | 72.4% | 34 | 0 | Trace the first rejected orders and check the terminal approach. |
 | TS08 | Doroud Oil Drilling Platform | 87.0% | 17 | 0 | Destroy all launchers and depart without disabling enemy sight. |
 | TS09 | Coastal Pipeline Pump Station | 83.7% | 16 | 0 | Check pump station objective order, demolition and retreat. |
@@ -74,8 +83,14 @@ BMS coverage measures the share of nonempty event rules accepted at load time. A
 ## Weapons and combat
 
 - [ ] Compare every issued weapon in idle, aim, fire, reload and switch sequences. Check hand bones, sleeves, iron alignment, scope orientation, near clipping and magnified field of view.
-- [ ] Measure recoil, dispersion, hit damage, blast falloff and ammunition consumption against the original. Check target visibility behind terrain, walls and glass.
+- [x] Measure [campaign weapon damage](native/DAMAGE.md) at six metres and check starting health against original saves.
+- [x] Compare [solo death sequences](native/QA.md#solo-death-camera) on foot and at the Humvee gun. Check the transition to the results screen in the editor.
+- [ ] Compare camera distance, angle and timing on slopes and in other vehicles. Check when friendly fire ends each mission.
+- [ ] Test limb hits, armour, range, difficulty and multiplayer damage. Verify the headshot multiplier on the other nine weapons.
+- [ ] Measure recoil, dispersion, blast falloff and ammunition consumption against the original. Check target visibility behind terrain, walls and glass.
 - [ ] Record squad spacing, pathfinding, cover choices and target selection with the same initial orders. Include civilians and friendly fire.
+- [x] Test [campaign music](native/AUDIO.md#retail-comparison) from local archives and compare the opening and defeat cues in Marka Breakdown.
+- [ ] Compare audible cue timing, overlapping music zones and victory transitions in both campaigns.
 - [ ] Compare radio priority, speech timing, gunfire loops and water sounds by ear. Log missing assets separately from playback failures.
 
 ## Game shell and compatibility
