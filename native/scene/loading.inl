@@ -4,7 +4,7 @@ inline Scene::Data::Data(const std::filesystem::path &root, const Mission &m, co
       patrol(m), nav(root, m), combat(m),
       rockets(!m.launcherRules()), assets(root), actorStart(m.actorStart), routes(m),
       wheels(m.objects.size()), range(m.code == "BH00"),
-      legacyAllyProtection(m.legacyAllyProtection) {
+      legacyAllyProtection(m.legacyAllyProtection), retailDamage(m.retailDamage()) {
     rhibLanding = m.profile == SimulationProfile::Current && m.code == "TS06";
     harborCrossing = m.code == "TS01" && routes.harborBoat(6252);
     bridgeSteps = m.profile == SimulationProfile::Current &&

@@ -70,6 +70,10 @@ struct Mission {
     std::array<bool, 125> emptyOneWay{};
     bool legacyPatrolBoats = false;
     bool legacyAllyProtection = false;
+    bool legacyDamage = false;
+    bool retailDamage() const {
+        return profile == SimulationProfile::Current && !legacyDamage && !legacyAllyProtection;
+    }
     bool patrolBoatRules() const {
         return profile == SimulationProfile::Current && !legacyPatrolBoats;
     }

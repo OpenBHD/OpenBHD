@@ -54,7 +54,7 @@ class EventRuntime {
     // Sight, selection and impact are distinct MED predicates. Player
     // contacts use SSN 10000 and the Blue Players group.
     enum class Contact { Seen, Targeted, Hit };
-    void healthLoss(int ssn, int before, int after);
+    void healthLoss(int ssn, int points);
     void contact(Contact kind, int source, int target);
     void step(double dt, const Player &player, const Movement *movement = nullptr);
 

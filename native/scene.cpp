@@ -209,7 +209,7 @@ struct Scene::Data {
     bool enhanced = false;
     SmoothActors smooth;
     Rigid rigid;
-    bool range, legacyAllyProtection;
+    bool range, legacyAllyProtection, retailDamage;
     std::vector<float> depth;
     int hits = 0, shots = 0;
     double velocity = 0, kick = 0, gait = 0, stride = 0;
@@ -266,9 +266,9 @@ struct Scene::Data {
     void indexWorld();
     bool stairStep(Player &p, Vertex direction, double distance, double head, int obstacle) const;
     double trace(Vertex origin, Vertex ray, double limit, int *index = nullptr, int exclude = -1,
-                 Vertex *normal = nullptr, bool sceneryOnly = false) const;
+                 Vertex *normal = nullptr, bool sceneryOnly = false, bool *head = nullptr) const;
     double cast(const Terrain &t, Vertex o, Vertex ray, double limit, int source, int &index,
-                Vertex *normal = nullptr) const;
+                Vertex *normal = nullptr, bool *head = nullptr) const;
 
     bool strike(int index, Vertex point, Vertex normal, int points, int team,
                 bool explosive = false, int weaponSource = 0, bool playerAttack = false);

@@ -19,6 +19,7 @@ void previousMovement(const fs::path &root, const Mission &map, const Terrain &t
                       SimulationProfile expectedProfile) {
     auto prior = map;
     prior.profile = expectedProfile;
+    prior.legacyDamage = true;
     if (expectedProfile == SimulationProfile::Current)
         prior.batchedStartup = false;
     Session original;
@@ -109,11 +110,12 @@ void previousLauncher(const fs::path &root) {
     Mission ally;
     ally.code = "BH01";
     ally.primary = "WPN_CAR15AUTO";
-    ally.objects = {{1696, 9, 0, 5, 0, 180, "", 0}};
+    ally.objects = {{1752, 9, 0, 5, 0, 180, "", 0}};
     ally.objects[0].team = 1;
-    for (bool legacy : {false, true}) {
+    for (int expected : {449, 66, 100}) {
         auto rules = ally;
-        rules.legacyAllyProtection = legacy;
+        rules.legacyDamage = expected == 66;
+        rules.legacyAllyProtection = expected == 100;
         Session shooter;
         shooter.begin(root, rules, flat, false);
         cp::Journal shots;
@@ -122,9 +124,10 @@ void previousLauncher(const fs::path &root) {
         frame.pressed = true;
         shots.record(frame);
         assert(shooter.apply(flat, frame));
-        assert(shooter.scene.health(9) == (legacy ? 100 : 66));
+        assert(shooter.scene.health(9) == expected);
         auto payload = cp::save(shooter, shots, ally, root);
         shooter = cp::restore(payload, shots, root, ally, flat, false);
+        assert(shooter.scene.health(9) == expected);
         assert(cp::save(shooter, shots, ally, root) == payload);
     }
     // Exercise both generations of the roster rules on the same map.

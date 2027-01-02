@@ -275,9 +275,9 @@ python3 -B native/review_sequence.py /tmp/bhd-convoy32 /tmp/bhd-convoy64 BH01 /t
 
 The 32-bit run showed the player alive at 90 seconds and dead at 95. The native run reached the pass and ended at 86.416 seconds. With neutral input at 30 and 60 seconds the native headings were 74 and 100 degrees. The retail estimates were 75 and 99. The largest measured difference was about 16 degrees at 70 seconds. These measurements come from a single pair of runs. Vehicle spacing, camera tilt, the mounted rear sight, dust, lighting and radar contacts still differ. The external Humvee gun uses the vehicle socket and stays aligned with the hull.
 
-A separate flat test scene uses the retail esomal01 mesh. A ridge blocks fire in both directions. Removing the ridge lets the actor kill the player. After restart, three player hits kill the actor and trigger a scripted second death. Other tests cover group casualties, blindness, indestructibility, effect depth, gunfire panning, damage direction and the final human and crocodile poses.
+A separate flat test scene uses the retail esomal01 mesh. A ridge blocks fire in both directions. Removing the ridge lets the actor kill the player. After restart, one CAR15 hit kills the actor and triggers a scripted second death. Other tests cover group casualties, blindness, indestructibility, effect depth, gunfire panning, damage direction and the final human and crocodile poses.
 
-MED group action 48 favors the named group while allowing other visible targets. Action 49 limits fire to that group until cleared. In BH11 the first minute now includes events 4, 5, 6 and 14. SSN 109 acquires the player aircraft after event 4. This checks target selection only. SSN condition 6 counts actual hit points lost by an actor. It ignores blocked shots, scripted health assignments and excess damage on a fatal hit. The corresponding vehicle health condition remains disabled.
+MED group action 48 favors the named group while allowing other visible targets. Action 49 limits fire to that group until cleared. In BH11 the first minute now includes events 4, 5, 6 and 14. SSN 109 acquires the player aircraft after event 4. This checks target selection only. SSN condition 6 counts the full damage of a fatal hit. It ignores blocked shots and scripted health assignments. The corresponding vehicle health condition remains disabled.
 
 Only armed actors on foot acquire targets, normally within 240 metres of the player. Scripted attack distances can extend the radius to 450 metres. Accuracy reduces aim spread linearly, pending retail measurements. Shots use provisional spread, timing and damage. AI fire and co-op shots retain ally protection. The gun sounds approximate weapon choice by team. Enemy type 1698 fires a single moving RPG with positional launch and impact sounds. Guided variants remain unsupported. Health tint, flash intensity and the estimated NPC muzzle position need retail comparisons. Passengers share the standing death animation. Combat does not yet include vehicle damage, suppression, player explosives, medical care or squad tactics.
 
@@ -1298,7 +1298,7 @@ The checkpoint fixture saves and restores both generations of the patrol boat ru
 
 Run the scene suite with the combined 1.4.0.20 installation. The BH17 replay uses normal movement, combat and reloads. A three second stop at the southern intersection replaces the approach that died at tick 922. The test checks the first rescue in area 6, both flights of the stairs to area 5, the delay before the second rescue and the descent to the third pickup in area 7.
 
-Linux and Windows x64 under Wine reached the first stop at tick 318 and the upstairs room at tick 1,127. Both passed the ammunition pickup and triggered events 68, 87 and 88. The revised approach reaches the third rescue at tick 2,340 and the fourth at tick 2,824 with 10 health. Joining the squad does not prove a soldier reached extraction. The full extraction test below continues from this point.
+Linux and Windows x64 under Wine reached the first stop at tick 318 and the upstairs room at tick 1,127. Both passed the ammunition pickup and triggered events 68, 87 and 88. With the measured actor health values, Linux x64 and Windows x64 under Wine reached the third rescue at tick 2,316 and the fourth at tick 2,796. It covered the intersection for 70 frames from the resupply doorway and reached extraction at tick 3,337 with 34 health. Joining the squad does not prove a soldier reached extraction. The full extraction test below continues from this point.
 
 ## Mutually exclusive event guards
 
@@ -1528,17 +1528,20 @@ BH01 event 15 already selected Humvee 5 through the convoy rules. The same check
 ## Solo friendly fire and failure
 
 Use the combined 1.4.0.20 installation with the installed scene tests.
-The controlled BH01 encounter places a friendly five metres ahead of a CAR15.
-The original native build ignored the first shot. The new test expects 66, 32
-and 0 health, then a failed mission with the player still alive. The loss
-threshold follows a player report. Damage values and retail death camera
-timing are unverified. The checkpoint test repeats the first hit under both
-sets of rules and restores the journal.
+The controlled native encounter places a friendly five metres ahead of a CAR15.
+A single torso hit kills type 1696. Type 1752 survives with 449 health.
+A head hit on a fresh type 1752 leaves 347. The native test expects a lost
+mission when the friendly dies and keeps the shooter alive. The exact retail
+failure rule still needs comparison across missions.
+
+[Retail damage measurements](DAMAGE.md) cover both campaigns' primary weapons.
+The checkpoint test restores a hit under each of the three rule sets, including
+the earlier builds with ally protection and fixed damage.
 
 The BH01 convoy replay used to hit allies 2490 and 564 with the mounted gun.
 The automated gunner now keeps one metre clear of friendly positions along
-the predicted shot. Linux x64 with Clang sanitizers finished this replay
-aboard aircraft 245 with 28 health after 6,149 frames following dismount.
+the predicted shot. Linux x64 with Clang finished this replay aboard aircraft 245 with 28 health
+after 6,125 frames following dismount.
 This is an automated native completion, not a retail comparison.
 
 Linux now advances delayed dialogue after death and uses the same loss

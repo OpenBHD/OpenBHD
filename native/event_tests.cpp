@@ -418,13 +418,13 @@ static void injuryTests() {
     EventRuntime events(m);
     assert(!events.implemented[0] && !events.implemented[3]);
     auto p = Player(m.start);
-    events.healthLoss(11, 100, 98);
-    events.healthLoss(11, 98, 110);
-    events.healthLoss(11, 98, -1);
+    events.healthLoss(11, 2);
+    events.healthLoss(11, 0);
+    events.healthLoss(11, -1);
     events.life.kill(12);
     events.step(.05, p);
     assert(!events.triggered[1] && !events.triggered[2]);
-    events.healthLoss(11, 98, 97);
+    events.healthLoss(11, 1);
     events.step(.05, p);
     assert(events.triggered[1] && !events.triggered[2]);
 }

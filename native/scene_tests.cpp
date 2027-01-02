@@ -161,7 +161,7 @@ static void encounter(const std::filesystem::path &root) {
     m.objects = {enemy, reserve};
     // Scripted kill of a second actor when the first is killed.
     m.events.push_back({{{0, 2, 4, 9, -1, -1, -1, 0}}, {{0, 20, 0, 10, -1, -1, -1, 0}}});
-    m.events.push_back({{{0, 2, 6, 9, 35, -1, -1, 0}}, {{0, 5, 1, 7, 1, -1, -1, 0}}});
+    m.events.push_back({{{0, 2, 6, 9, 51, -1, -1, 0}}, {{0, 5, 1, 7, 1, -1, -1, 0}}});
     Player p(m.start);
     Terrain t;
     t.hasHeight = true;
@@ -195,7 +195,7 @@ static void encounter(const std::filesystem::path &root) {
     assert(!trucks.fire(flat, tester, -5) && trucks.health(3160) == 100);
     Scene scene;
     scene.load(root, m, t);
-    assert(scene.actorCount() == 2 && scene.health(9) == 100);
+    assert(scene.actorCount() == 2 && scene.health(9) == 40);
     auto step = [&](int n) {
         int shots = 0;
         for (int i = 0; i < n; i++) {
@@ -217,13 +217,28 @@ static void encounter(const std::filesystem::path &root) {
     std::fill(t.depths.begin(), t.depths.end(), 0);
     assert(scene.friendlyInSight(t, p, -5));
     assert(!scene.friendlyInSight(t, p, 25));
-    for (int health : {66, 32, 0}) {
+    assert(scene.fire(t, p, -5) && scene.health(9) == 0);
+    assert(scene.missionEvents().result == EventRuntime::Result::RedWin);
+    allied.code = "BH00";
+    allied.objects[0].type = 1752;
+    scene.load(root, allied, t);
+    step(1);
+    assert(scene.health(9) == 500);
+    // The standing pose leans left of the actor origin. Aim at the face,
+    // then return to the torso on a fresh copy of the same actor.
+    p.heading = 358.05;
+    assert(scene.fire(t, p, -.21) && scene.health(9) == 347);
+    p.heading = 0;
+    scene.load(root, allied, t);
+    step(1);
+    for (int health : {449, 398, 347, 296, 245, 194, 143, 92, 41, 0}) {
         assert(scene.fire(t, p, -5) && scene.health(9) == health);
         assert(scene.missionEvents().result ==
                (health ? EventRuntime::Result::Running : EventRuntime::Result::RedWin));
     }
     assert(!scene.missionEvents().life.alive(9) && p.alive);
     assert(!scene.fire(t, p, -5));
+    allied.code = "BH01";
     allied.legacyAllyProtection = true;
     scene.load(root, allied, t);
     step(1);
@@ -236,11 +251,18 @@ static void encounter(const std::filesystem::path &root) {
     p = Player(m.start);
     scene.load(root, m, t);
     assert(step(1) == 0 && !scene.friendlyInSight(t, p, -5));
-    assert(step(120) == 6 && !p.alive && !p.health);
+    assert(step(120) == 7 && !p.alive && !p.health);
     assert(!scene.fire(t, p, -5) && scene.status.find("F5") != std::string::npos);
     scene.load(root, m, t);
     p = Player(m.start);
     assert(step(1) == 0 && p.health == 100);
+    assert(scene.fire(t, p, -5));
+    assert(scene.health(9) == 0 && scene.health(10) == 40);
+    assert(!step(1) && scene.missionEvents().triggered[1]);
+    Mission previous = m;
+    previous.legacyDamage = true;
+    scene.load(root, previous, t);
+    step(1);
     for (int hp : {66, 32, 0}) {
         assert(scene.fire(t, p, -5));
         assert(scene.health(9) == hp && scene.health(10) == 100);

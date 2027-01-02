@@ -65,13 +65,12 @@ void EventRuntime::contact(Contact kind, int source, int target) {
 }
 
 // MED SSN condition 6 counts lost health, unlike group condition 6
-// which counts casualties. Ignore scripted health assignments and overkill.
-void EventRuntime::healthLoss(int id, int before, int after) {
+// which counts casualties. Ignore scripted health assignments.
+void EventRuntime::healthLoss(int id, int points) {
     auto it = lostHealth.find(id);
-    if (it == lostHealth.end() || !life.alive(id) || life.indestructible(id) || after < 0 ||
-        before <= after)
+    if (points <= 0 || it == lostHealth.end() || !life.alive(id) || life.indestructible(id))
         return;
-    it->second += std::min(INT32_MAX - it->second, before - after);
+    it->second += std::min(INT32_MAX - it->second, points);
 }
 
 bool EventRuntime::accepts(const Record &t, const Mission &mission) const {

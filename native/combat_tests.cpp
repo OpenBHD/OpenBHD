@@ -1,6 +1,8 @@
 #include "combat.hpp"
+#include "gameplay.hpp"
 #include <cassert>
 #include <iostream>
+#include <map>
 using namespace bhd;
 
 static void scriptEffects() {
@@ -443,7 +445,32 @@ static void vehicleOrder(const Mission &m, size_t event, int ssn, int carrier) {
     assert(tick() == player);
 }
 
+static void retailDamage() {
+    Mission map;
+    map.objects.resize(1);
+    for (auto [type, hp] : std::map<int, int>{{1656, 250}, {1696, 40}, {1704, 40}, {1709, 300},
+                                               {1711, 2}, {1752, 500}, {4514, 500}, {6201, 450},
+                                               {6237, 2}, {9900, 100}}) {
+        map.objects[0].type = type;
+        map.legacyDamage = false;
+        Combat current(map);
+        assert(current.health(0) == hp);
+        assert(current.damage(0, hp) && !current.damage(0, 1));
+        map.legacyDamage = true;
+        assert(Combat(map).health(0) == 100);
+    }
+    for (const auto name : {"WPN_CAR15AUTO", "WPN_CAR15M203AUTO", "WPN_G36AUTO",
+                            "WPN_M249SAW", "WPN_M16BURST", "WPN_M16M203BURST"})
+        assert(rifleProfile(name).actorDamage() == 51);
+    assert(rifleProfile("wpn_mp5").actorDamage() == 40);
+    assert(rifleProfile("WPN_M21").actorDamage() == 105);
+    assert(rifleProfile("WPN_Barret").actorDamage() == 451);
+    assert(rifleProfile("WPN_M60").actorDamage() == 115);
+    assert(rifleProfile("WPN_G3AUTO").actorDamage() == 115);
+}
+
 int main(int argc, char **argv) {
+    retailDamage();
     if (argc == 2) {
         vehicleOrder(load(argv[1], "BH01"), 15, 140, 5);
         auto pipeline = load(argv[1], "TS09");

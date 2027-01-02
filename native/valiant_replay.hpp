@@ -153,6 +153,8 @@ inline void valiantRescue(const std::filesystem::path &root, const Mission &m, c
     walk(valiant::resupply);
     assert(s.rifle.reserve > 250);
     range = 160;
+    // Cover the road from the resupply doorway before crossing the intersection.
+    defend(70);
     walk(valiant::counterattack);
     assert(events.triggered.at(113) && events.triggered.at(114) && !events.triggered.at(115));
 
