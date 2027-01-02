@@ -83,7 +83,7 @@ inline void alleyConvoy(const std::filesystem::path &root, const Mission &m, con
         if (e.completed[0] && s.apply(t, s.input(Action::Board))) {
             for (int i = 0; i < 10; ++i)
                 s.apply(t, s.input(Action::Frame, .1));
-            assert(credit == 1138 && tick == 1141 && p.health == 46 && s.scene.charges() == 2);
+            assert(credit == 1138 && tick == 1141 && p.health == 67 && s.scene.charges() == 2);
             assert(!p.carrier && !p.usingGun && !s.rifle.mounted() && p.alive);
             assert(e.triggered[130] && e.triggered[131] && e.triggered[33]);
             std::cout << "BH04 credit " << credit << " dismount " << tick
@@ -184,7 +184,7 @@ inline void alleyGarage(const Mission &m, const Terrain &t, Session &run) {
     assert(run.apply(t, run.input(Action::Use)));
     assert(run.apply(t, run.input(Action::Primary)));
     assert(scene.charges() == 1);
-    assert(steps == 571);
+    assert(steps == 521);
     auto wait = [&](int count) {
         while (count-- > 0 && !run.ended()) {
             auto c = run.input(Action::Frame, .1);
@@ -211,7 +211,10 @@ inline void alleyGarage(const Mission &m, const Terrain &t, Session &run) {
     go(-442, 426, .5, 110);
     go(-430, 425, .6, 65);
     assert(run.apply(t, run.input(Action::Crouch)));
-    wait(1310);
+    // Faster kills shift the time we reach cover. Wait for the scripted
+    // reinforcement event before moving out to detonate.
+    for (int i = 0; i < 1500 && !run.ended() && !events.triggered[109]; ++i)
+        wait(1);
     assert(!run.ended() && events.triggered[109]);
     for (int n : {100, 101, 102, 103, 104, 105, 108})
         assert(events.triggered[n]);
